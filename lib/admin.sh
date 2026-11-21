@@ -12,7 +12,7 @@ opt_6_admin_tasks() {
         section "Option 6 — Admin Tasks"
 
         echo -e "    ${BOLD}a)${RESET}  Service Status       ${DIM}detailed status for all services${RESET}"
-        echo -e "    ${BOLD}b)${RESET}  Restart All Services ${DIM}nginx · api · pot-provider · yt-server${RESET}"
+        echo -e "    ${BOLD}b)${RESET}  Restart All Services ${DIM}nginx · api · admin · pot-provider · yt-server${RESET}"
         echo -e "    ${BOLD}c)${RESET}  URLs & Ports         ${DIM}list all tool URLs, APIs, and listening ports${RESET}"
         echo -e "    ${BOLD}d)${RESET}  Backup Database      ${DIM}back up SQLite DB → /opt/office-tools/backups/${RESET}"
         echo -e "    ${BOLD}e)${RESET}  Restore Database     ${DIM}restore from a previous backup${RESET}"
@@ -21,10 +21,11 @@ opt_6_admin_tasks() {
         echo -e "    ${BOLD}h)${RESET}  Update yt-server     ${DIM}sync from repo, update yt-dlp + PO-token provider, restart${RESET}"
         echo -e "    ${BOLD}i)${RESET}  Feedback emails      ${DIM}set / update notification email addresses${RESET}"
         echo -e "    ${BOLD}j)${RESET}  YouTube cookies      ${DIM}install / test / remove cookies.txt for yt-server${RESET}"
+        echo -e "    ${BOLD}k)${RESET}  Web admin            ${DIM}break-glass: password · unlock · allow my IP · gate status${RESET}"
         echo -e "  ${DIM}  ──────────────────────────────────────────────${RESET}"
         echo -e "    ${BOLD}0)${RESET}  Back"
         echo ""
-        echo -ne "  Choose [a-j / 0]: "; read -r _sub
+        echo -ne "  Choose [a-k / 0]: "; read -r _sub
         echo ""
 
         case "${_sub,,}" in
@@ -38,6 +39,7 @@ opt_6_admin_tasks() {
             h)  _admin_update_yt_server  ;;
             i)  _admin_feedback_email   ;;
             j)  _admin_configure_cookies ;;
+            k)  admin_service_menu       ;;
             0)  return 0                ;;
             *)  warn "Invalid: $_sub"   ;;
         esac
@@ -46,7 +48,7 @@ opt_6_admin_tasks() {
 
 _admin_service_status() {
     section "Service Status"
-    local svcs=("nginx" "office-tools-api" "office-tools-cobalt" "office-tools-pot")
+    local svcs=("nginx" "office-tools-api" "office-tools-admin" "office-tools-cobalt" "office-tools-pot")
     for svc in "${svcs[@]}"; do
         if ! systemctl list-unit-files "${svc}.service" &>/dev/null 2>&1 \
            || ! systemctl list-unit-files "${svc}.service" 2>/dev/null | grep -q "^${svc}"; then
@@ -80,7 +82,7 @@ _admin_service_status() {
     # Port listener table
     echo -e "  ${BOLD}Listening ports:${RESET}"
     echo -e "  ────────────────────────────────────────"
-    for port_svc in "80:nginx (HTTP)" "443:nginx (HTTPS)" "3001:api-server" "9000:yt-server (YouTube downloads)" "${POT_PORT}:PO-token provider (bgutil)"; do
+    for port_svc in "80:nginx (HTTP)" "443:nginx (HTTPS)" "3001:api-server" "3002:admin-server" "9000:yt-server (YouTube downloads)" "${POT_PORT}:PO-token provider (bgutil)"; do
         local port="${port_svc%%:*}" label="${port_svc#*:}"
         if ss -tlnp 2>/dev/null | grep -q ":${port}\b"; then
             echo -e "  ${GREEN}●${RESET} :${port}  ${label}"
@@ -94,7 +96,7 @@ _admin_service_status() {
 
 _admin_restart_all() {
     section "Restarting All Services"
-    local svcs=("nginx" "office-tools-api" "office-tools-pot" "office-tools-cobalt")
+    local svcs=("nginx" "office-tools-api" "office-tools-admin" "office-tools-pot" "office-tools-cobalt")
     local any=false
     for svc in "${svcs[@]}"; do
         if systemctl list-unit-files "${svc}.service" 2>/dev/null | grep -q "^${svc}"; then
@@ -131,6 +133,7 @@ _admin_list_urls() {
 
     echo -e "  ${BOLD}Reverse-proxy routes (nginx)${RESET}"
     echo -e "  ${CYAN}·${RESET} API             : ${base}/tools-api/          → 127.0.0.1:3001"
+    echo -e "  ${CYAN}·${RESET} Web admin       : ${base}/admin/  +  /tools-admin-api/  → 127.0.0.1:3002  ${DIM}(gated; 404 elsewhere)${RESET}"
     [[ -d "$YT_SERVER_DIR" ]] && \
     echo -e "  ${CYAN}·${RESET} YT Download API : ${base}/yt-api/             → 127.0.0.1:9000"
     echo ""
@@ -138,6 +141,7 @@ _admin_list_urls() {
     echo -e "  ${BOLD}Internal services${RESET}"
     echo -e "  ${DIM}·${RESET} nginx           : :80 (HTTP) / :443 (HTTPS)"
     echo -e "  ${DIM}·${RESET} api server      : 127.0.0.1:3001"
+    echo -e "  ${DIM}·${RESET} admin server    : 127.0.0.1:3002"
     [[ -d "$YT_SERVER_DIR" ]] && \
     echo -e "  ${DIM}·${RESET} yt-server       : 127.0.0.1:9000"
     [[ -d "$POT_SERVER_DIR" ]] && \

@@ -1,5 +1,5 @@
 # =============================================================================
-# Office Tools — systemd sandboxing drop-ins for the three services
+# Office Tools — systemd sandboxing drop-ins for the services
 # Sourced by deploy.sh — not executable on its own.
 # shellcheck shell=bash
 # =============================================================================
@@ -19,13 +19,18 @@
 # no setuid/setgid program.
 #
 # ProtectSystem=full makes /usr, /boot, /efi and /etc read-only. None of the services
-# writes there: data lives under /opt/office-tools, uploads in its data dir, yt-server's
+# writes there: data lives under /opt/office-tools (the admin server's tool-state markers
+# under /var/lib/office-tools), uploads in its data dir, yt-server's
 # downloads in its temp dir, and yt-dlp's cache under the service user's home. The daily
 # yt-dlp update and the cookie keep-alive run from cron, outside these units.
 # PrivateTmp=yes gives a unit its own /tmp and /var/tmp. yt-server writes downloads to
 # os.tmpdir() and serves them itself; nothing outside the unit reads them. The API server
 # writes no temp files that another process reads. The PO-token provider is third-party
 # code, so it is left on the shared /tmp.
+# The admin server (office-tools-admin) runs no external program at all, so it also gets
+# the seccomp-based settings and NoNewPrivileges.
+# ADMIN_SESSION_SECRET lives in the backend .env both units read, but only the admin
+# server uses it: UnsetEnvironment keeps it out of the public API process's environment.
 OT_HARDEN_DROPIN="10-hardening.conf"
 
 _svc_dropin_dir() { printf '/etc/systemd/system/%s.service.d' "$1"; }
@@ -42,7 +47,25 @@ _svc_hardening_body() {
 ProtectSystem=full
 PrivateTmp=yes
 TasksMax=512
+UnsetEnvironment=ADMIN_SESSION_SECRET
 APIHARDEOF
+            ;;
+        office-tools-admin)
+            cat << 'ADMHARDEOF'
+# Office Tools — sandboxing for the admin server (managed by deploy.sh)
+# It runs no external program, so the seccomp-based settings cost nothing here.
+[Service]
+ProtectSystem=full
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+TasksMax=256
+ADMHARDEOF
             ;;
         office-tools-cobalt)
             # Each download is a yt-dlp process plus ffmpeg, both multi-threaded, and

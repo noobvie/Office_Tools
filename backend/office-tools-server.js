@@ -63,6 +63,7 @@ fs.mkdirSync(path.dirname(TOOLS_DB_PATH), { recursive: true });
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const db = new DatabaseSync(TOOLS_DB_PATH);
+require('./db/schema').init(db);   // WAL + busy_timeout, then the versioned tables (db/schema.js); the legacy tables below are not versioned
 db.exec(`
   CREATE TABLE IF NOT EXISTS short_urls (
     code     TEXT PRIMARY KEY,
@@ -291,10 +292,13 @@ setInterval(_sweepShares, 600_000).unref();
 // ── Popular tools — click-based view tracking ─────────────────
 const _viewRL = makeRateLimiter({ windowMs: 60_000, max: 60 });
 
-// Known tool ids = the directory names under the deployed web root's tools/. Read at
-// boot and every 10 min, so a deploy that adds a tool is picked up without a restart.
-// Candidates: TOOLS_DIR (env), deploy.sh's WEB_ROOT, then the repo checkout next to
-// this backend (local dev). If none is readable the id-shape check alone applies.
+// Known tool ids = the non-draft OT_TOOLS paths in the deployed js/common.js (the one
+// registry, parsed by lib/tool-registry.js). Read at boot and every 10 min, so a deploy
+// that adds a tool is picked up without a restart. Candidates: TOOLS_DIR (env), deploy.sh's
+// WEB_ROOT, then the repo checkout next to this backend (local dev); common.js is the
+// sibling js/common.js of each. If none is readable the id-shape check alone applies, and
+// a later failed refresh keeps the last good set.
+const toolRegistry = require('./lib/tool-registry');
 const _TOOLS_DIR_CANDIDATES = [
   (process.env.TOOLS_DIR || '').trim(),
   '/var/www/office-tools/tools',
@@ -302,14 +306,8 @@ const _TOOLS_DIR_CANDIDATES = [
 ].filter(Boolean);
 let _knownTools = null;   // Set<string> | null
 function _loadKnownTools() {
-  for (const dir of _TOOLS_DIR_CANDIDATES) {
-    try {
-      const names = fs.readdirSync(dir, { withFileTypes: true })
-        .filter(d => d.isDirectory() && /^[a-z0-9-]+$/.test(d.name)).map(d => d.name);
-      if (names.length) { _knownTools = new Set(names); return; }
-    } catch { /* try the next candidate */ }
-  }
-  _knownTools = null;
+  const list = toolRegistry.loadFromToolsDirs(_TOOLS_DIR_CANDIDATES);
+  if (list) _knownTools = toolRegistry.ids(list);
 }
 _loadKnownTools();
 setInterval(_loadKnownTools, 600_000).unref();

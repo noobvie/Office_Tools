@@ -415,6 +415,8 @@ const OT_TOOLS = [
   { name: 'Visual Memory',           path: 'visual-memory',         cat: '🎮 Relax',                icon: '🧠', desc: 'Remember which squares light up, then reproduce the pattern' },
   { name: 'Word Memory',             path: 'word-memory',           cat: '🎮 Relax',                icon: '🔤', desc: 'Study a word list and identify which words you actually saw' },
 ];
+// release:'draft' entries stay in the array text (the backend and check-tools read them) but are not public: drop them before the sidebar, search, related tools and New panel see the list.
+for (let i = OT_TOOLS.length - 1; i >= 0; i--) if (OT_TOOLS[i].release === 'draft') OT_TOOLS.splice(i, 1);
 
 // Expose new-tool paths for the main index Stats panel
 window._OT_NEW_TOOLS = OT_TOOLS.filter(t => t.isNew).map(t => t.path);

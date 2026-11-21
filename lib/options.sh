@@ -47,6 +47,7 @@ opt_1_install_update() {
     ) || warn "Some steps had errors — check $logf"
 
     load_conf
+    admin_first_run_prompt
     if [[ -n "$DOMAIN" ]]; then
         success "Update complete — https://${DOMAIN}"
     else
@@ -181,6 +182,7 @@ opt_2_add_domain() {
     ) || { warn "Errors during setup — check $logf"; press_enter; return 0; }
 
     save_conf
+    admin_first_run_prompt
     print_summary "$DOMAIN"
     press_enter
 }

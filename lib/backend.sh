@@ -232,6 +232,10 @@ ENVEOF
     cd "$BACKEND_DIR" && npm_install_prod && cd /
     success "Backend files ready at $BACKEND_DIR"
 
+    # Admin server (lib/admin_service.sh): secrets in .env, state dir, UI, unit. The same
+    # call runs on every sync_backend, so an update provisions what a fresh install does.
+    admin_service_provision || warn "Admin server setup incomplete — re-run Option 5, or see the warnings above"
+
     # Systemd service
     section "Creating systemd service"
     cat > /etc/systemd/system/office-tools-api.service << PAYEOF
@@ -283,6 +287,8 @@ sync_backend() {
     # existing deployments pick up TURN on a normal update, before the restart
     # below so the API loads the freshly-seeded TURN_SECRET/TURN_URLS.
     _provision_turn "${DOMAIN:-}"
+    # Before the API restart, so the API also starts with the admin-generated secrets.
+    admin_service_provision || warn "Admin server setup incomplete — re-run Option 5, or see the warnings above"
     svc_write_hardening office-tools-api
     systemctl restart office-tools-api 2>/dev/null || true
     svc_verify_hardening office-tools-api

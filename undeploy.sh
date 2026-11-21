@@ -25,12 +25,15 @@ DEPLOY_CONF="/opt/office-tools/deploy.conf"
 OPT_DIR="/opt/office-tools"          # repo, backend, pocketbase, deploy.conf
 WEB_ROOT="/var/www/office-tools"     # nginx-served frontend
 LOG_DIR="/var/log/office-tools"      # deploy logs
+STATE_DIR="/var/lib/office-tools"    # admin tool-state markers (lib/admin_service.sh)
 
 SVC_API="/etc/systemd/system/office-tools-api.service"
 SVC_COBALT="/etc/systemd/system/office-tools-cobalt.service"
 SVC_POT="/etc/systemd/system/office-tools-pot.service"
+SVC_ADMIN="/etc/systemd/system/office-tools-admin.service"
 # Hardening drop-in directories (lib/systemd.sh svc_write_hardening)
 SVC_DROPIN_DIRS=("/etc/systemd/system/office-tools-api.service.d"
+                 "/etc/systemd/system/office-tools-admin.service.d"
                  "/etc/systemd/system/office-tools-cobalt.service.d"
                  "/etc/systemd/system/office-tools-pot.service.d")
 CRON_YTDLP="/etc/cron.daily/yt-dlp-update"                  # lib/youtube.sh install_ytdlp
@@ -128,7 +131,7 @@ echo ""
 
 # Systemd services
 echo -e "${BOLD}  Systemd services${RESET}"
-for svc in office-tools-api office-tools-cobalt office-tools-pot; do
+for svc in office-tools-api office-tools-admin office-tools-cobalt office-tools-pot; do
     if systemctl list-unit-files "${svc}.service" &>/dev/null 2>&1 && \
        systemctl list-unit-files "${svc}.service" | grep -q "${svc}"; then
         STATUS=$(systemctl is-active "${svc}" 2>/dev/null || echo "inactive")
@@ -141,7 +144,7 @@ done
 # Systemd unit files
 echo ""
 echo -e "${BOLD}  Systemd unit files${RESET}"
-for f in "$SVC_API" "$SVC_COBALT" "$SVC_POT" "$CRON_YTDLP" "${EXTRA_FILES[@]}"; do
+for f in "$SVC_API" "$SVC_ADMIN" "$SVC_COBALT" "$SVC_POT" "$CRON_YTDLP" "${EXTRA_FILES[@]}"; do
     [[ -f "$f" ]] && echo -e "    ${RED}✗${RESET}  $f" || echo -e "    ${DIM}–  $f  (not found)${RESET}"
 done
 for d in "${SVC_DROPIN_DIRS[@]}"; do
@@ -182,7 +185,7 @@ done
 # Directories
 echo ""
 echo -e "${BOLD}  Directories${RESET}"
-for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR"; do
+for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR" "$STATE_DIR"; do
     if [[ -d "$d" ]]; then
         SIZE=$(du -sh "$d" 2>/dev/null | cut -f1 || echo "?")
         echo -e "    ${RED}✗${RESET}  $d  ${DIM}(${SIZE})${RESET}"
@@ -217,7 +220,7 @@ echo -e "${BOLD}${CYAN}━━━━━━━━━━━━━━━━━━━
 echo ""
 
 # ─── 1. Stop & disable systemd services ──────────────────────────────────────
-for svc in office-tools-api office-tools-cobalt office-tools-pot; do
+for svc in office-tools-api office-tools-admin office-tools-cobalt office-tools-pot; do
     if systemctl list-unit-files "${svc}.service" 2>/dev/null | grep -q "${svc}"; then
         info "Stopping and disabling ${svc}…"
         systemctl stop    "${svc}" 2>/dev/null || true
@@ -240,7 +243,7 @@ else
 fi
 
 # ─── 2. Remove systemd unit files, cron and logrotate entries ─────────────────
-for f in "$SVC_API" "$SVC_COBALT" "$SVC_POT" "$CRON_YTDLP" "${EXTRA_FILES[@]}"; do
+for f in "$SVC_API" "$SVC_ADMIN" "$SVC_COBALT" "$SVC_POT" "$CRON_YTDLP" "${EXTRA_FILES[@]}"; do
     if [[ -f "$f" ]]; then
         rm -f "$f"
         success "Removed $f"
@@ -318,7 +321,7 @@ for c in "${IPECHO_CERTS[@]}"; do
 done
 
 # ─── 5. Remove directories ───────────────────────────────────────────────────
-for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR"; do
+for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR" "$STATE_DIR"; do
     if [[ -d "$d" ]]; then
         rm -rf "${d:?}"
         success "Removed $d"

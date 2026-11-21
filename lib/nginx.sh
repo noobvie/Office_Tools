@@ -10,6 +10,19 @@
 # default.d/) layout, so nothing here is ever loaded at http level by accident.
 OT_NGINX_SNIPPET_DIR="/etc/nginx/office-tools"
 
+# Cloudflare edge ranges: https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6.
+# ONE list for both uses — realip.conf (whose CF-Connecting-IP to believe) and the http-level
+# geo (whose CF-IPCountry to believe) — so the two can never disagree. Refresh it, and the
+# date, when Cloudflare announces a change.
+OT_CF_RANGES_DATE="as published on 2026-11-12"
+OT_CF_RANGES=(
+    173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18
+    108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17
+    162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22
+    2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32
+    2a06:98c0::/29 2c0f:f248::/32
+)
+
 # Writes the snippets every vhost writer includes. Must run before any conf that
 # includes them is tested, or `nginx -t` fails on the missing file. Returns 1 on failure;
 # errexit is off when a caller guards it, so each write is checked here.
@@ -21,39 +34,18 @@ _nginx_write_snippets() {
     # at http level: a server-level value overrides an http-level one instead of clashing
     # with it, so another site on this box that sets real_ip_header in the http context
     # (or does not) can never turn this into a duplicate-directive `nginx -t` failure.
-    cat > "$OT_NGINX_SNIPPET_DIR/realip.conf" << 'REALIPEOF' \
+    {
+        printf '%s\n' \
+            '# Office Tools — real visitor address behind Cloudflare (managed by deploy.sh)' \
+            '# Included inside each Office Tools server block. A request whose socket peer is a' \
+            '# Cloudflare edge gets $remote_addr = its CF-Connecting-IP header; a request from any' \
+            '# other address keeps its socket address and the header is ignored. So this is inert' \
+            '# when the site is not behind Cloudflare, and a direct caller cannot spoof its address.' \
+            "# Ranges: OT_CF_RANGES in lib/nginx.sh (${OT_CF_RANGES_DATE})."
+        printf 'set_real_ip_from %s;\n' "${OT_CF_RANGES[@]}"
+        printf 'real_ip_header CF-Connecting-IP;\n'
+    } > "$OT_NGINX_SNIPPET_DIR/realip.conf" \
         || { warn "Could not write $OT_NGINX_SNIPPET_DIR/realip.conf"; return 1; }
-# Office Tools — real visitor address behind Cloudflare (managed by deploy.sh)
-# Included inside each Office Tools server block. A request whose socket peer is a
-# Cloudflare edge gets $remote_addr = its CF-Connecting-IP header; a request from any
-# other address keeps its socket address and the header is ignored. So this is inert
-# when the site is not behind Cloudflare, and a direct caller cannot spoof its address.
-# Ranges: https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6,
-# as published on 2026-11-12. Refresh this list when Cloudflare announces a change.
-set_real_ip_from 173.245.48.0/20;
-set_real_ip_from 103.21.244.0/22;
-set_real_ip_from 103.22.200.0/22;
-set_real_ip_from 103.31.4.0/22;
-set_real_ip_from 141.101.64.0/18;
-set_real_ip_from 108.162.192.0/18;
-set_real_ip_from 190.93.240.0/20;
-set_real_ip_from 188.114.96.0/20;
-set_real_ip_from 197.234.240.0/22;
-set_real_ip_from 198.41.128.0/17;
-set_real_ip_from 162.158.0.0/15;
-set_real_ip_from 104.16.0.0/13;
-set_real_ip_from 104.24.0.0/14;
-set_real_ip_from 172.64.0.0/13;
-set_real_ip_from 131.0.72.0/22;
-set_real_ip_from 2400:cb00::/32;
-set_real_ip_from 2606:4700::/32;
-set_real_ip_from 2803:f800::/32;
-set_real_ip_from 2405:b500::/32;
-set_real_ip_from 2405:8100::/32;
-set_real_ip_from 2a06:98c0::/29;
-set_real_ip_from 2c0f:f248::/32;
-real_ip_header CF-Connecting-IP;
-REALIPEOF
 
     # nginx drops EVERY inherited add_header in a block that declares its own add_header,
     # so this file is included at server level AND inside each location that adds one.
@@ -104,6 +96,141 @@ LIMAPIEOF
 limit_req         zone=office_tools_yt burst=40 nodelay;
 limit_req_status  429;
 LIMYTEOF
+    _nginx_write_admin_snippets || return 1
+    return 0
+}
+
+# ─── Admin locations ───────────────────────────────────────────────────────────
+# /admin/ (the static UI in OT_ADMIN_UI_DIR) and /tools-admin-api/ (the admin server,
+# lib/admin_service.sh), written to admin.conf and included in the HTTPS server block only.
+#
+# ONE piece of code decides who gets in: the admin server. With nginx's auth_request module
+# nginx asks it (GET /gate) before serving each static file: 204 serve, 401 go to the login
+# page, 403 a plain 404. Without the module — checked with `nginx -V` when this is written —
+# /admin/ is proxied instead and the admin server makes the same decision and serves the
+# files itself. A denied visitor and a stopped admin server both get nginx's plain 404.
+#
+# Every admin response is no-store, 404s and redirects included: Cloudflare caches .js/.css
+# by extension unless told not to, a cached admin page would be shown to everyone, and a
+# cached 404 would hide the admin from the operator.
+OT_ADMIN_UPSTREAM="127.0.0.1:3002"
+
+_nginx_has_auth_request() {
+    local v
+    v=$(nginx -V 2>&1) || v=""
+    [[ "$v" == *http_auth_request_module* ]]
+}
+
+_nginx_write_admin_snippets() {
+    local d="$OT_NGINX_SNIPPET_DIR" mode
+    # An empty value would make the alias below "/", i.e. the whole filesystem.
+    [[ "${OT_ADMIN_UI_DIR:-}" == /?* ]] || { warn "OT_ADMIN_UI_DIR is not set — admin locations not written"; return 1; }
+    # The admin pages load only their own files (no inline script); Turnstile, when the
+    # operator enables it for the login, needs its script and frame host.
+    cat > "$d/csp-admin.conf" << 'CSPADMEOF' \
+        || { warn "Could not write $d/csp-admin.conf"; return 1; }
+# Office Tools — Content-Security-Policy for the admin UI (managed by deploy.sh)
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; img-src 'self' data:; style-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+CSPADMEOF
+
+    # Shared by every location that proxies to the admin server. Only nginx's own values
+    # reach it: X-Real-IP (the realip-resolved visitor) and X-OT-Country (empty unless the
+    # peer was Cloudflare); the client's copies of these and of the CF headers are dropped.
+    # 404 and 5xx become nginx's plain 404; 401/403/429 JSON passes through to the UI.
+    cat > "$d/admin-proxy.conf" << 'ADMPROXYEOF' \
+        || { warn "Could not write $d/admin-proxy.conf"; return 1; }
+# Office Tools — proxy settings for the admin server (managed by deploy.sh)
+proxy_http_version     1.1;
+proxy_set_header       Host              $host;
+proxy_set_header       X-Real-IP         $remote_addr;
+proxy_set_header       X-OT-Country      $office_tools_country;
+proxy_set_header       X-OT-Original-URI "";
+proxy_set_header       X-Forwarded-For   "";
+proxy_set_header       CF-Connecting-IP  "";
+proxy_set_header       CF-IPCountry      "";
+proxy_hide_header      Cache-Control;
+proxy_read_timeout     30s;
+proxy_intercept_errors on;
+error_page 404 500 502 503 504 = @office_tools_admin_hidden;
+limit_req_status       429;
+ADMPROXYEOF
+
+    if _nginx_has_auth_request; then mode="auth_request"; else mode="proxy"; fi
+    {
+        cat << ADMCOMMONEOF
+# Office Tools — admin locations (managed by deploy.sh), mode: ${mode}
+# Included in the HTTPS server block only: the admin session cookie is Secure.
+# The gate route is for nginx's own subrequest; from outside it does not exist.
+location = /tools-admin-api/gate {
+    include ${d}/security-headers.conf;
+    add_header Cache-Control "no-store" always;
+    return 404;
+}
+location ^~ /tools-admin-api/ {
+    proxy_pass http://${OT_ADMIN_UPSTREAM}/;
+    include ${d}/admin-proxy.conf;
+    limit_req zone=office_tools_admin burst=20 nodelay;
+    client_max_body_size 64k;
+    include ${d}/security-headers.conf;
+    add_header Cache-Control "no-store" always;
+}
+location @office_tools_admin_hidden {
+    include ${d}/security-headers.conf;
+    add_header Cache-Control "no-store" always;
+    return 404;
+}
+ADMCOMMONEOF
+        if [[ "$mode" == "auth_request" ]]; then
+            cat << ADMAUTHEOF
+location = /_office_tools_admin_gate {
+    internal;
+    proxy_pass http://${OT_ADMIN_UPSTREAM}/gate;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length    "";
+    proxy_http_version 1.1;
+    proxy_set_header Host              \$host;
+    proxy_set_header X-Real-IP         \$remote_addr;
+    proxy_set_header X-OT-Country      \$office_tools_country;
+    proxy_set_header X-OT-Original-URI \$request_uri;
+    proxy_set_header X-Forwarded-For   "";
+    proxy_set_header CF-Connecting-IP  "";
+    proxy_set_header CF-IPCountry      "";
+    proxy_read_timeout 10s;
+}
+location ^~ /admin/ {
+    alias ${OT_ADMIN_UI_DIR}/;
+    index index.html;
+    auth_request /_office_tools_admin_gate;
+    error_page 401 = @office_tools_admin_login;
+    error_page 403 404 500 502 503 504 = @office_tools_admin_hidden;
+    limit_req zone=office_tools_admin burst=60 nodelay;
+    limit_req_status 429;
+    include ${d}/security-headers.conf;
+    include ${d}/csp-admin.conf;
+    add_header Cache-Control "no-store" always;
+}
+location @office_tools_admin_login {
+    include ${d}/security-headers.conf;
+    add_header Cache-Control "no-store" always;
+    return 302 /admin/login.html;
+}
+ADMAUTHEOF
+        else
+            cat << ADMPROXYMODEEOF
+# This nginx has no auth_request module: the admin server checks and serves the files.
+location ^~ /admin/ {
+    proxy_pass http://${OT_ADMIN_UPSTREAM}/admin/;
+    include ${d}/admin-proxy.conf;
+    limit_req zone=office_tools_admin burst=60 nodelay;
+    include ${d}/security-headers.conf;
+    include ${d}/csp-admin.conf;
+    add_header Cache-Control "no-store" always;
+}
+ADMPROXYMODEEOF
+        fi
+    } > "$d/admin.conf" || { warn "Could not write $d/admin.conf"; return 1; }
+    [[ "$mode" == "auth_request" ]] \
+        || warn "nginx has no auth_request module — the admin server serves the admin UI itself"
     return 0
 }
 
@@ -143,7 +270,24 @@ map $http_referer $office_tools_referer {
 log_format office_tools_noquery '$remote_addr - $remote_user [$time_local] '
                                 '"$request_method $uri $server_protocol" $status $body_bytes_sent '
                                 '"$office_tools_referer" "$http_user_agent"';
+
+# Admin (/admin/ and /tools-admin-api/, admin.conf): requests per visitor. The login has
+# its own lockout in the admin server (5 failures per 15 min per address).
+limit_req_zone  $binary_remote_addr zone=office_tools_admin:5m rate=10r/s;
+
+# The visitor's country for the admin network gate, trusted ONLY when the TCP peer is a
+# Cloudflare edge ($office_tools_from_cf, the geo below). The geo key is $realip_remote_addr,
+# the socket address before the realip include rewrites $remote_addr: keyed on $remote_addr,
+# a direct caller could claim a CF address in CF-Connecting-IP and then pick any country in
+# CF-IPCountry. Any other peer gets an empty country, which the admin treats as unknown.
+map "$office_tools_from_cf:$http_cf_ipcountry" $office_tools_country {
+    default                                    "";
+    "~^1:(?<office_tools_cc>[A-Za-z0-9]{2})$"  $office_tools_cc;
+}
 HTTPCONFEOF
+    printf 'geo $realip_remote_addr $office_tools_from_cf {\n    default 0;\n'
+    printf '    %s 1;\n' "${OT_CF_RANGES[@]}"
+    printf '}\n'
 }
 
 # Writes OT_NGINX_HTTP_CONF and confirms nginx loads it. Must succeed before a vhost that
@@ -242,9 +386,11 @@ server {
     # Add formerly-public URLs here when a tool/page is retired.
     location = /tools/wordle/ { return 410; }
     location ^~ /auth/        { return 410; }
-    location ^~ /admin/       { return 410; }   # retired PocketBase admin page
     location ^~ /api/         { return 410; }   # old donate/wallet backend — live API is under /tools-api/
     location ~ ^/(playlist|shorts)(/|\$) { return 410; }   # retired YouTube routes
+    # The admin is served over HTTPS only (its session cookie is Secure); here it does not exist.
+    location ^~ /admin/            { return 404; }
+    location ^~ /tools-admin-api/  { return 404; }
 
     location / {
         include ${OT_NGINX_SNIPPET_DIR}/csp-static.conf;
@@ -409,9 +555,11 @@ server {
     # Add formerly-public URLs here when a tool/page is retired.
     location = /tools/wordle/ { return 410; }
     location ^~ /auth/        { return 410; }
-    location ^~ /admin/       { return 410; }   # retired PocketBase admin page
     location ^~ /api/         { return 410; }   # old donate/wallet backend — live API is under /tools-api/
     location ~ ^/(playlist|shorts)(/|\$) { return 410; }   # retired YouTube routes
+
+    # Admin UI (/admin/) and admin API (/tools-admin-api/), gated by the admin server.
+    include ${OT_NGINX_SNIPPET_DIR}/admin.conf;
 
     location / {
         include ${OT_NGINX_SNIPPET_DIR}/security-headers.conf;

@@ -29,7 +29,7 @@ NGINX_ENABLED_PATH=""   # empty = not used (RHEL writes directly to conf.d)
 # Every function lives in lib/. All modules are sourced up-front, before any of
 # them runs, so definition order never matters (bash resolves globals at call
 # time). Add a new module by appending its basename to this list.
-for _lib in ui config os repo nginx systemd backend youtube cookies options admin; do
+for _lib in ui config os repo nginx systemd backend youtube cookies options admin admin_service; do
     _libf="$SCRIPT_DIR/lib/${_lib}.sh"
     [[ -r "$_libf" ]] || { echo "[FATAL] missing library: $_libf" >&2; exit 1; }
     # shellcheck source=/dev/null
@@ -86,7 +86,7 @@ show_status() {
     fi
 
     # Core services (yt-server excluded — managed separately via Option 6)
-    local svcs=("nginx" "office-tools-api")
+    local svcs=("nginx" "office-tools-api" "office-tools-admin")
     for svc in "${svcs[@]}"; do
         if systemctl is-active --quiet "$svc" 2>/dev/null; then
             echo -e "  ${GREEN}●${RESET} ${svc}  ${DIM}running${RESET}"

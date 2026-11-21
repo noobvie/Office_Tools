@@ -235,6 +235,8 @@ opt_5_update_repo() {
     ) || { warn "Update failed — check $logf"; press_enter; return 0; }
 
     load_conf
+    # Outside the logged subshell: the password prompt must not pass through tee.
+    admin_first_run_prompt
     if [[ -n "$DOMAIN" ]]; then
         success "Updated to branch '${target_branch}' — https://${DOMAIN}"
     else

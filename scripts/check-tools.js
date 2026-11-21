@@ -10,6 +10,7 @@
  *   node scripts/check-tools.js --only=registry,head   run a subset of rules
  *   node scripts/check-tools.js --verbose       also list the baselined (pre-existing) findings
  *   node scripts/check-tools.js --json          machine-readable output
+ *   node scripts/check-tools.js --root=<dir>    check another site tree (tests use a fixture)
  *
  * RULES
  *   registry   tools/<dir>  ↔  hub card (index.html)  ↔  OT_TOOLS (js/common.js)  ↔  sitemap.xml
@@ -35,10 +36,16 @@
  *              Plain <a href> links are content, not loads, and are not checked. Known tracker
  *              hosts and GA measurement-ID literals are flagged wherever they appear except the
  *              one sanctioned analytics loader (js/common.js).
- *   syntax     node --check on backend/, backend/lib/, js/, yt-server/, scripts/; every inline
+ *   syntax     node --check on backend/ (+ lib/, db/, admin/), js/, yt-server/, scripts/; every inline
  *              <script> compiled with vm.Script; every ld+json block JSON-parsed.
  *   sitemap    lastmod is a real date and not in the future; the hub, donate and privacy pages
  *              are present.
+ *   itemlist   the hub's ItemList ld+json (numberOfItems + urls, in order) matches the non-draft
+ *              OT_TOOLS in hub-card order — regenerate with scripts/gen-hub-jsonld.js --write.
+ *
+ * DRAFT TOOLS  an OT_TOOLS entry with release:'draft' may have its folder but must have NO hub card
+ *              and NO sitemap URL; it is exempt from the "every dir is listed" rules. Any other
+ *              release value is a finding.
  *
  * ACCEPTED  table in this file — deliberate, permanent exceptions (intrinsic colours, server
  * console output); never counted, not even under --strict.
@@ -63,10 +70,14 @@ const path = require('path');
 const vm   = require('vm');
 const { spawnSync } = require('child_process');
 const { checkThemeInit } = require('./check-html');
+const registry = require('../backend/lib/tool-registry');
+const hubLd = require('./gen-hub-jsonld');
+const { parseHubCards } = require('./lib/hub-cards');
 
-const ROOT = path.join(__dirname, '..');
+const rootArg = process.argv.slice(2).find(a => a.startsWith('--root='));
+const ROOT = rootArg ? path.resolve(rootArg.slice(7)) : path.join(__dirname, '..');
 const BASELINE_FILE = path.join(__dirname, 'check-tools.baseline.json');
-const SITE = 'https://tools.grin.money';
+const SITE = hubLd.SITE;
 
 /* ────────────────────────────── policy tables ────────────────────────────── */
 
@@ -156,8 +167,8 @@ const HTML_CARRIER_RE = /^\s*(?:(?:html|rows|cards|markup|out|output|content|bod
 /** Calls that RETURN their input's text unchanged (or decoded) — not an escape, whatever they wrap. */
 const PASSTHROUGH_CALL_RE = /\.(?:trim|trimStart|trimEnd|toUpperCase|toLowerCase|slice|substring|substr|replace|replaceAll|split|concat|repeat|padStart|padEnd|normalize|toString|valueOf|at|charAt|get|getItem|getAttribute|querySelector|map|filter|reverse|sort|flat|find|pop|shift|join)\s*\([^)]*\)\s*$|^\s*(?:String|decodeURIComponent|decodeURI|atob|unescape|JSON\.stringify|JSON\.parse|localStorage\.getItem|sessionStorage\.getItem)\s*\(/;
 
-/** Where node --check runs. Directories are non-recursive except backend/lib. */
-const SYNTAX_JS_GLOBS = ['backend/*.js', 'backend/lib/*.js', 'js/*.js', 'yt-server/*.js', 'scripts/*.js'];
+/** Where node --check runs. Each entry is one directory level; a new backend subfolder needs its own entry. */
+const SYNTAX_JS_GLOBS = ['backend/*.js', 'backend/lib/*.js', 'backend/lib/bot-guard/*.js', 'backend/db/*.js', 'backend/admin/*.js', 'backend/admin/lib/*.js', 'backend/admin/routes/*.js', 'js/*.js', 'yt-server/*.js', 'scripts/*.js', 'scripts/lib/*.js'];
 
 /* ──────────────────────────────── helpers ───────────────────────────────── */
 
@@ -169,14 +180,13 @@ const opt = {
   json:     args.includes('--json'),
   only:     (args.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean),
 };
-const unknown = args.filter(a => !/^--(strict|update-baseline|verbose|json|only=.*)$/.test(a));
+const unknown = args.filter(a => !/^--(strict|update-baseline|verbose|json|only=.*|root=.+)$/.test(a));
 if (unknown.length) { console.error(`unknown option(s): ${unknown.join(' ')}`); process.exit(2); }
 
 const posix = p => p.split(path.sep).join('/');
 const rel   = p => posix(path.relative(ROOT, p));
 const read  = p => fs.readFileSync(p, 'utf8');
 const exists = p => fs.existsSync(p);
-const decodeEntities = s => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 const lineOf = (src, idx) => src.slice(0, idx).split('\n').length;
 
 /** Tiny glob: dir/*.js (one level) only. */
@@ -205,39 +215,6 @@ for (const name of toolDirs) if (exists(toolPage(name))) pages[name] = read(tool
 const hubHtml     = read(path.join(ROOT, 'index.html'));
 const commonJs    = read(path.join(ROOT, 'js', 'common.js'));
 const sitemapXml  = read(path.join(ROOT, 'sitemap.xml'));
-
-/** Hub cards: href → { section, dataName, dataKeywords, line } */
-function parseHubCards(html) {
-  const cards = [];
-  html = html.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '));   // a commented-out card is not a card (line numbers kept)
-  const secRe = /<section\s+class="category-section"([^>]*)>([\s\S]*?)<\/section>/g;
-  let s;
-  while ((s = secRe.exec(html))) {
-    const catAttr = /data-category="([^"]*)"/.exec(s[1]);
-    const section = catAttr ? decodeEntities(catAttr[1]) : null;   // null = Most Used / Recently Added (dynamic)
-    const cardRe = /<a\s+([^>]*class="tool-card"[^>]*)>/g;
-    let c;
-    while ((c = cardRe.exec(s[2]))) {
-      const attrs = c[1];
-      const href = /href="([^"]*)"/.exec(attrs);
-      const m = href && /^tools\/([^/]+)\/(?:index\.html)?$/.exec(href[1]);
-      cards.push({
-        name: m ? m[1] : null, href: href ? href[1] : '(none)', section,
-        dataName: /data-name="([^"]*)"/.test(attrs), dataKeywords: /data-keywords="([^"]*)"/.test(attrs),
-        line: lineOf(html, s.index + c.index),
-      });
-    }
-  }
-  return cards;
-}
-
-/** OT_TOOLS, evaluated as data in an empty sandbox — a regex would break on a comma in a desc. */
-function parseOtTools(js) {
-  const m = /const OT_TOOLS\s*=\s*(\[[\s\S]*?\n\]);/.exec(js);
-  if (!m) throw new Error('js/common.js: could not find `const OT_TOOLS = [ … ];`');
-  const arr = vm.runInNewContext('(' + m[1] + ')', {}, { timeout: 1000 });
-  return { list: arr, line: lineOf(js, m.index) };
-}
 
 function parseSitemap(xml) {
   const urls = [];
@@ -272,7 +249,7 @@ RULES.registry = () => {
 
   // OT_TOOLS
   let ot;
-  try { ot = parseOtTools(commonJs); }
+  try { ot = registry.parseWithLine(commonJs); }
   catch (e) { add('registry', cj, 0, e.message); return; }
   const otByPath = new Map();
   ot.list.forEach((t, i) => {
@@ -281,7 +258,8 @@ RULES.registry = () => {
     if (!t.path) return;
     if (otByPath.has(t.path)) add('registry', cj, ot.line, `duplicate OT_TOOLS entry for ${t.path}`);
     else otByPath.set(t.path, t);
-    if (!dirSet.has(t.path)) add('registry', cj, ot.line, `OT_TOOLS lists ${t.path} but tools/${t.path}/ does not exist`);
+    if (t.release !== null && t.release !== 'draft') add('registry', cj, ot.line, `${where}: release must be 'draft' or absent, got ${JSON.stringify(t.release)}`);
+    if (!dirSet.has(t.path) && t.release !== 'draft') add('registry', cj, ot.line, `OT_TOOLS lists ${t.path} but tools/${t.path}/ does not exist`);
     if (t.cat && !KNOWN_OT_CATS.has(t.cat)) add('registry', cj, ot.line, `${where}: cat "${t.cat}" is not a known category (lands in a category of one)`);
   });
 
@@ -296,12 +274,19 @@ RULES.registry = () => {
     if (!dirSet.has(m[1])) add('registry', sm, u.line, `sitemap lists tools/${m[1]}/ which does not exist`);
   }
 
-  // every dir must be in all three, with an agreeing category and a self-pointing canonical
+  // a draft is public nowhere: no hub card, no sitemap URL (its folder is optional)
+  for (const [name, t] of otByPath) {
+    if (t.release !== 'draft') continue;
+    if (hubByName.has(name)) add('registry', hub, hubByName.get(name).line, `draft tool ${name} has a hub card`);
+    if (smByName.has(name)) add('registry', sm, smByName.get(name).line, `draft tool ${name} is in the sitemap`);
+  }
+
+  // every other dir must be in all three, with an agreeing category and a self-pointing canonical
   for (const name of Object.keys(pages)) {
-    const card = hubByName.get(name), t = otByPath.get(name);
-    if (!card) add('registry', hub, 0, `tools/${name}/ has no hub card`);
+    const card = hubByName.get(name), t = otByPath.get(name), draft = t && t.release === 'draft';
+    if (!card && !draft) add('registry', hub, 0, `tools/${name}/ has no hub card`);
     if (!t)    add('registry', cj, 0, `tools/${name}/ is not registered in OT_TOOLS (no sidebar, search, breadcrumb or Related Tools)`);
-    if (!smByName.has(name)) add('registry', sm, 0, `tools/${name}/ is missing from the sitemap`);
+    if (!smByName.has(name) && !draft) add('registry', sm, 0, `tools/${name}/ is missing from the sitemap`);
     if (card && t && card.section in HUB_CAT_MAP && !HUB_CAT_MAP[card.section].includes(t.cat)) {
       add('registry', cj, ot.line, `${name}: OT_TOOLS.cat "${t.cat}" but the hub card sits in "${card.section}" (allowed: ${HUB_CAT_MAP[card.section].join(' | ')})`);
     }
@@ -674,6 +659,23 @@ RULES.sitemap = () => {
     if (u.lastmod && !/^\d{4}-\d{2}-\d{2}(?:T[\d:+\-Z.]+)?$/.test(u.lastmod)) add('sitemap', 'sitemap.xml', u.line, `lastmod is not a W3C date: ${u.lastmod}`);
     else if (u.lastmod && u.lastmod.slice(0, 10) > today) add('sitemap', 'sitemap.xml', u.line, `lastmod is in the future: ${u.lastmod}`);
   }
+};
+
+RULES.itemlist = () => {
+  const hub = 'index.html';
+  let list;
+  try { list = registry.parse(commonJs); } catch { return; }   // the registry rule reports an unreadable OT_TOOLS
+  const blk = hubLd.findItemList(hubHtml);
+  const line = blk ? lineOf(hubHtml, blk.index) : 0;
+  if (!blk) { add('itemlist', hub, 0, 'no ItemList ld+json block'); return; }
+  const want = hubLd.expectedItems(list, hubHtml).map(i => i.url);
+  const have = (Array.isArray(blk.data.itemListElement) ? blk.data.itemListElement : []).map(i => i && i.url);
+  const fix = 'run node scripts/gen-hub-jsonld.js --write';
+  if (blk.data.numberOfItems !== want.length) add('itemlist', hub, line, `ItemList numberOfItems is ${blk.data.numberOfItems}, expected ${want.length} — ${fix}`);
+  if (have.length !== want.length) add('itemlist', hub, line, `ItemList lists ${have.length} urls, expected ${want.length} — ${fix}`);
+  const bad = want.findIndex((u, i) => have[i] !== u);
+  if (bad >= 0 && have.length === want.length) add('itemlist', hub, line, `ItemList url #${bad + 1} is ${have[bad]}, expected ${want[bad]} — ${fix}`);
+  else if (bad >= 0) add('itemlist', hub, line, `ItemList urls differ from the hub order (first at #${bad + 1}) — ${fix}`);
 };
 
 /* ───────────────────────────────── run ──────────────────────────────────── */
