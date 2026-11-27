@@ -11,9 +11,13 @@
 // The id is 256 random bits; only a hash of it is stored, so a leaked DB or backup cannot
 // be replayed as a cookie. A 256-bit random id needs no slow hash: it cannot be guessed.
 // With `secret` (the admin server passes ADMIN_SESSION_SECRET) the stored hash is
-// HMAC-SHA256(secret, id) instead of sha256(id): the public API process shares this
-// database, so a write bug there could otherwise INSERT a row for an id of its choosing
-// and mint itself an admin session. Without the key it cannot compute a valid row.
+// HMAC-SHA256(secret, id) instead of sha256(id). That narrows one path only: code that can
+// INSERT into this table (a write bug in the public API process, which shares the database)
+// cannot compute a valid row for an id of its choosing without the key. It does NOT isolate
+// the admin from that process: both run as the same user on the same tools.db, so the same
+// bug could overwrite admin_user.pass_hash or the gate rows in admin_settings (no key is
+// involved in those), and any code running as that user can read the admin process's
+// environment. Real isolation would need its own user and database file.
 //
 // Fixation: login() never adopts an id the browser presented; it deletes that row (if
 // any) and mints a fresh one, so an id planted before login is worthless after it.
@@ -128,9 +132,11 @@ function makeSessionStore(db, {
   return { login, load, logout, endOthers, endAll, prune, remainingMs, count };
 }
 
-function setCookie(id, { maxAgeMs = ABSOLUTE_MS } = {}) {
+// No Max-Age: a browser-session cookie does not outlive the browser on a shared machine; the
+// server's own idle and 12 h limits still apply to the row.
+function setCookie(id) {
   if (!ID_RE.test(String(id))) throw new Error('session: bad id');
-  return `${COOKIE_NAME}=${id}; Max-Age=${Math.floor(maxAgeMs / 1000)}; Path=/; HttpOnly; Secure; SameSite=Strict`;
+  return `${COOKIE_NAME}=${id}; Path=/; HttpOnly; Secure; SameSite=Strict`;
 }
 
 function clearCookie() {

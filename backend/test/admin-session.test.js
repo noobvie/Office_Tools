@@ -153,9 +153,10 @@ describe('admin sessions', () => {
 describe('admin session cookie', () => {
   const id = crypto.randomBytes(32).toString('base64url');
 
-  test('setCookie: __Host- prefix, HttpOnly, Secure, SameSite=Strict, Path=/, 12 h', () => {
+  test('setCookie: __Host- prefix, HttpOnly, Secure, SameSite=Strict, Path=/, a browser-session cookie (no Max-Age)', () => {
     const c = S.setCookie(id);
-    assert.equal(c, `__Host-ot_admin=${id}; Max-Age=43200; Path=/; HttpOnly; Secure; SameSite=Strict`);
+    assert.equal(c, `__Host-ot_admin=${id}; Path=/; HttpOnly; Secure; SameSite=Strict`);
+    assert.ok(!/Max-Age|Expires/i.test(c), "it must not outlive the browser; the server's 12 h cap still applies");
     assert.ok(!/Domain=/i.test(c));
     assert.throws(() => S.setCookie('bad id'), /bad id/);
   });

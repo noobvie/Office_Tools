@@ -141,3 +141,23 @@ describe('js/common.js draft filter', () => {
     assert.deepEqual([...ctx.out], ['a', 'b']);
   });
 });
+
+describe('tool-registry: where the deployed site is', () => {
+  test('defaultToolsDirs: TOOLS_DIR first, then the web root, then the repo', () => {
+    const d = registry.defaultToolsDirs({ TOOLS_DIR: ' /srv/x/tools ' });
+    assert.equal(d[0], '/srv/x/tools');
+    assert.equal(d[1], '/var/www/office-tools/tools');
+    assert.equal(d[2], path.join(__dirname, '..', '..', 'tools'));
+    assert.equal(registry.defaultToolsDirs({}).length, 2);
+  });
+  test('findToolsDir: the first candidate with js/common.js beside it, absolute', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-reg-'));
+    try {
+      fs.mkdirSync(path.join(root, 'b', 'tools'), { recursive: true });
+      fs.mkdirSync(path.join(root, 'b', 'js'));
+      fs.writeFileSync(path.join(root, 'b', 'js', 'common.js'), '');
+      assert.equal(registry.findToolsDir([path.join(root, 'a', 'tools'), path.join(root, 'b', 'tools')]), path.join(root, 'b', 'tools'));
+      assert.equal(registry.findToolsDir([path.join(root, 'a', 'tools')]), null);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+});

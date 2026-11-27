@@ -7,6 +7,8 @@
  *   POST/GET /api/tools/f        — File share
  *   POST     /api/tools/view     — Record tool click (popular tracking)
  *   GET      /api/tools/popular  — Top tools by click count
+ *   GET      /api/tools/state    — Tools that are not live (routes/tool-state-public.js)
+ *   GET/POST /api/reviews/:tool  — Ratings and comments (routes/reviews-public.js)
  *
  * Network API:
  *   GET /api/resolve, /api/portcheck
@@ -36,6 +38,7 @@ const { clientIp, rateKey } = require('./lib/client-ip');
 const { makeCaptcha, CAPTCHA_ERRORS } = require('./lib/captcha');
 const { str, stripCtl, cleanHeaderText, safeFileName, validMailbox } = require('./lib/sanitize');
 const shares = require('./lib/shares');
+const toolViews = require('./lib/tool-views');
 const { guardAsyncRoutes, finalErrorHandler, installProcessGuards } = require('./lib/http-guards');
 const { emptyDirInside } = require('./lib/fs-safe');
 const { makeTtlCache } = require('./lib/ttl-cache');
@@ -44,6 +47,10 @@ const proxyRewrite = require('./lib/proxy-rewrite');
 const { makeRedirectsHandler } = require('./lib/redirects-route');
 const { makeInFlight, makeSemaphore, watchClientClose, makeDailyBudget, takeMany, proxySelfBase, parsePortList, selfProbeAllowed } = require('./lib/outbound-guards');
 const { newUploadToken, findMemberByToken } = require('./lib/chat-upload-token');
+const toolRegistry = require('./lib/tool-registry');
+const { makeToolState } = require('./lib/tool-state');
+const { makeToolStateGate } = require('./lib/tool-state-gate');
+const { makeToolStatePublicRoutes } = require('./routes/tool-state-public');
 
 installProcessGuards();
 
@@ -147,6 +154,12 @@ app.use(cors({ origin: CORS_ORIGINS, methods: ['GET','POST','DELETE'], allowedHe
 // The temp-inbox ingest route parses its own (larger) body after checking its secret.
 const _jsonDefault = express.json();
 app.use((req, res, next) => (req.path === '/api/email/inbox/ingest' ? next() : _jsonDefault(req, res, next)));
+// Tool states (lib/tool-state.js): every endpoint of a tool that is not live answers here
+// (lib/tool-state-routes.js), and nginx sends such a tool's page to /internal/tool-page/.
+const _TOOLS_DIR = toolRegistry.findToolsDir(toolRegistry.defaultToolsDirs());
+const _toolState = makeToolState({ db, getRegistry: () => _toolList, webRoot: _TOOLS_DIR && path.dirname(_TOOLS_DIR) });
+const _toolGate = makeToolStateGate(_toolState);
+app.use(_toolGate, makeToolStatePublicRoutes({ toolState: _toolState, toolsDir: _TOOLS_DIR, internalSecret: process.env.OT_INTERNAL_SECRET }));
 
 // ── Shared: creation rate limit + CAPTCHA ────────────────────
 const createRLMiddleware = makeRateLimiter({
@@ -162,6 +175,8 @@ app.get('/api/captcha', _captchaRL.middleware, (_req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(_captcha.issue());
 });
+// Public ratings and comments + the bot challenge (routes/reviews-mount.js); REVIEW_SECRET keys them.
+app.use(require('./routes/reviews-mount').mountReviews({ db, toolState: _toolState, env: process.env }));
 // → null when solved, else the 400 body to send.
 function _captchaFail(body) {
   const r = _captcha.verify(body?.ans, body?.ctoken);
@@ -176,6 +191,7 @@ app.post('/api/tools/s', createRLMiddleware, (req, res) => {
   const code = str(req.body?.code), rawUrl = str(req.body?.long_url);
   if (!code || !rawUrl) return res.status(400).json({ error: 'code and long_url required' });
   if (!shares.validShareCode(code)) return res.status(400).json({ error: 'Alias must be 4–20 characters: letters, numbers, hyphens only.' });
+  if (shares.isTakenDown(db, 'short', code)) return res.status(409).json({ error: 'Code already taken' });
   const longUrl = shares.normaliseLongUrl(rawUrl);
   if (!longUrl) return res.status(400).json({ error: `long_url must be a valid http:// or https:// URL (max ${shares.LONG_URL_MAX} characters)` });
   const expires = shares.optionalExpiry(req.body?.expires);
@@ -206,6 +222,7 @@ app.post('/api/tools/p', createRLMiddleware, (req, res) => {
   const title = str(req.body?.title), syntax = str(req.body?.syntax);
   if (!code || !content) return res.status(400).json({ error: 'code and content required' });
   if (!shares.validShareCode(code)) return res.status(400).json({ error: 'Invalid code' });
+  if (shares.isTakenDown(db, 'paste', code)) return res.status(409).json({ error: 'Code already taken' });
   const expires = shares.optionalExpiry(req.body?.expires);
   if (expires === null) return res.status(400).json({ error: 'Invalid expiry' });
   const id = genId();
@@ -238,6 +255,7 @@ app.post('/api/tools/f', createRLMiddleware, upload.single('file'), (req, res) =
   const code = str(req.body?.code);
   if (!code || !req.file) { drop(); return res.status(400).json({ error: 'code and file required' }); }
   if (!shares.validShareCode(code)) { drop(); return res.status(400).json({ error: 'Invalid code' }); }
+  if (shares.isTakenDown(db, 'file', code)) { drop(); return res.status(409).json({ error: 'Code already taken' }); }
   // The server decides expiry (≤ 50 days) and size; the client's file_size is ignored.
   const expires = shares.fileShareExpiry(req.body?.expires);
   const originalName = safeFileName(str(req.body?.original_name)) || safeFileName(req.file.originalname) || 'file';
@@ -294,20 +312,15 @@ const _viewRL = makeRateLimiter({ windowMs: 60_000, max: 60 });
 
 // Known tool ids = the non-draft OT_TOOLS paths in the deployed js/common.js (the one
 // registry, parsed by lib/tool-registry.js). Read at boot and every 10 min, so a deploy
-// that adds a tool is picked up without a restart. Candidates: TOOLS_DIR (env), deploy.sh's
-// WEB_ROOT, then the repo checkout next to this backend (local dev); common.js is the
-// sibling js/common.js of each. If none is readable the id-shape check alone applies, and
-// a later failed refresh keeps the last good set.
-const toolRegistry = require('./lib/tool-registry');
-const _TOOLS_DIR_CANDIDATES = [
-  (process.env.TOOLS_DIR || '').trim(),
-  '/var/www/office-tools/tools',
-  path.join(__dirname, '..', 'tools'),
-].filter(Boolean);
-let _knownTools = null;   // Set<string> | null
+// that adds a tool is picked up without a restart. Candidates (tool-registry
+// defaultToolsDirs): TOOLS_DIR (env), deploy.sh's WEB_ROOT, then the repo checkout next to
+// this backend (local dev); common.js is the sibling js/common.js of each. If none is
+// readable the id-shape check alone applies, and a later failed refresh keeps the last good
+// set. The full list also feeds the tool states (drafts, related tools).
+let _knownTools = null, _toolList = null;   // Set<string> | null; the OT_TOOLS list
 function _loadKnownTools() {
-  const list = toolRegistry.loadFromToolsDirs(_TOOLS_DIR_CANDIDATES);
-  if (list) _knownTools = toolRegistry.ids(list);
+  const list = toolRegistry.loadFromToolsDirs(toolRegistry.defaultToolsDirs());
+  if (list) { _toolList = list; _knownTools = toolRegistry.ids(list); }
 }
 _loadKnownTools();
 setInterval(_loadKnownTools, 600_000).unref();
@@ -318,10 +331,7 @@ app.post('/api/tools/view', (req, res) => {
   if (!tool || !/^[a-z0-9-]+$/.test(tool) || tool.length > 60 || (_knownTools && !_knownTools.has(tool))) {
     return res.status(400).json({ error: 'Invalid tool id' });
   }
-  db.prepare(`
-    INSERT INTO tool_views (tool_id, count, updated) VALUES (?, 1, datetime('now'))
-    ON CONFLICT(tool_id) DO UPDATE SET count = count + 1, updated = datetime('now')
-  `).run(tool);
+  toolViews.bump(db, tool);   // all-time total + the per-day row (lib/tool-views.js)
   res.json({ ok: true });
 });
 
@@ -1014,12 +1024,9 @@ function _sendmailNotify(to, subject, body) {
 
 const _fbRL = makeRateLimiter({ windowMs: 86_400_000, max: 3 }); // 3 per 24 hours
 
-// POST /api/feedback  { message, page, ans, ctoken }
+// POST /api/feedback  { message, page, + the bot-guard fields (routes/feedback-guard.js runs first) }
 app.post('/api/feedback', (req, res) => {
   const ip = clientIp(req);   // stored in full; the limit counts per rateKey
-
-  const capErr = _captchaFail(req.body);
-  if (capErr) return res.status(400).json(capErr);
 
   if (!_fbRL.allow(rateKey(ip))) return res.status(429).json({ error: 'Limit reached: 3 messages per 24 hours.' });
 
@@ -1824,6 +1831,7 @@ function _wsRegister(server, pathname, handler) {
     const p = (req.url || '').split('?')[0];
     const h = _wsRoutes.get(p);
     if (!h) { socket.destroy(); return; }
+    if (_toolGate.blocksUpgrade(p)) { _wsReject(socket, '503 Service Unavailable'); return; }
     h(req, socket, head);
   });
 }
@@ -2370,3 +2378,4 @@ server.on('error', err => {
 });
 attachDropSignaling(server);
 attachChatSignaling(server);
+module.exports = { app, server };   // test/router-coverage.test.js reads the route table

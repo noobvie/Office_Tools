@@ -112,7 +112,7 @@
 <main class="hub-main" id="hubMain">
 
   <!-- ── Productivity & Time ── -->
-  <section class="category-section" data-category="Productivity &amp; Time">
+  <section class="category-section" data-category="Productivity &amp; Time" id="productivity-time">
     <div class="category-title">⏱️ Productivity &amp; Time</div>
     <p class="cat-desc">Timers, calendars, and time-zone tools to plan your day and manage meetings across the globe — no app install needed.</p>
     <div class="tools-grid">
@@ -150,7 +150,7 @@
   </section>
 
   <!-- ── Generators ── -->
-  <section class="category-section" data-category="Generators">
+  <section class="category-section" data-category="Generators" id="generators">
     <div class="category-title">✨ Generators</div>
     <p class="cat-desc">Generate secure passwords, QR codes, UUIDs, fake test data, random numbers, Lorem Ipsum, and more — all from your browser.</p>
     <div class="tools-grid">
@@ -198,7 +198,7 @@
   </section>
 
   <!-- ── PDF & Text ── -->
-  <section class="category-section" data-category="PDF &amp; Text">
+  <section class="category-section" data-category="PDF &amp; Text" id="pdf-text">
     <div class="category-title">📝 PDF &amp; Text</div>
     <p class="cat-desc">Merge, split, extract, and convert PDFs; count words; write Markdown; diff text; test typing speed — no upload to any server.</p>
     <div class="tools-grid">
@@ -281,7 +281,7 @@
   </section>
 
   <!-- ── Encoding & Crypto ── -->
-  <section class="category-section" data-category="Encoding &amp; Crypto">
+  <section class="category-section" data-category="Encoding &amp; Crypto" id="encoding-crypto">
     <div class="category-title">🔒 Encoding &amp; Crypto</div>
     <p class="cat-desc">Encode and decode Base64, URLs, and HTML entities; generate SHA/HMAC hashes; inspect JWT tokens; convert number bases — all locally, nothing leaves your browser.</p>
     <div class="tools-grid">
@@ -339,7 +339,7 @@
   </section>
 
   <!-- ── Calculators ── -->
-  <section class="category-section" data-category="Calculators">
+  <section class="category-section" data-category="Calculators" id="calculators">
     <div class="category-title">🧮 Calculators</div>
     <p class="cat-desc">Percentage, aspect ratio, unit conversion, loan amortization, tip splitting, and number-to-words — quick calculations for everyday decisions.</p>
     <div class="tools-grid">
@@ -447,7 +447,7 @@
   </section>
 
   <!-- ── Development ── -->
-  <section class="category-section" data-category="Development">
+  <section class="category-section" data-category="Development" id="development">
     <div class="category-title">💻 Development</div>
     <p class="cat-desc">Developer essentials: JSON editor, CSV↔JSON converter, SQL formatter, regex tester, cron explainer, file compressor, and AI token/cost estimator — all browser-based.</p>
     <div class="tools-grid">
@@ -550,7 +550,7 @@
   </section>
 
   <!-- ── Network & Security ── -->
-  <section class="category-section" data-category="Network &amp; Security">
+  <section class="category-section" data-category="Network &amp; Security" id="network-security">
     <div class="category-title">🌐 Network &amp; Security</div>
     <p class="cat-desc">Network diagnostics and security tools: ping, traceroute, DNS lookup, reverse DNS, port checker, IP geolocation, domain WHOIS, IPv6 analyzer, subnet calculator, and more — IPv4 and IPv6 supported.</p>
     <div class="tools-grid">
@@ -706,7 +706,7 @@
   </section>
 
   <!-- ── Media (images · design · video) ── -->
-  <section class="category-section" data-category="Media">
+  <section class="category-section" data-category="Media" id="media">
     <div class="category-title">🖼️ Media</div>
     <p class="cat-desc">Image converter, color tools, photo editor with AI background removal, screenshot beautifier, YouTube downloader, speech-to-text transcription — all locally processed.</p>
     <div class="tools-grid">
@@ -809,7 +809,7 @@
   </section>
 
   <!-- ── Share ── -->
-  <section class="category-section" data-category="Share">
+  <section class="category-section" data-category="Share" id="share">
     <div class="category-title">📤 Share</div>
     <p class="cat-desc">Self-hosted URL shortener, syntax-highlighted pastebin, and file sharing — create a private link with optional expiry, no account required.</p>
     <div class="tools-grid">
@@ -832,7 +832,7 @@
   </section>
 
   <!-- ── Relax ── -->
-  <section class="category-section" data-category="Relax">
+  <section class="category-section" data-category="Relax" id="relax">
     <div class="category-title">🎮 Relax</div>
     <p class="cat-desc">Take a break with 2048, Sudoku, Gomoku, Chess, Simon Says, and memory training games — no download, no account, just fun.</p>
     <div class="tools-grid">
@@ -895,7 +895,7 @@
 <script src="js/config.js"></script>
 <script src="js/common.js"></script>
 <script>
-  const API           = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+  const API           = otApiBase();
   const searchInput   = document.getElementById('searchInput');
   const headerSearch  = document.getElementById('headerSearch');
   const noResults     = document.getElementById('noResults');

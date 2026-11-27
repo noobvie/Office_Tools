@@ -1,0 +1,75 @@
+/* ============================================================
+   Office Tools — ratings and reviews widget (js/reviews.js, js/reviews-form.js)
+   Loaded by the widget itself, after css/style.css, and kept in its own no-cache file so a
+   changed widget never meets a week-old stylesheet. Theme tokens only: the four themes work.
+   ============================================================ */
+
+.otr { margin-top: 2.5rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+.otr [hidden] { display: none !important; }
+.otr h2 { font-size: 1.05rem; font-weight: 700; margin-bottom: .9rem; color: var(--text); }
+.otr h3 { font-size: .95rem; font-weight: 700; margin-bottom: .6rem; color: var(--text); }
+.otr p { margin: 0; }
+.otr-note { color: var(--text-muted); font-size: .9rem; margin-bottom: 1rem; }
+
+/* ---------- summary ---------- */
+.otr-head { display: flex; align-items: center; gap: 1rem; margin-bottom: .75rem; }
+.otr-avg { font-size: 2.6rem; font-weight: 800; line-height: 1; color: var(--text); }
+.otr-count { color: var(--text-muted); font-size: .85rem; }
+.otr-stars-static { color: var(--warning); letter-spacing: .08em; white-space: nowrap; }
+.otr-bars { display: grid; gap: .3rem; max-width: 420px; margin-bottom: 1.25rem; }
+.otr-bar { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 2.4rem; align-items: center; gap: .5rem; font-size: .8rem; color: var(--text-muted); }
+.otr-bar-n { text-align: right; font-variant-numeric: tabular-nums; }
+.otr-track { display: block; height: .55rem; border-radius: 50px; background: var(--bg-secondary); border: 1px solid var(--border); overflow: hidden; }
+.otr-fill { display: block; height: 100%; background: var(--warning); }
+
+/* ---------- reviews ---------- */
+.otr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.otr-own { margin-bottom: .75rem; }
+.otr-item { padding: .8rem 1rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
+.otr-mine { border-color: var(--primary); background: var(--primary-dim); }
+.otr-top { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin-bottom: .3rem; font-size: .88rem; }
+.otr-nick { color: var(--text); }
+.otr-date { color: var(--text-muted); font-size: .78rem; }
+.otr-badge { padding: 0 .45rem; border: 1px solid var(--primary); border-radius: 50px; color: var(--primary); font-size: .68rem; font-weight: 800; text-transform: uppercase; }
+.otr-comment { color: var(--text); font-size: .92rem; line-height: 1.6; white-space: pre-line; }
+.otr-reply { margin-top: .6rem; padding: .5rem .75rem; border-left: 3px solid var(--primary); background: var(--bg-secondary); border-radius: 0 var(--radius) var(--radius) 0; font-size: .85rem; }
+.otr-reply strong { display: block; color: var(--text-muted); font-size: .75rem; margin-bottom: .2rem; }
+.otr-link { margin-top: .4rem; padding: .25rem 0; background: none; border: 0; color: var(--text-muted); font: inherit; font-size: .78rem; text-decoration: underline; cursor: pointer; }
+.otr-link:hover:not(:disabled) { color: var(--primary); }
+.otr-link:disabled { cursor: default; text-decoration: none; }
+.otr-pager { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-top: 1rem; }
+.otr-pageno { color: var(--text-muted); font-size: .85rem; }
+
+/* ---------- form ---------- */
+.otr-form { margin-top: 1.5rem; padding: 1rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.otr-form textarea { min-height: 5rem; margin-bottom: .75rem; }
+.otr-form input[type="text"] { margin-bottom: .75rem; }
+.otr-rate { margin: 0 0 .75rem; padding: 0; border: 0; min-width: 0; }
+.otr-rate legend { padding: 0; margin-bottom: .3rem; font-size: .85rem; font-weight: 600; color: var(--text-muted); }
+
+/* The five radios stay real: arrow keys move the choice (right = one star more), Tab enters the
+   group once, a screen reader hears "N stars". The fill "this star and every star below it" is
+   :has(); without it only the chosen star is lit. */
+.otr-stars { display: flex; gap: .15rem; }
+.otr-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.otr-stars label { display: block; margin: 0; padding: .1rem .2rem; font-size: 1.9rem; line-height: 1; color: var(--border); cursor: pointer; }
+.otr-stars input:checked + label,
+.otr-stars label:has(~ input:checked),
+.otr-stars label:hover,
+.otr-stars label:has(~ label:hover) { color: var(--warning); }
+.otr-stars input:focus-visible + label { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+.otr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.otr-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.otr-ts { margin-bottom: .75rem; }
+.otr-send { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.otr-status { color: var(--text-muted); font-size: .85rem; }
+.otr-error { margin-bottom: .75rem; padding: .6rem .8rem; border: 1px solid var(--danger); border-radius: var(--radius); background: var(--danger-dim); color: var(--danger); font-size: .85rem; }
+.otr-fine { margin-top: .75rem; color: var(--text-muted); font-size: .75rem; }
+
+@media (max-width: 520px) {
+  .otr-item, .otr-form { padding: .7rem .75rem; }
+  .otr-avg { font-size: 2.2rem; }
+  .otr-stars label { font-size: 2.2rem; padding: .1rem .25rem; }
+  .otr-pager { flex-wrap: wrap; }
+}

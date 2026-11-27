@@ -1223,3 +1223,8 @@ body.has-sidebar .site-footer {
 }
 .drop-zone.has-files .dz-prompt { opacity: .65; font-size: .85em; }
 
+
+/* ---------- Tool state badges (js/tool-state.js) ---------- */
+.ot-state-badge { display: inline-block; margin-left: .4rem; padding: 0 .45rem; border: 1px solid currentColor; border-radius: 50px; font-size: .62rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; vertical-align: middle; white-space: nowrap; }
+.ot-state-maintenance { color: var(--warning); background: var(--warning-dim); }
+.ot-state-paused { color: var(--text-muted); background: var(--bg-secondary); }

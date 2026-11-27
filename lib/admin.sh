@@ -22,10 +22,11 @@ opt_6_admin_tasks() {
         echo -e "    ${BOLD}i)${RESET}  Feedback emails      ${DIM}set / update notification email addresses${RESET}"
         echo -e "    ${BOLD}j)${RESET}  YouTube cookies      ${DIM}install / test / remove cookies.txt for yt-server${RESET}"
         echo -e "    ${BOLD}k)${RESET}  Web admin            ${DIM}break-glass: password · unlock · allow my IP · gate status${RESET}"
+        echo -e "    ${BOLD}l)${RESET}  Cloudflare origin lock ${DIM}Authenticated Origin Pulls: upload · verify · enforce · break-glass${RESET}"
         echo -e "  ${DIM}  ──────────────────────────────────────────────${RESET}"
         echo -e "    ${BOLD}0)${RESET}  Back"
         echo ""
-        echo -ne "  Choose [a-k / 0]: "; read -r _sub
+        echo -ne "  Choose [a-l / 0]: "; read -r _sub
         echo ""
 
         case "${_sub,,}" in
@@ -40,6 +41,7 @@ opt_6_admin_tasks() {
             i)  _admin_feedback_email   ;;
             j)  _admin_configure_cookies ;;
             k)  admin_service_menu       ;;
+            l)  origin_pull_menu         ;;
             0)  return 0                ;;
             *)  warn "Invalid: $_sub"   ;;
         esac
@@ -197,35 +199,42 @@ _admin_backup_db() {
     local backup_file="${backup_dir}/tools_backup_${ts}.db"
     local ok=false
 
-    # sqlite3's .backup takes a consistent copy of a live database (WAL contents
-    # included); a plain cp of the main file can miss committed pages still in -wal.
-    # The CLI is optional — cp is the fallback when it is not installed.
+    # A plain cp of a live WAL database can miss committed pages still in -wal, so a
+    # backup is never a cp: sqlite3's .backup and SQLite's VACUUM INTO (run through the
+    # node the services use, so the sqlite3 CLI is optional) both take a consistent copy
+    # while the servers keep running.
     if command -v sqlite3 &>/dev/null; then
         info "Backing up SQLite database (sqlite3 .backup)…"
         if ( umask 077; sqlite3 "$db_file" ".backup '${backup_file}'" ); then
             ok=true
         else
-            warn "sqlite3 .backup failed — falling back to a file copy"
+            warn "sqlite3 .backup failed — trying node's VACUUM INTO"
             rm -f "$backup_file"
         fi
-        # sqlite3 runs as root: if it had to create -wal/-shm, give them back to the
-        # database's owner so the service can still open the database.
-        local _side
-        for _side in "${db_file}-wal" "${db_file}-shm"; do
-            if [[ -e "$_side" ]]; then chown --reference="$db_file" "$_side" 2>/dev/null || true; fi
-        done
     fi
-    if [[ "$ok" != true ]]; then
-        info "Copying SQLite database (tools.db)…"
-        if ( umask 077; cp "$db_file" "$backup_file" ); then
+    if [[ "$ok" != true ]] && command -v node &>/dev/null; then
+        info "Backing up SQLite database (node VACUUM INTO)…"
+        if ( umask 077; node --no-warnings -e '
+            const { DatabaseSync } = require("node:sqlite");
+            const db = new DatabaseSync(process.argv[1]);
+            db.prepare("VACUUM INTO ?").run(process.argv[2]);
+            db.close();' "$db_file" "$backup_file" ); then
             ok=true
+        else
+            rm -f "$backup_file"
         fi
     fi
+    # Both run as root: if one had to create -wal/-shm, give them back to the database's
+    # owner so the services can still open the database.
+    local _side
+    for _side in "${db_file}-wal" "${db_file}-shm"; do
+        if [[ -e "$_side" ]]; then chown --reference="$db_file" "$_side" 2>/dev/null || true; fi
+    done
     if [[ "$ok" == true ]]; then
         chmod 600 "$backup_file" 2>/dev/null || true
         success "Backup saved: $backup_file"
     else
-        warn "Backup failed — check disk space and permissions"
+        warn "Backup failed — check disk space and permissions (no sqlite3 CLI and node:sqlite unavailable? apt install sqlite3)"
     fi
 
     # Show last 5 backups
@@ -278,10 +287,6 @@ _admin_restore_db() {
     echo ""
     ask_proceed "Proceed" || return 0
 
-    info "Stopping API server…"
-    systemctl stop office-tools-api 2>/dev/null || true
-    sleep 1
-
     # The database must stay owned by the user the API unit runs as, or the service
     # can open it read-only at best. Read that user from the unit itself.
     local svc_user svc_group
@@ -290,24 +295,71 @@ _admin_restore_db() {
     svc_user="${svc_user:-www-data}"
     svc_group="${svc_group:-$svc_user}"
 
-    info "Restoring backup…"
-    # A -wal left by the replaced database would be replayed onto the restored file and
-    # corrupt it; the service is stopped, so these belong to the database being discarded.
-    rm -f "${db_file}-wal" "${db_file}-shm"
-    if cp "$chosen" "$db_file"; then
-        success "Restore complete"
-    else
-        warn "Restore failed — check the backup file integrity"
+    # The copy is made beside the database first, so a failing copy (disk full, unreadable
+    # backup) leaves the current database and its -wal untouched.
+    local staged="${db_file}.restore.$$"
+    info "Preparing the backup copy…"
+    if ! ( umask 077; cp "$chosen" "$staged" ); then
+        rm -f "$staged"
+        warn "Restore cancelled — could not copy $(basename "$chosen") next to the database (disk space? backup readable?). Nothing was changed."
+        press_enter; return 0
     fi
 
-    chown "${svc_user}:${svc_group}" "$db_file" 2>/dev/null \
-        || warn "Could not chown $db_file to ${svc_user}:${svc_group} — the API may not be able to write it"
+    _admin_db_services stop
+    info "Restoring backup…"
+    # A -wal left by the replaced database would be replayed onto the restored file and
+    # corrupt it; both services are stopped, so these belong to the database being discarded.
+    if ! rm -f "${db_file}-wal" "${db_file}-shm"; then
+        rm -f "$staged"
+        warn "Could not remove ${db_file}-wal/-shm — database NOT restored"
+    elif ! mv -f "$staged" "$db_file"; then
+        rm -f "$staged"
+        warn "Could not move the backup into place — database NOT restored"
+    else
+        success "Restore complete"
+        chown "${svc_user}:${svc_group}" "$db_file" 2>/dev/null \
+            || warn "Could not chown $db_file to ${svc_user}:${svc_group} — the services may not be able to write it"
+        chmod 640 "$db_file" 2>/dev/null || warn "Could not chmod 640 $db_file"
+    fi
 
-    info "Restarting API server…"
-    systemctl start office-tools-api 2>/dev/null \
-        && success "API server running" \
-        || warn "API server failed to restart — check: journalctl -u office-tools-api -n 20"
+    # The admin server rebuilds the tool-state markers and the sitemap from the restored
+    # rows when it starts.
+    _admin_db_services start
     press_enter
+}
+
+# Both the API and the admin server hold tools.db open in WAL mode. Anything that replaces
+# or copies the main file must have BOTH stopped, or the survivor keeps the old file's
+# -wal/-shm and the two processes stop sharing one WAL index.
+# stop: stops whichever of the two units are running and remembers them;
+# start: starts those again (and the API even when it was not running, as it always did).
+_ADMIN_DB_WAS_ACTIVE=()
+_admin_db_services() {
+    local action="$1" unit
+    case "$action" in
+        stop)
+            _ADMIN_DB_WAS_ACTIVE=()
+            info "Stopping the admin and API servers…"
+            for unit in office-tools-admin office-tools-api; do
+                if systemctl is-active --quiet "$unit" 2>/dev/null; then
+                    _ADMIN_DB_WAS_ACTIVE+=("$unit")
+                    systemctl stop "$unit" 2>/dev/null || warn "Could not stop ${unit}"
+                fi
+            done
+            sleep 1
+            ;;
+        start)
+            info "Restarting the API and admin servers…"
+            for unit in office-tools-api office-tools-admin; do
+                if [[ "$unit" == "office-tools-api" ]] || [[ " ${_ADMIN_DB_WAS_ACTIVE[*]:-} " == *" ${unit} "* ]]; then
+                    systemctl start "$unit" 2>/dev/null \
+                        && success "${unit} running" \
+                        || warn "${unit} failed to start — check: journalctl -u ${unit} -n 20"
+                fi
+            done
+            ;;
+    esac
+    return 0
 }
 
 _admin_clean_logs() {

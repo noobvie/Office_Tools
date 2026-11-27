@@ -215,6 +215,7 @@
         <div class="dl-meta" id="dlMeta"></div>
         <a class="btn btn-primary mt-3" id="dlBtn" download>⬇ Download File</a>
         <p class="text-muted mt-2" style="font-size:.78rem" id="dlExpiry"></p>
+        <button class="btn btn-ghost btn-sm mt-2" id="reportBtn" type="button">Report abuse</button>
       </div>
 
       <div id="dlError" class="hidden" style="text-align:center;padding:2rem">
@@ -239,7 +240,7 @@
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js?v=captcha2"></script>
 <script>
-const API = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+const API = otApiBase();
 
 /* ── CAPTCHA ─────────────────────────────────────────────── */
 const captcha = otCaptchaCreate(document.getElementById('captchaLabel'), document.getElementById('captchaInput'));
@@ -455,6 +456,7 @@ async function loadShare(id) {
     document.getElementById('dlExpiry').textContent =
       `Expires: ${new Date(rec.expires).toLocaleDateString()} — download before it's gone.`;
 
+    document.getElementById('reportBtn').onclick = () => otReportAbuse('file', id);
     document.getElementById('dlLoading').classList.add('hidden');
     document.getElementById('dlContent').classList.remove('hidden');
 

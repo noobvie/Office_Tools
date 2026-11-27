@@ -121,7 +121,7 @@ req.on('close', () => proc.kill());
 
 **DNS queries** go through Cloudflare DoH (`https://cloudflare-dns.com/dns-query?name=&type=`, `Accept: application/dns-json`). Allowed types are whitelisted in `_DNS_ALLOWED_TYPES`.
 
-**SQLite** uses Node's built-in `node:sqlite` (synchronous, no npm package). Tables: `short_urls`, `pastes`, `file_shares`. DB path defaults to `/opt/office-tools/data/tools.db`.
+**SQLite** uses Node's built-in `node:sqlite` (synchronous, no npm package). Tables: `short_urls`, `pastes`, `file_shares` (created inline in `office-tools-server.js`); everything added since (tool states, reviews, admin) is a versioned migration in `backend/db/schema.js`. DB path defaults to `/opt/office-tools/data/tools.db`; both processes open it in WAL mode.
 
 **child_process / host input** — always sanitize host strings with a strict character whitelist before passing to `spawn()`: `/^[a-zA-Z0-9.\-:\[\]_]+$/`, then resolve with `resolvePublicTarget` and hand the child the pinned IP, never the name (ping/traceroute do this).
 
@@ -210,11 +210,12 @@ object (the "Both at once" card), where a family with no connectivity reads `nul
 
 Consumed by the Grin Node Toolkit solo-mining setup page (`web/07_mining_pool_solo/setup-solo-mining.html`, configured via its `data/config.json` → `portcheck_api`) to render live "🟢 reachable / 🔴 unreachable" pills.
 
-### Two-server setup
+### Servers
 
 | Server | Port | Managed by |
 |---|---|---|
 | `backend/office-tools-server.js` | 3001 | systemd `office-tools-api.service` |
+| `backend/admin/server.js` | 127.0.0.1:3002 | systemd `office-tools-admin.service` |
 | `yt-server/server.js` | 9000 | systemd `office-tools-cobalt.service` |
 
 nginx proxies `/tools-api/*` → 3001 and `/yt-api/*` → 9000. The `backend/` directory is excluded from the public web root (`rsync --exclude=backend/`).
@@ -238,6 +239,27 @@ it still runs, with formats missing, and `--no-warnings` hides the only message 
 fallback for a host without Deno (`YTDLP_JS_RUNTIMES` overrides it, `none` drops it). git inside
 `pot-server/` runs as `www-data` (`_pot_git`), the tree's owner.
 
+### Admin & tool states
+
+Operator and security detail (env vars, CLI, gate, bot guard, rollback) is in `backend/README.md`.
+
+- **Code:** `backend/admin/` (own process: `server.js`, `cli.js`, `lib/`, `routes/`); static UI in `admin/` (no build, ES modules, DOM only through `h()`, no inline script/style); state engine in `backend/lib/tool-state*.js`; reviews in `backend/lib/review-*.js` + `backend/routes/reviews-*.js`; widget in `js/reviews*.js`; schema in `backend/db/schema.js`. The public process never loads `backend/admin/`. New admin module = one `admin/routes/<x>.js`, one `admin/js/pages/<x>.js`, a nav entry, a migration.
+- **Tool states** (set in the admin; nginx tests a marker file per non-live tool and asks the backend renderer, so an indexed tool URL is never a 404):
+
+  | State | `/tools/<id>/` | Sitemap, hub, search | Tool API |
+  |---|---|---|---|
+  | `live` | static page | listed | open |
+  | `maintenance` | 503 + `Retry-After` + shell page; needs `until` (max 48 h per stretch; paused after `until` + 1 h) | listed, badge | 503 `tool_maintenance` |
+  | `paused` | 200 shell page | listed, badge | 503 `tool_paused` |
+  | `hidden` | 200 shell + `noindex` | removed | 503 `tool_unavailable` |
+  | `retired` | 301 to another live tool or a hub `#anchor` | removed | 410 `tool_retired` |
+
+  The shell page keeps the tool's own title, description, ld+json and `.tool-about`.
+- **A new tool API needs a row in `backend/lib/tool-state-routes.js`** (route to tool ids; shared-infra routes are listed there too). `npm test` (`router-coverage`) fails until it is added.
+- **Reviews are automatic:** `js/common.js` loads `js/reviews.js` on every `/tools/<id>/` page that has a SoftwareApplication/WebApplication ld+json block. A tool page needs no review markup.
+- Never name `localhost:3001` in a page or script: use `otApiBase()` (`js/common.js`); `check-tools` refuses a literal.
+- Admin JS is ES modules: `node --check` skips them, so check with `node --input-type=module --check < file.js`.
+
 ### What needs the backend vs. what doesn't
 
 Most tools are 100% browser-local. Backend is only required for: URL Shortener, Pastebin, File Share, Port Checker, Domain Checker, Network Toolkit, URL Expander, and the five email tools (Email Validator, Email Deliverability, DNSBL Checker, Disposable Email Detector, Temp Inbox). The site works without a running backend — those tools just show an error (the Disposable Email Detector degrades to a small client-side blocklist).
@@ -246,11 +268,12 @@ Most tools are 100% browser-local. Backend is only required for: URL Shortener, 
 
 1. Create `tools/<name>/index.html` — copy the header/footer pattern from any existing tool
 2. Add a card to the correct `<section class="category-section">` in `index.html` with `data-keywords` and `data-name` for search
-3. **Register the tool in the `OT_TOOLS` array in `js/common.js`** (`{ name, path, cat, icon, desc }`, plus `isNew: true` for the New-Tools panel). This single registration is what powers the **left sidebar, header search, breadcrumb name, and the auto-injected "Related Tools" section** (`autoRelatedTools()`) — a tool missing from `OT_TOOLS` silently gets none of these. Related tools need no per-page markup: `autoRelatedTools()` injects them at runtime for any registered tool that has a `.page-tags` anchor (only ~8 of 115 tools override with an explicit `id="related-tools"`; the rest rely on auto). The `cat` string (emoji + label) must **exactly match** an existing category's string, or the tool lands in a category of one.
+3. **Register the tool in the `OT_TOOLS` array in `js/common.js`** (`{ name, path, cat, icon, desc }`, plus `isNew: true` for the New-Tools panel; `release: 'draft'` while it is unfinished: a draft has no hub card and no sitemap URL, is hidden from sidebar/search/related tools, and deploy marks it `hidden` so the public never sees it. Release it by removing the field, then doing steps 2 and 4). This single registration is what powers the **left sidebar, header search, breadcrumb name, and the auto-injected "Related Tools" section** (`autoRelatedTools()`) — a tool missing from `OT_TOOLS` silently gets none of these. Related tools need no per-page markup: `autoRelatedTools()` injects them at runtime for any registered tool that has a `.page-tags` anchor (only ~8 of 115 tools override with an explicit `id="related-tools"`; the rest rely on auto). The `cat` string (emoji + label) must **exactly match** an existing category's string, or the tool lands in a category of one.
 4. Add a `<url>` entry to `sitemap.xml` (`https://tools.grin.money/tools/<name>/`, today's date as `lastmod`)
-5. If it needs backend APIs, add routes to `office-tools-server.js` before `// ── Start ──`
+5. If it needs backend APIs, add routes to `office-tools-server.js` before `// ── Start ──` **and a row in `backend/lib/tool-state-routes.js`** (see "Admin & tool states"); the page calls them through `otApiBase()`
 6. Tools must be mobile-responsive, use CSS variables (not hardcoded colors), and add no analytics or cookies of their own (the only analytics is the site-wide GA4 loader in `js/common.js`, disclosed in `pages/privacy.html` — change one, change the other)
-7. `node scripts/check-tools.js` passes with **no new findings** — steps 2–4 and rule 6 are what it
+7. Run `node scripts/gen-hub-jsonld.js --write` (rebuilds the hub's `ItemList` from `OT_TOOLS`; `check-tools` and `npm test` fail when it is stale)
+8. `node scripts/check-tools.js` passes with **no new findings** — steps 2–4 and rule 6 are what it
    enforces, and a new tool must not add to the baseline (a favicon `<link>`, SRI on every CDN
    script, and `escHtml` on every interpolation are cheaper on day one than ever again)
 
@@ -277,7 +300,7 @@ function escHtml(s) {
 }
 ```
 
-**`const API`** — tools that call the backend always start their script block with:
+**`const API`** — tools that call the backend start their script block with:
 ```js
-const API = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+const API = otApiBase();   // js/common.js: config value, localhost:3001 only on localhost, else origin + /tools-api
 ```

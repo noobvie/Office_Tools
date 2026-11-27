@@ -68,4 +68,17 @@ describe('keyed-hash', () => {
     buf.fill(0);
     assert.equal(kh.banKey('1.2.3.4'), before);
   });
+
+  test('netKey names the network: an IPv4 /24 or an IPv6 /48, namespaced away from banKey', () => {
+    const kh = makeKeyedHash(SECRET);
+    assert.equal(kh.netKey('203.0.113.1'), kh.netKey('203.0.113.250'));
+    assert.notEqual(kh.netKey('203.0.113.1'), kh.netKey('203.0.114.1'));
+    assert.equal(kh.netKey('2001:db8:abcd:1::1'), kh.netKey('2001:db8:abcd:ffff:1:2:3:4'));      // 65,536 /64s, one key
+    assert.notEqual(kh.netKey('2001:db8:abcd:1::1'), kh.netKey('2001:db8:abce:1::1'));
+    assert.equal(kh.netKey('::ffff:203.0.113.9'), kh.netKey('203.0.113.77'));
+    assert.match(kh.netKey('203.0.113.1'), /^[0-9a-f]{64}$/);
+    assert.notEqual(kh.netKey('203.0.113.1'), kh.banKey('203.0.113.1'));
+    assert.equal(kh.netKey('203.0.113.1'), crypto.createHmac('sha256', SECRET).update('net:203.0.113.0/24').digest('hex'));
+    assert.throws(() => kh.netKey('nope'), /not an IP/);
+  });
 });

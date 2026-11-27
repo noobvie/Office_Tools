@@ -22,6 +22,15 @@ function validShareCode(code) {
   return typeof code === 'string' && SHARE_CODE_RE.test(code);
 }
 
+// True when the operator took this code down (table share_takedowns): the create routes
+// answer it like a taken code, so a link that already circulated cannot be registered again.
+// kind is 'short', 'paste' or 'file'. A database error reads as "not taken down": the
+// INSERT that follows reports its own.
+function isTakenDown(db, kind, code) {
+  try { return Boolean(db.prepare('SELECT 1 FROM share_takedowns WHERE kind = ? AND code = ?').get(kind, code)); }
+  catch { return false; }
+}
+
 // Raw long_url as typed: refuse what has no business in a link (whitespace, quotes,
 // angle brackets, backtick, control chars) BEFORE URL parsing tidies it up. Returns
 // the normalised href to store, or null.
@@ -109,6 +118,6 @@ function sweepExpired(db, { uploadsDir, now = Date.now(), log = console } = {}) 
 
 module.exports = {
   SHARE_CODE_RE, LONG_URL_MAX, FILE_SHARE_MAX_DAYS, FILE_SHARE_DEFAULT_DAYS,
-  validShareCode, normaliseLongUrl, optionalExpiry, fileShareExpiry, sweepExpired,
+  validShareCode, isTakenDown, normaliseLongUrl, optionalExpiry, fileShareExpiry, sweepExpired,
   parseExpiry,
 };

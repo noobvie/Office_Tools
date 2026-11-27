@@ -97,6 +97,12 @@ limit_req         zone=office_tools_yt burst=40 nodelay;
 limit_req_status  429;
 LIMYTEOF
     _nginx_write_admin_snippets || return 1
+    # toolstate.conf + internal-secret.conf: the tool-state hooks (lib/nginx_toolstate.sh).
+    _nginx_write_toolstate_snippets || return 1
+    # reviews.conf: the POST limit of the public reviews (lib/nginx_reviews.sh).
+    _nginx_write_reviews_snippet || return 1
+    # origin-pull.conf: Cloudflare Authenticated Origin Pulls, by mode (lib/origin_pull.sh).
+    _nginx_write_origin_pull_snippet || return 1
     return 0
 }
 
@@ -166,12 +172,26 @@ location = /tools-admin-api/gate {
     add_header Cache-Control "no-store" always;
     return 404;
 }
+# The admin server's copy of the UI is reached only through location /admin/ below, which
+# adds csp-admin.conf; through this prefix it would be served without that policy.
+location = /tools-admin-api/admin {
+    include ${d}/security-headers.conf;
+    add_header Cache-Control "no-store" always;
+    return 404;
+}
+location ^~ /tools-admin-api/admin/ {
+    include ${d}/security-headers.conf;
+    add_header Cache-Control "no-store" always;
+    return 404;
+}
+# The admin CSP here too: harmless on JSON, and it covers any HTML the API ever returns.
 location ^~ /tools-admin-api/ {
     proxy_pass http://${OT_ADMIN_UPSTREAM}/;
     include ${d}/admin-proxy.conf;
     limit_req zone=office_tools_admin burst=20 nodelay;
     client_max_body_size 64k;
     include ${d}/security-headers.conf;
+    include ${d}/csp-admin.conf;
     add_header Cache-Control "no-store" always;
 }
 location @office_tools_admin_hidden {
@@ -275,15 +295,48 @@ log_format office_tools_noquery '$remote_addr - $remote_user [$time_local] '
 # its own lockout in the admin server (5 failures per 15 min per address).
 limit_req_zone  $binary_remote_addr zone=office_tools_admin:5m rate=10r/s;
 
+# Public reviews (reviews.conf, lib/nginx_reviews.sh): POSTs per visitor. The key is empty for
+# any other method and an empty key is not counted, so only POST /tools-api/api/reviews/ is limited.
+# The visitor is the subscriber, not the single address: an IPv6 address is cut to its first 8 bytes
+# (the /64, as the backend's limits do), or a client could rotate the interface id for a fresh
+# bucket on every request. $binary_remote_addr is 4 bytes for IPv4 (kept whole) and 16 for IPv6.
+map $binary_remote_addr $office_tools_addr_net {
+    "~^(?s)(?<office_tools_net64>.{8})"  $office_tools_net64;
+    default                              $binary_remote_addr;
+}
+map $request_method $office_tools_reviews_key {
+    default  "";
+    POST     $office_tools_addr_net;
+}
+limit_req_zone  $office_tools_reviews_key zone=office_tools_reviews:5m rate=20r/m;
+# A review or a report is logged by the backend as keyed hashes only; the access log must not
+# re-identify the author, so POSTs to the reviews are left out of it (reading is logged as usual).
+map $request_method $office_tools_reviews_logged {
+    default  1;
+    POST     0;
+}
+
 # The visitor's country for the admin network gate, trusted ONLY when the TCP peer is a
 # Cloudflare edge ($office_tools_from_cf, the geo below). The geo key is $realip_remote_addr,
-# the socket address before the realip include rewrites $remote_addr: keyed on $remote_addr,
-# a direct caller could claim a CF address in CF-Connecting-IP and then pick any country in
-# CF-IPCountry. Any other peer gets an empty country, which the admin treats as unknown.
+# the socket address before the realip include rewrites $remote_addr. Once realip has run,
+# $remote_addr is the visitor, so a geo keyed on it would test the visitor's own address and
+# almost never match a Cloudflare range. Any other peer gets an empty country, which the
+# admin treats as unknown.
 map "$office_tools_from_cf:$http_cf_ipcountry" $office_tools_country {
     default                                    "";
     "~^1:(?<office_tools_cc>[A-Za-z0-9]{2})$"  $office_tools_cc;
 }
+
+# Cloudflare Authenticated Origin Pulls (origin-pull.conf, lib/origin_pull.sh): the log
+# that proves Cloudflare presents this server's client certificate before it is enforced.
+# No address, path or user agent is logged: time, whether the peer is a Cloudflare edge,
+# the marker of a probe deploy.sh sent itself ("-" for every other request) and the
+# verification result (last, as a FAILED reason contains spaces).
+map $http_user_agent $office_tools_origin_pull_probe {
+    default                                                          "-";
+    "~^office-tools-origin-pull-probe/(?<office_tools_opp>[0-9a-f]{16})$"  $office_tools_opp;
+}
+log_format office_tools_origin_pull '$msec $office_tools_from_cf $office_tools_origin_pull_probe "$ssl_client_verify"';
 HTTPCONFEOF
     printf 'geo $realip_remote_addr $office_tools_from_cf {\n    default 0;\n'
     printf '    %s 1;\n' "${OT_CF_RANGES[@]}"
@@ -331,21 +384,105 @@ _nginx_write_http_conf() {
     return 1
 }
 
+# ─── Rollback when the new config fails ─────────────────────────────────────────
+# The vhost writers replace the snippets, the http conf and the vhost in place and test
+# afterwards. nginx keeps serving the config it has in memory when the test fails, but
+# the next restart or reboot would read the broken files and take the whole site down,
+# so the previous files are put back before giving up. The failed files are kept in the
+# backup directory for inspection.
+OT_NGINX_BACKUP=""
+
+_nginx_backup_take() {
+    local b
+    b=$(mktemp -d "${TMPDIR:-/tmp}/office-tools-nginx.XXXXXX")         || { warn "Could not create a backup directory for the nginx config"; return 1; }
+    if [[ -d "$OT_NGINX_SNIPPET_DIR" ]]; then
+        cp -a "$OT_NGINX_SNIPPET_DIR" "$b/snippets"             || { warn "Could not back up $OT_NGINX_SNIPPET_DIR"; rm -rf "$b"; return 1; }
+    fi
+    if [[ -f "$OT_NGINX_HTTP_CONF" ]]; then
+        cp -a "$OT_NGINX_HTTP_CONF" "$b/httpconf"             || { warn "Could not back up $OT_NGINX_HTTP_CONF"; rm -rf "$b"; return 1; }
+    fi
+    if [[ -f "$NGINX_CONF_PATH" ]]; then
+        cp -a "$NGINX_CONF_PATH" "$b/vhost"             || { warn "Could not back up $NGINX_CONF_PATH"; rm -rf "$b"; return 1; }
+    fi
+    if [[ -n "${NGINX_ENABLED_PATH:-}" && -L "$NGINX_ENABLED_PATH" ]]; then
+        : > "$b/enabled" || { warn "Could not write to $b"; rm -rf "$b"; return 1; }
+    fi
+    OT_NGINX_BACKUP="$b"
+    return 0
+}
+
+_nginx_backup_drop() {
+    [[ -n "$OT_NGINX_BACKUP" ]] && rm -rf "$OT_NGINX_BACKUP"
+    OT_NGINX_BACKUP=""
+    return 0
+}
+
+# Puts back what _nginx_backup_take saw: a file that did not exist then is removed.
+_nginx_backup_restore() {
+    local b="$OT_NGINX_BACKUP" rc=0
+    [[ -n "$b" && -d "$b" ]] || { warn "No copy of the previous nginx config to restore"; return 1; }
+    mkdir -p "$b/failed" || rc=1
+    [[ -d "$OT_NGINX_SNIPPET_DIR" ]] && { cp -a "$OT_NGINX_SNIPPET_DIR" "$b/failed/snippets" || rc=1; }
+    [[ -f "$NGINX_CONF_PATH" ]] && { cp -a "$NGINX_CONF_PATH" "$b/failed/vhost" || rc=1; }
+    [[ -f "$OT_NGINX_HTTP_CONF" ]] && { cp -a "$OT_NGINX_HTTP_CONF" "$b/failed/httpconf" || rc=1; }
+
+    rm -rf "${OT_NGINX_SNIPPET_DIR:?}" || { warn "Could not remove the new $OT_NGINX_SNIPPET_DIR"; rc=1; }
+    if [[ -d "$b/snippets" ]]; then
+        cp -a "$b/snippets" "$OT_NGINX_SNIPPET_DIR" || { warn "Could not restore $OT_NGINX_SNIPPET_DIR"; rc=1; }
+    fi
+    if [[ -f "$b/httpconf" ]]; then
+        cp -a "$b/httpconf" "$OT_NGINX_HTTP_CONF" || { warn "Could not restore $OT_NGINX_HTTP_CONF"; rc=1; }
+    else
+        rm -f "$OT_NGINX_HTTP_CONF" || rc=1
+    fi
+    if [[ -f "$b/vhost" ]]; then
+        cp -a "$b/vhost" "$NGINX_CONF_PATH" || { warn "Could not restore $NGINX_CONF_PATH"; rc=1; }
+    else
+        rm -f "$NGINX_CONF_PATH" || rc=1
+    fi
+    if [[ -n "${NGINX_ENABLED_PATH:-}" && ! -f "$b/enabled" ]]; then
+        rm -f "$NGINX_ENABLED_PATH" || rc=1
+    fi
+    return "$rc"
+}
+
+# Restores the previous config, says whether it passes, and exits.
+_nginx_rollback_die() {
+    local why="$1" kept="${OT_NGINX_BACKUP:-}"
+    if _nginx_backup_restore; then
+        if nginx -t >/dev/null 2>&1; then
+            warn "The previous nginx config was restored and passes nginx -t; nothing was reloaded."
+        else
+            warn "The previous nginx config was restored but fails nginx -t too — run: nginx -t"
+        fi
+        [[ -n "$kept" ]] && warn "The new (failed) files are kept in ${kept}/failed for inspection."
+    else
+        warn "Could not fully restore the previous nginx config${kept:+ (copy in ${kept})} — run: nginx -t"
+    fi
+    die "$why"
+}
+
 # ─── nginx config writers ──────────────────────────────────────────────────────
+# Tests the new config and reloads nginx; on a failed test the previous files come back
+# (_nginx_rollback_die). The stock Debian site is removed only once the test has passed.
 _nginx_enable() {
     if [[ "$OS_FAMILY" == "debian" ]]; then
-        ln -sf "$NGINX_CONF_PATH" "$NGINX_ENABLED_PATH"
-        rm -f /etc/nginx/sites-enabled/default
+        ln -sf "$NGINX_CONF_PATH" "$NGINX_ENABLED_PATH"             || _nginx_rollback_die "Could not enable $NGINX_CONF_PATH"
     fi
-    nginx -t 2>&1 || die "nginx config test failed — check $NGINX_CONF_PATH"
-    systemctl reload nginx
+    nginx -t 2>&1 || _nginx_rollback_die "nginx config test failed — check the new files listed above"
+    if [[ "$OS_FAMILY" == "debian" ]]; then
+        rm -f /etc/nginx/sites-enabled/default || warn "Could not remove /etc/nginx/sites-enabled/default"
+    fi
+    _nginx_backup_drop
+    systemctl reload nginx || die "nginx config passed the test but the reload failed — run: systemctl status nginx"
 }
 
 write_nginx_http() {
     local domain="$1"
-    _nginx_write_snippets || die "Could not write nginx snippets in $OT_NGINX_SNIPPET_DIR"
-    _nginx_write_http_conf || die "Could not set up $OT_NGINX_HTTP_CONF — nginx config left unchanged"
-    cat > "$NGINX_CONF_PATH" << NGINXEOF
+    _nginx_backup_take || die "Could not back up the current nginx config — nothing was changed"
+    _nginx_write_snippets || _nginx_rollback_die "Could not write nginx snippets in $OT_NGINX_SNIPPET_DIR"
+    _nginx_write_http_conf || _nginx_rollback_die "Could not set up $OT_NGINX_HTTP_CONF"
+    cat > "$NGINX_CONF_PATH" << NGINXEOF || _nginx_rollback_die "Could not write $NGINX_CONF_PATH"
 # Office Tools — managed by deploy.sh (HTTP — certbot will add SSL)
 server {
     listen 80;
@@ -391,6 +528,10 @@ server {
     # The admin is served over HTTPS only (its session cookie is Secure); here it does not exist.
     location ^~ /admin/            { return 404; }
     location ^~ /tools-admin-api/  { return 404; }
+
+    # Tool states: marker check for /tools/<id>/, the renderer, the sitemap override.
+    include ${OT_NGINX_SNIPPET_DIR}/toolstate.conf;
+    include ${OT_NGINX_SNIPPET_DIR}/reviews.conf;
 
     location / {
         include ${OT_NGINX_SNIPPET_DIR}/csp-static.conf;
@@ -483,9 +624,13 @@ write_nginx_https() {
     local ssl_cert="/etc/letsencrypt/live/${domain}/fullchain.pem"
     local ssl_key="/etc/letsencrypt/live/${domain}/privkey.pem"
 
-    _nginx_write_snippets || die "Could not write nginx snippets in $OT_NGINX_SNIPPET_DIR"
-    _nginx_write_http_conf || die "Could not set up $OT_NGINX_HTTP_CONF — nginx config left unchanged"
-    cat > "$NGINX_CONF_PATH" << NGINXEOF
+    # The origin-pull CA and client certificate exist from the first HTTPS write on, so
+    # the Cloudflare step needs nothing else; the mode stays off until the operator acts.
+    aop_ensure_certs || warn "Origin-pull certificate not created — Option 6 → l can retry."
+    _nginx_backup_take || die "Could not back up the current nginx config — nothing was changed"
+    _nginx_write_snippets || _nginx_rollback_die "Could not write nginx snippets in $OT_NGINX_SNIPPET_DIR"
+    _nginx_write_http_conf || _nginx_rollback_die "Could not set up $OT_NGINX_HTTP_CONF"
+    cat > "$NGINX_CONF_PATH" << NGINXEOF || _nginx_rollback_die "Could not write $NGINX_CONF_PATH"
 # Office Tools — managed by deploy.sh
 
 server {
@@ -514,6 +659,8 @@ server {
     ssl_session_cache   shared:SSL:10m;
     ssl_session_timeout 1d;
     ssl_session_tickets off;
+    # Cloudflare Authenticated Origin Pulls: off, log or enforce (Option 6 → l).
+    include ${OT_NGINX_SNIPPET_DIR}/origin-pull.conf;
 
     include ${OT_NGINX_SNIPPET_DIR}/security-headers.conf;
 
@@ -561,21 +708,41 @@ server {
     # Admin UI (/admin/) and admin API (/tools-admin-api/), gated by the admin server.
     include ${OT_NGINX_SNIPPET_DIR}/admin.conf;
 
+    # Tool states: marker check for /tools/<id>/, the renderer, the sitemap override.
+    include ${OT_NGINX_SNIPPET_DIR}/toolstate.conf;
+    include ${OT_NGINX_SNIPPET_DIR}/reviews.conf;
+
     location / {
         include ${OT_NGINX_SNIPPET_DIR}/security-headers.conf;
         include ${OT_NGINX_SNIPPET_DIR}/csp-static.conf;
         try_files \$uri/index.html \$uri \$uri.html =404;
     }
 
-    # The shared scripts are unversioned (every page loads ../../js/common.js), so a
-    # long-cached copy would keep serving an old one after a deploy: always revalidate.
-    # Exact-match locations win over the static-asset regex below.
+    # The shared scripts are unversioned (every page loads ../../js/common.js, which in turn
+    # loads js/tool-state.js by name), so a long-cached copy would keep serving an old one
+    # after a deploy: always revalidate. A site script that common.js loads by name needs
+    # its own block here. Exact-match locations win over the static-asset regex below.
     location = /js/common.js {
         include ${OT_NGINX_SNIPPET_DIR}/security-headers.conf;
         include ${OT_NGINX_SNIPPET_DIR}/csp-static.conf;
         add_header Cache-Control "no-cache";
     }
     location = /js/config.js {
+        include ${OT_NGINX_SNIPPET_DIR}/security-headers.conf;
+        include ${OT_NGINX_SNIPPET_DIR}/csp-static.conf;
+        add_header Cache-Control "no-cache";
+    }
+    location = /js/tool-state.js {
+        include ${OT_NGINX_SNIPPET_DIR}/security-headers.conf;
+        include ${OT_NGINX_SNIPPET_DIR}/csp-static.conf;
+        add_header Cache-Control "no-cache";
+    }
+    # The ratings widget: reviews.js is loaded by name from common.js, and it loads its own
+    # form, solver and stylesheet by name. The solver runs as a Web Worker from the site's own
+    # origin, which csp-static.conf does not restrict (it sets no script-src or worker-src).
+    # css/style.css is here too: every page links it by name, so a changed rule (badge styles)
+    # must reach returning visitors on the next load, not after the 7-day cache below.
+    location ~ ^/(?:js/(?:reviews|reviews-form|reviews-guard|reviews-ld|pow-worker)\.js|css/(?:reviews|style)\.css)$ {
         include ${OT_NGINX_SNIPPET_DIR}/security-headers.conf;
         include ${OT_NGINX_SNIPPET_DIR}/csp-static.conf;
         add_header Cache-Control "no-cache";

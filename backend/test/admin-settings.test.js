@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 
 const schema = require('../db/schema');
-const { makeSettings } = require('../admin/lib/settings');
+const { makeSettings, KEYS, POW_BITS_MAX } = require('../admin/lib/settings');
 
 function setup(opts) {
   const db = new DatabaseSync(':memory:');
@@ -59,11 +59,27 @@ describe('admin settings', () => {
     assert.equal(withKeys.botProvider('login'), 'turnstile');
   });
 
-  test('PoW difficulty is clamped', () => {
+  test('PoW difficulty is clamped to 8..POW_BITS_MAX (24), on write and on read', () => {
     const { s } = setup();
+    assert.equal(POW_BITS_MAX, 24);
     assert.equal(s.powBits(), 18);
     assert.equal(s.setPowBits(2), 8);
-    assert.equal(s.setPowBits(99), 32);
-    assert.equal(s.powBits(), 32);
+    assert.equal(s.setPowBits(99), 24);
+    assert.equal(s.setPowBits(32), 24);
+    assert.equal(s.powBits(), 24);
+    s.write(KEYS.powBits, 32);           // a row written by older code or by hand
+    assert.equal(s.powBits(), 24);
+  });
+
+  test('resetLoginBotCheck puts the login back on pow at the default bits, other surfaces untouched', () => {
+    const { s } = setup({ turnstileConfigured: true });
+    s.setBotProvider('login', 'turnstile');
+    s.setBotProvider('reviews', 'captcha');
+    s.setPowBits(24);
+    const r = s.resetLoginBotCheck();
+    assert.deepEqual(r, { before: { provider: 'turnstile', powBits: 24 }, after: { provider: 'pow', powBits: 18 } });
+    assert.equal(s.botProvider('login'), 'pow');
+    assert.equal(s.botProvider('reviews'), 'captcha');
+    assert.equal(s.powBits(), 18);
   });
 });

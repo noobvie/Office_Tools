@@ -25,6 +25,7 @@ const PW = 'correct horse battery staple';
 const SECRET = 'x'.repeat(48);
 const OK_IP = '203.0.113.7';         // inside the allow-listed CIDR
 const OTHER_IP = '198.51.100.9';     // outside it
+const ADMIN_GET = { 'x-ot-admin': '1' };   // what the admin UI adds to its own GETs
 
 async function setup({ staticDir = null, botGuard } = {}) {
   const db = new DatabaseSync(':memory:');
@@ -266,18 +267,40 @@ describe('admin session idle and absolute expiry (injected clock)', () => {
     const id2 = cookieOf(await login(ctx));
     for (let i = 0; i < 3; i++) {
       ctx.clock.t += 29 * MIN;
-      assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id2 })).status, 200, 'a plain GET is a user action');
+      assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id2, headers: ADMIN_GET })).status, 200,
+        'a GET from the admin UI (X-OT-Admin: 1) is a user action');
     }
+  });
+
+  test('a plain GET (an <img> or link on a same-site page) never extends the idle window', async () => {
+    const id = cookieOf(await login(ctx));
+    ctx.clock.t += 20 * MIN;
+    assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id })).status, 200);
+    ctx.clock.t += 11 * MIN;     // 31 min after the login, the plain GET in between did not count
+    assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id })).status, 401);
+
+    const id2 = cookieOf(await login(ctx));
+    ctx.clock.t += 20 * MIN;
+    const both = { 'x-ot-admin': '1', 'x-ot-poll': '1' };
+    assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id2, headers: both })).status, 200);
+    ctx.clock.t += 11 * MIN;     // a poll from the UI does not count either
+    assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id2 })).status, 401);
+
+    const id3 = cookieOf(await login(ctx));
+    ctx.clock.t += 20 * MIN;
+    assert.equal((await req(ctx, 'POST', '/auth/logout-nope', { cookie: id3, body: {} })).status, 404);
+    ctx.clock.t += 11 * MIN;     // a state-changing request (X-OT-Admin: 1) does
+    assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id3 })).status, 200);
   });
 
   test('the absolute 12 h cap ends a session whatever the activity', async () => {
     const id = cookieOf(await login(ctx));
     for (let i = 0; i < 24; i++) {     // 11 h 36 min of steady activity
       ctx.clock.t += 29 * MIN;
-      assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id })).status, 200);
+      assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id, headers: ADMIN_GET })).status, 200);
     }
     ctx.clock.t += 29 * MIN;
-    assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id })).status, 401);
+    assert.equal((await req(ctx, 'GET', '/auth/me', { cookie: id, headers: ADMIN_GET })).status, 401);
   });
 
   test('the gate check never counts as activity', async () => {
@@ -310,7 +333,7 @@ describe('admin password change', () => {
     assert.equal((await req(ctx, 'POST', '/auth/password', { cookie: a, body: { current: PW, next: PW } })).json.error, 'same');
     const wrong = await req(ctx, 'POST', '/auth/password', { cookie: a, body: { current: 'not the current one', next: NEXT } });
     assert.deepEqual([wrong.status, wrong.json.error], [403, 'invalid_current']);
-    assert.equal(Number(ctx.db.prepare('SELECT COUNT(*) n FROM login_failures').get().n), 1, 'a wrong current password costs a lockout slot');
+    assert.equal(Number(ctx.db.prepare('SELECT COUNT(*) n FROM login_failures WHERE cleared = 0').get().n), 1, 'a wrong current password costs a lockout slot');
     assert.equal((await req(ctx, 'POST', '/auth/password', { body: { current: PW, next: NEXT } })).status, 401);
 
     const r = await req(ctx, 'POST', '/auth/password', { cookie: a, body: { current: PW, next: NEXT } });

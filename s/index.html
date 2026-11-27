@@ -29,7 +29,7 @@
 <script src="../js/config.js"></script>
 <script>
 (async () => {
-  const API  = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+  const API  = window.OT_CONFIG?.API_SERVER_URL || location.origin + '/tools-api';
   const el   = document.getElementById('status');
   const code = location.hash.slice(1) || new URLSearchParams(location.search).get('c');
 
@@ -67,11 +67,17 @@
 
     show('✅', `<p>Redirecting to:</p>
       <p id="dest" style="word-break:break-all;font-size:.85rem;color:var(--text-muted)"></p>
-      <p class="text-muted" style="font-size:.8rem">If you are not redirected, <a id="dest-link" rel="noopener noreferrer">click here</a>.</p>`);
+      <p class="text-muted" style="font-size:.8rem">If you are not redirected, <a id="dest-link" rel="noopener noreferrer">click here</a>.</p>
+      <p class="text-muted" style="font-size:.8rem"><a id="report-link" rel="noopener">Report abuse</a></p>`);
     document.getElementById('dest').textContent = u.href;
     document.getElementById('dest-link').href = u.href;
+    document.getElementById('report-link').href = '../tools/url-shortener/?report=' + encodeURIComponent(code);
 
-    setTimeout(() => { window.location.replace(u.href); }, 600);
+    // The redirect waits long enough to read the address and reach the report link, and stops
+    // for good once the pointer, a touch or the keyboard reaches that link.
+    const go = setTimeout(() => { window.location.replace(u.href); }, 1500);
+    const rl = document.getElementById('report-link');
+    for (const ev of ['pointerenter', 'touchstart', 'focus']) rl.addEventListener(ev, () => clearTimeout(go), { once: true });
 
   } catch (err) {
     show('⚠️', `<p><strong>Could not reach the link service.</strong></p>

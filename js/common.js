@@ -418,6 +418,24 @@ const OT_TOOLS = [
 // release:'draft' entries stay in the array text (the backend and check-tools read them) but are not public: drop them before the sidebar, search, related tools and New panel see the list.
 for (let i = OT_TOOLS.length - 1; i >= 0; i--) if (OT_TOOLS[i].release === 'draft') OT_TOOLS.splice(i, 1);
 
+// The API address for every caller on a page: the configured one (js/config.js, which 46 client-only pages never load), else localhost:3001 only when the page itself is served from localhost, else the same-origin /tools-api that deploy writes into config.js. A public host never falls back to the visitor's own machine.
+function otApiBase() {
+  const cfg = window.OT_CONFIG && window.OT_CONFIG.API_SERVER_URL;
+  if (cfg) return String(cfg).replace(/\/+$/, '');
+  return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:3001' : location.origin + '/tools-api';
+}
+
+// Scripts loaded on the side, so a failure never blocks a page: tool states the operator set in the admin (badges, hidden/retired tools dropped from the lists) on every page, and the ratings widget on tool pages only.
+function _otSideScript(name) {
+  if (!_OT_SCRIPT_SRC) return;
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = _OT_SCRIPT_SRC.replace(/common\.js(?=[?#]|$)/, name);
+  document.head.appendChild(s);
+}
+_otSideScript('tool-state.js');
+if (/\/tools\/[a-z0-9-]+\/?(?:index\.html)?$/.test(location.pathname)) _otSideScript('reviews.js');
+
 // Expose new-tool paths for the main index Stats panel
 window._OT_NEW_TOOLS = OT_TOOLS.filter(t => t.isNew).map(t => t.path);
 
@@ -636,7 +654,7 @@ function renderSiteFooter() {
 function trackToolView() {
   const toolPath = window.location.pathname.match(/\/tools\/([^/]+)/)?.[1];
   if (!toolPath) return;
-  const API  = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+  const API  = otApiBase();
   const body = JSON.stringify({ tool: toolPath });
   try {
     navigator.sendBeacon(API + '/api/tools/view', new Blob([body], { type: 'application/json' }));
@@ -660,7 +678,7 @@ function initSupportPill() {
   const toggle = actions.querySelector('.theme-toggle');
   actions.insertBefore(pill, toggle || null);
 
-  pill.addEventListener('click', openFeedbackModal);
+  pill.addEventListener('click', () => openFeedbackModal());
 }
 
 /* ---------- Math CAPTCHA (server-issued challenge) ----------
@@ -670,7 +688,7 @@ function initSupportPill() {
    Nothing is fetched until refresh() is called, which each form does when it is shown. */
 const OT_CAPTCHA_MAX_AGE_MS = 9 * 60 * 1000;   // refresh before the server's 10-minute expiry can bite
 function otCaptchaCreate(labelEl, inputEl) {
-  const base = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+  const base = otApiBase();
   let token = '', issuedAt = 0, seq = 0;
   const cap = {
     get token() { return token; },
@@ -707,7 +725,31 @@ function otCaptchaCreate(labelEl, inputEl) {
 const OT_CAPTCHA_EXPIRED_MSG = 'The security question expired — please answer the new one.';
 const OT_CAPTCHA_DOWN_MSG = 'Could not load the security question — the backend may be unavailable.';
 
-function openFeedbackModal() {
+/* A public share/paste/short-link page opens the feedback form with the report text prefilled. */
+function otReportAbuse(kind, code) {
+  openFeedbackModal('Report abuse: ' + kind + ' ' + code + ' - what is wrong with it: ');
+}
+
+/* The feedback form's bot check is the reviews' own (js/reviews-guard.js, surface 'feedback': proof of work
+   or Turnstile as the operator chose). Loaded when the form opens and solved in the background; resolves
+   to the guard, rejects when its script cannot load. */
+function otFeedbackGuard(box) {
+  const sib = name => _OT_SCRIPT_SRC.replace(/common\.js(?=[?#]|$)/, name);
+  const load = window.OTReviewsGuard ? Promise.resolve() : new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = sib('reviews-guard.js'); s.onload = ok; s.onerror = no;
+    document.head.appendChild(s);
+  });
+  const call = (method, path) => fetch(otApiBase() + path, { method, cache: 'no-store' })
+    .then(async r => ({ ok: r.ok, status: r.status, data: (await r.json().catch(() => null)) || {} }), () => ({ ok: false, status: 0, data: {} }));
+  return load.then(() => {
+    const g = window.OTReviewsGuard.create({ surface: 'feedback', self: sib('reviews.js'), box, call });
+    g.prepare();
+    return g;
+  });
+}
+
+function openFeedbackModal(prefill) {
   if (document.getElementById('ot-feedback-modal')) return;
 
   const backdrop = document.createElement('div');
@@ -718,11 +760,8 @@ function openFeedbackModal() {
       <h3 id="ot-fb-title">&#128172; Send Feedback</h3>
       <p>Report a broken tool, suggest a feature, or leave any comment. No login needed &mdash; or reach me directly on the <a href="https://forum.grin.mw/u/hellogrin" target="_blank" rel="noopener" style="color:var(--primary)">Grin forum @hellogrin</a>.</p>
       <textarea id="ot-fb-msg" placeholder="Describe the issue or suggestion… (min 10 characters)" maxlength="2000"></textarea>
-      <div style="display:flex;align-items:center;gap:.6rem;font-size:.88rem">
-        <label id="ot-fb-captcha-label" for="ot-fb-captcha" style="white-space:nowrap;color:var(--text-muted)">Loading question…</label>
-        <input id="ot-fb-captcha" type="number" min="0" max="99" placeholder="Answer"
-          style="width:80px;padding:.35rem .6rem;border:1.5px solid var(--border);border-radius:var(--radius);background:var(--bg-secondary);color:var(--text);font-size:.9rem;font-family:inherit;outline:none">
-      </div>
+      <input id="ot-fb-hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+      <div id="ot-fb-box"></div>
       <div class="ot-modal-status" id="ot-fb-status"></div>
       <div class="ot-modal-actions">
         <button class="btn btn-secondary" id="ot-fb-cancel">Cancel</button>
@@ -733,13 +772,14 @@ function openFeedbackModal() {
   document.body.appendChild(backdrop);
 
   const msg      = backdrop.querySelector('#ot-fb-msg');
-  const captcha  = backdrop.querySelector('#ot-fb-captcha');
+  const hp       = backdrop.querySelector('#ot-fb-hp');
   const status   = backdrop.querySelector('#ot-fb-status');
   const sendBtn  = backdrop.querySelector('#ot-fb-send');
 
-  const cap = otCaptchaCreate(backdrop.querySelector('#ot-fb-captcha-label'), captcha);
-  cap.refresh();
+  const guardP = otFeedbackGuard(backdrop.querySelector('#ot-fb-box'));
+  guardP.catch(() => {});
 
+  if (typeof prefill === 'string') msg.value = prefill.slice(0, 200);
   msg.focus();
 
   function close() { backdrop.remove(); }
@@ -750,16 +790,12 @@ function openFeedbackModal() {
     if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); }
   });
 
+  const FB_ERR = { bot_check: 'The security check failed — press Send again.', bot_check_unavailable: 'The security check is unavailable right now. Try again later.', rate_limited: 'Too many attempts — wait a minute and try again.' };
   sendBtn.addEventListener('click', async () => {
     const text = msg.value.trim();
-    const ans  = captcha.value.trim();
 
     if (text.length < 10) {
       status.textContent = 'Message too short — please write at least 10 characters.';
-      status.className = 'ot-modal-status fail'; return;
-    }
-    if (!ans) {
-      status.textContent = 'Please answer the math question.';
       status.className = 'ot-modal-status fail'; return;
     }
 
@@ -767,21 +803,23 @@ function openFeedbackModal() {
     sendBtn.textContent = 'Sending…';
     status.textContent = '';
     status.className = 'ot-modal-status';
-
-    const cs = await cap.ensureFresh();
-    if (cs !== 'ok') {
-      status.textContent = cs === 'renewed' ? OT_CAPTCHA_EXPIRED_MSG : OT_CAPTCHA_DOWN_MSG;
-      status.className = 'ot-modal-status fail';
+    // Every answer spends the check, so a failed send asks for a fresh one.
+    const retry = t => {
+      status.textContent = t; status.className = 'ot-modal-status fail';
       sendBtn.disabled = false; sendBtn.textContent = 'Send';
-      return;
-    }
+      guardP.then(g => g.prepare(), () => {});
+    };
 
-    const API = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+    let g;
+    try { g = await (await guardP).take(t => { status.textContent = t; }); }
+    catch (e) { return retry(e && e.message === 'expired' ? 'The security check expired — press Send again.' : 'The security check could not run. Reload the page and try again.'); }
+
+    const API = otApiBase();
     try {
       const r = await fetch(`${API}/api/feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, page: window.location.pathname, ans: parseInt(ans, 10), ctoken: cap.token }),
+        body: JSON.stringify({ message: text, page: window.location.pathname, ...g.fields, [g.honeypot]: hp.value }),
       });
       if (r.ok) {
         status.textContent = '✓ Sent! Thank you for the feedback.';
@@ -790,16 +828,10 @@ function openFeedbackModal() {
         setTimeout(close, 2000);
       } else {
         const err = await r.json().catch(() => ({}));
-        status.textContent = err.error || 'Failed to send. Try again.';
-        status.className = 'ot-modal-status fail';
-        sendBtn.disabled = false; sendBtn.textContent = 'Send';
-        cap.refresh();
+        retry(FB_ERR[err.error] || err.error || 'Failed to send. Try again.');
       }
     } catch {
-      status.textContent = 'Network error. Check your connection.';
-      status.className = 'ot-modal-status fail';
-      sendBtn.disabled = false; sendBtn.textContent = 'Send';
-      cap.refresh();
+      retry('Network error. Check your connection.');
     }
   });
 }

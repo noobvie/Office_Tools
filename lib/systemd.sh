@@ -29,9 +29,14 @@
 # code, so it is left on the shared /tmp.
 # The admin server (office-tools-admin) runs no external program at all, so it also gets
 # the seccomp-based settings and NoNewPrivileges.
-# ADMIN_SESSION_SECRET lives in the backend .env both units read, but only the admin
-# server uses it: UnsetEnvironment keeps it out of the public API process's environment.
+#
+# ADMIN_SESSION_SECRET and CF_API_TOKEN (the Cloudflare purge after a tool-state change)
+# live in the backend .env both units read, but only the admin server uses them. The
+# API's UnsetEnvironment line keeps them out of that process's environment. It is a
+# separate drop-in (20-env.conf) because svc_verify_hardening deletes 10-hardening.conf
+# when a container cannot set the sandbox up, and the secret must stay unset then too.
 OT_HARDEN_DROPIN="10-hardening.conf"
+OT_ENV_DROPIN="20-env.conf"
 
 _svc_dropin_dir() { printf '/etc/systemd/system/%s.service.d' "$1"; }
 
@@ -47,7 +52,6 @@ _svc_hardening_body() {
 ProtectSystem=full
 PrivateTmp=yes
 TasksMax=512
-UnsetEnvironment=ADMIN_SESSION_SECRET
 APIHARDEOF
             ;;
         office-tools-admin)
@@ -104,29 +108,48 @@ POTHARDEOF
     esac
 }
 
-# Writes the drop-in for one unit and reloads systemd, so the restart the caller does next
-# runs with it. Skips a unit whose unit file does not exist. Always returns 0.
+# Drop-in with only the environment lines of a unit (none for most units).
+_svc_env_body() {
+    case "$1" in
+        office-tools-api)
+            cat << 'APIENVEOF'
+# Office Tools — environment of the API server (managed by deploy.sh)
+[Service]
+UnsetEnvironment=ADMIN_SESSION_SECRET CF_API_TOKEN
+APIENVEOF
+            ;;
+        *) return 1 ;;
+    esac
+}
+
+# Writes one drop-in file (body from the function named in $3) and returns 1 on failure.
+_svc_install_dropin() {
+    local unit="$1" name="$2" bodyfn="$3" dir tmp
+    dir="$(_svc_dropin_dir "$unit")"
+    tmp="$dir/${name}.new"
+    mkdir -p "$dir" || { warn "Could not create $dir"; return 1; }
+    # systemd reads only *.conf here, so the half-written .new file is never loaded.
+    if ! "$bodyfn" "$unit" > "$tmp"; then
+        rm -f "$tmp"; warn "Could not write the $name drop-in for ${unit}"; return 1
+    fi
+    if ! mv -f "$tmp" "$dir/$name"; then
+        rm -f "$tmp"; warn "Could not install $dir/$name"; return 1
+    fi
+    return 0
+}
+
+# Writes the drop-ins for one unit and reloads systemd, so the restart the caller does next
+# runs with them. Skips a unit whose unit file does not exist. Always returns 0.
 svc_write_hardening() {
-    local unit="$1" dir tmp
+    local unit="$1"
     if [[ ! -f "/etc/systemd/system/${unit}.service" ]]; then
         return 0
     fi
-    dir="$(_svc_dropin_dir "$unit")"
-    tmp="$dir/${OT_HARDEN_DROPIN}.new"
-    if ! mkdir -p "$dir"; then
-        warn "Could not create $dir — ${unit} runs without the hardening drop-in"
-        return 0
-    fi
-    # systemd reads only *.conf here, so the half-written .new file is never loaded.
-    if ! _svc_hardening_body "$unit" > "$tmp"; then
-        rm -f "$tmp"
-        warn "Could not write the hardening drop-in for ${unit} — it keeps its previous settings"
-        return 0
-    fi
-    if ! mv -f "$tmp" "$dir/$OT_HARDEN_DROPIN"; then
-        rm -f "$tmp"
-        warn "Could not install $dir/$OT_HARDEN_DROPIN — ${unit} keeps its previous settings"
-        return 0
+    _svc_install_dropin "$unit" "$OT_HARDEN_DROPIN" _svc_hardening_body \
+        || warn "${unit} runs without (or keeps its previous) hardening drop-in"
+    if _svc_env_body "$unit" >/dev/null 2>&1; then
+        _svc_install_dropin "$unit" "$OT_ENV_DROPIN" _svc_env_body \
+            || warn "${unit} may still receive secrets it does not use — re-run the update"
     fi
     if ! systemctl daemon-reload; then
         warn "systemctl daemon-reload failed — the hardening drop-in for ${unit} applies on the next reload"

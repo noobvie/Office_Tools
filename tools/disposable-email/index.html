@@ -116,7 +116,7 @@
 <script src="../../js/common.js"></script>
 <script>
 'use strict';
-const API = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+const API = otApiBase();
 
 // Small client-side fallback set so the tool still works offline / without the backend.
 const CLIENT_DISPOSABLE = new Set(['mailinator.com','10minutemail.com','guerrillamail.com','sharklasers.com','temp-mail.org','tempmail.com','yopmail.com','trashmail.com','getnada.com','maildrop.cc','throwawaymail.com','fakeinbox.com','dispostable.com','mintemail.com','1secmail.com','emailondeck.com','moakt.com','tempmailo.com','mohmal.com','spam4.me']);

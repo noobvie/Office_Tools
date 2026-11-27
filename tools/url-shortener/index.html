@@ -164,8 +164,12 @@
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js?v=captcha2"></script>
 <script>
-const API      = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+const API      = otApiBase();
 const HIST_KEY = 'ot-urlshort-history';
+
+/* /s/ links its "Report abuse" here with ?report=<code>. */
+const reportCode = new URLSearchParams(location.search).get('report');
+if (reportCode && /^[A-Za-z0-9-]{4,20}$/.test(reportCode)) otReportAbuse('short URL', reportCode);
 
 /* ── Helpers ─────────────────────────────────────────────── */
 function genCode(len = 8) {

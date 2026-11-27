@@ -203,6 +203,7 @@
       <button class="btn btn-secondary" id="copyContentBtn">Copy Content</button>
       <button class="btn btn-secondary" id="downloadTxtBtn">Download .txt</button>
       <a href="index.html" class="btn btn-secondary">New Paste</a>
+      <button class="btn btn-ghost" id="reportBtn" type="button">Report abuse</button>
     </div>
 
     <div id="viewError" class="card mt-2 hidden">
@@ -234,7 +235,7 @@
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js?v=captcha2"></script>
 <script>
-const API = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+const API = otApiBase();
 
 /* ── CAPTCHA ─────────────────────────────────────────────── */
 const captcha = otCaptchaCreate(document.getElementById('captchaLabel'), document.getElementById('captchaInput'));
@@ -370,6 +371,7 @@ async function loadPaste(id) {
       // Server already deleted the paste on GET when burn_after_read=true
     }
 
+    document.getElementById('reportBtn').onclick = () => otReportAbuse('paste', id);
     document.getElementById('copyContentBtn').onclick = () =>
       copyText(rec.content, document.getElementById('copyContentBtn'));
 

@@ -11,6 +11,7 @@
 //
 //   clientIp(req)  → '203.0.113.7' / '2001:db8::1'  (works for a WebSocket upgrade req too)
 //   rateKey(ip)    → IPv4 unchanged, IPv6 → its /64 ('2001:db8:0:0::/64')
+//   netPrefix(ip)  → the visitor's NETWORK: IPv4 → its /24 ('203.0.113.0/24'), IPv6 → its /48
 //
 // rateKey exists because one IPv6 subscriber normally holds a whole /64: keying a
 // limiter on the full address would hand each visitor 2^64 fresh buckets. Keep the
@@ -66,4 +67,15 @@ function rateKey(ip) {
   return h.slice(0, 4).map(x => x.toString(16)).join(':') + '::/64';
 }
 
-module.exports = { clientIp, rateKey, isLoopback };
+// The network an address belongs to: a /24 for IPv4 (one ISP block, a campus, a proxy pool) and a
+// /48 for IPv6 (what a site or a free tunnel broker hands out: 65,536 /64s). Used to cap how much
+// one network can do, where rateKey's per-subscriber key is too fine.
+function netPrefix(ip) {
+  const s = stripMapped(ip);
+  if (net.isIPv4(s)) return s.split('.').slice(0, 3).join('.') + '.0/24';
+  const h = ipv6Hextets(s);
+  if (!h) return s || 'unknown';
+  return h.slice(0, 3).map(x => x.toString(16)).join(':') + '::/48';
+}
+
+module.exports = { clientIp, rateKey, netPrefix, isLoopback };

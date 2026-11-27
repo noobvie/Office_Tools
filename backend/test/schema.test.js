@@ -11,6 +11,7 @@ const { DatabaseSync } = require('node:sqlite');
 
 const schema = require('../db/schema');
 
+const LATEST = schema.MIGRATIONS.length;
 const NEW_TABLES = ['tool_state', 'admin_user', 'admin_session', 'admin_audit', 'admin_settings', 'login_failures'];
 const tables = db => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map(r => r.name).sort();
 const columns = (db, t) => db.prepare(`PRAGMA table_info(${t})`).all().map(r => r.name);
@@ -25,7 +26,7 @@ describe('schema migrations', () => {
   test('migration 1 creates exactly the planned tables and columns', () => {
     const db = new DatabaseSync(':memory:');
     assert.equal(schema.userVersion(db), 0);
-    assert.equal(schema.migrate(db), 1);
+    assert.equal(schema.migrate(db, schema.MIGRATIONS.slice(0, 1)), 1);
     assert.deepEqual(tables(db), [...NEW_TABLES].sort());
     assert.deepEqual(columns(db, 'tool_state'), ['tool_id', 'state', 'message', 'until', 'redirect_to', 'updated', 'updated_by']);
     assert.deepEqual(columns(db, 'admin_user'), ['id', 'pass_hash', 'updated']);
@@ -36,11 +37,109 @@ describe('schema migrations', () => {
     db.close();
   });
 
+  test('migration 2 adds tool_state.maintenance_since and keeps existing rows', () => {
+    const db = new DatabaseSync(':memory:');
+    schema.migrate(db, schema.MIGRATIONS.slice(0, 1));
+    db.prepare("INSERT INTO tool_state (tool_id, state, updated) VALUES ('old', 'paused', 5)").run();
+    assert.equal(schema.migrate(db, schema.MIGRATIONS.slice(0, 2)), 2);
+    assert.deepEqual(columns(db, 'tool_state'), ['tool_id', 'state', 'message', 'until', 'redirect_to', 'updated', 'updated_by', 'maintenance_since']);
+    assert.deepEqual({ ...db.prepare("SELECT state, maintenance_since AS s FROM tool_state WHERE tool_id = 'old'").get() }, { state: 'paused', s: null });
+    db.close();
+  });
+
+  test('migration 3 adds the review tables on top of version 2 and keeps its rows', () => {
+    const db = new DatabaseSync(':memory:');
+    schema.migrate(db, schema.MIGRATIONS.slice(0, 2));
+    db.prepare("INSERT INTO tool_state (tool_id, state, updated) VALUES ('old', 'paused', 5)").run();
+    assert.equal(schema.migrate(db, schema.MIGRATIONS.slice(0, 3)), 3);
+    assert.deepEqual(tables(db), [...NEW_TABLES, 'reviews', 'review_reports', 'bans'].sort());
+    assert.deepEqual(columns(db, 'reviews'), ['id', 'tool_id', 'voter_key', 'browser_token_hash', 'ban_key', 'stars', 'comment',
+      'text_hash', 'nickname', 'status', 'report_count', 'owner_reply', 'created', 'updated']);
+    assert.deepEqual(columns(db, 'review_reports'), ['review_id', 'reporter_key', 'ts']);
+    assert.deepEqual(columns(db, 'bans'), ['ban_key', 'reason', 'until', 'created']);
+    assert.equal(db.prepare("SELECT state FROM tool_state WHERE tool_id = 'old'").get().state, 'paused');
+    db.close();
+  });
+
+  test('migration 4 adds the abuse-control columns and keeps the review rows', () => {
+    const db = new DatabaseSync(':memory:');
+    schema.migrate(db, schema.MIGRATIONS.slice(0, 3));
+    db.prepare("INSERT INTO reviews (tool_id, voter_key, browser_token_hash, ban_key, stars, created, updated) VALUES ('ping', 'v', 't', 'b', 4, 1, 1)").run();
+    db.prepare("INSERT INTO review_reports (review_id, reporter_key, ts) VALUES (1, 'r', 1)").run();
+    assert.equal(schema.migrate(db, schema.MIGRATIONS.slice(0, 4)), 4);
+    assert.deepEqual(columns(db, 'reviews').slice(14), ['net_key', 'approved', 'auto_hidden_at']);
+    assert.deepEqual(columns(db, 'review_reports').slice(3), ['ban_key', 'net_key', 'counts']);
+    assert.deepEqual({ ...db.prepare('SELECT net_key, approved, auto_hidden_at FROM reviews').get() }, { net_key: '', approved: 0, auto_hidden_at: null });
+    assert.deepEqual({ ...db.prepare('SELECT ban_key, net_key, counts FROM review_reports').get() }, { ban_key: '', net_key: '', counts: 1 });
+    db.close();
+  });
+
+  test('migration 5 adds feedback.read_at to a feedback table the public server made, keeping its rows', () => {
+    const db = new DatabaseSync(':memory:');
+    schema.migrate(db, schema.MIGRATIONS.slice(0, 4));
+    db.exec("CREATE TABLE feedback (id TEXT PRIMARY KEY, page TEXT DEFAULT '', message TEXT NOT NULL, ip TEXT DEFAULT '', created TEXT DEFAULT (datetime('now')))");
+    db.prepare("INSERT INTO feedback (id, page, message, ip) VALUES ('a1', '/x', 'an old message', '203.0.113.9')").run();
+    assert.equal(schema.migrate(db, schema.MIGRATIONS.slice(0, 5)), 5);
+    assert.deepEqual(columns(db, 'feedback'), ['id', 'page', 'message', 'ip', 'created', 'read_at']);
+    assert.deepEqual({ ...db.prepare('SELECT message, ip, read_at FROM feedback').get() }, { message: 'an old message', ip: '203.0.113.9', read_at: null });
+    db.close();
+  });
+
+  test('migration 5 also works on a fresh database where the public server has not run yet', () => {
+    const db = new DatabaseSync(':memory:');
+    schema.migrate(db);
+    assert.deepEqual(columns(db, 'feedback'), ['id', 'page', 'message', 'ip', 'created', 'read_at']);
+    db.exec("CREATE TABLE IF NOT EXISTS feedback (id TEXT PRIMARY KEY, page TEXT DEFAULT '', message TEXT NOT NULL, ip TEXT DEFAULT '', created TEXT DEFAULT (datetime('now')))");   // the public server's own statement stays a no-op
+    assert.ok(columns(db, 'feedback').includes('read_at'));
+    db.close();
+  });
+
+  test('migration 6 creates tool_views_daily with one row per tool per day', () => {
+    const db = new DatabaseSync(':memory:');
+    schema.migrate(db);
+    assert.deepEqual(columns(db, 'tool_views_daily'), ['tool_id', 'day', 'count']);
+    db.prepare("INSERT INTO tool_views_daily (tool_id, day, count) VALUES ('ping', 86400000, 1)").run();
+    assert.throws(() => db.prepare("INSERT INTO tool_views_daily (tool_id, day, count) VALUES ('ping', 86400000, 1)").run(), /UNIQUE|PRIMARY/);
+    db.close();
+  });
+
+  test('migration 7 adds the takedown tombstones and keeps the existing login failures (not cleared)', () => {
+    const db = new DatabaseSync(':memory:');
+    assert.equal(schema.migrate(db, schema.MIGRATIONS.slice(0, 6)), 6);
+    db.prepare("INSERT INTO login_failures (ip, rate_key, ts) VALUES ('203.0.113.1', '203.0.113.1', 5)").run();
+    assert.equal(schema.migrate(db), 7);
+    assert.deepEqual(columns(db, 'share_takedowns'), ['kind', 'code', 'ts']);
+    assert.deepEqual(columns(db, 'login_failures'), ['ip', 'rate_key', 'ts', 'cleared']);
+    assert.equal(db.prepare('SELECT cleared FROM login_failures').get().cleared, 0, 'an old row still counts toward a lock');
+    db.prepare("INSERT INTO share_takedowns (kind, code, ts) VALUES ('short', 'promo2026', 1)").run();
+    db.prepare("INSERT INTO share_takedowns (kind, code, ts) VALUES ('paste', 'promo2026', 1)").run();
+    assert.throws(() => db.prepare("INSERT INTO share_takedowns (kind, code, ts) VALUES ('short', 'promo2026', 2)").run(), /UNIQUE|PRIMARY/);
+    db.close();
+  });
+
+  test('a review is unique per (tool, voter), its stars and status are constrained', () => {
+    const db = new DatabaseSync(':memory:');
+    schema.migrate(db);
+    const ins = (tool, voter, stars = 5, status = 'visible') => db.prepare(
+      "INSERT INTO reviews (tool_id, voter_key, browser_token_hash, ban_key, stars, status, created, updated) VALUES (?, ?, 't', 'b', ?, ?, 1, 1)").run(tool, voter, stars, status);
+    ins('ping', 'v1');
+    ins('dns-lookup', 'v1');
+    assert.throws(() => ins('ping', 'v1'), /UNIQUE/);
+    assert.throws(() => ins('ping', 'v2', 6), /CHECK/);
+    assert.throws(() => ins('ping', 'v3', 0), /CHECK/);
+    assert.throws(() => ins('ping', 'v4', 3, 'gone'), /CHECK/);
+    db.prepare("INSERT INTO review_reports (review_id, reporter_key, ts) VALUES (1, 'r', 1)").run();
+    assert.throws(() => db.prepare("INSERT INTO review_reports (review_id, reporter_key, ts) VALUES (1, 'r', 2)").run(), /UNIQUE/);
+    db.prepare("INSERT INTO bans (ban_key, created) VALUES ('k', 1)").run();
+    assert.throws(() => db.prepare("INSERT INTO bans (ban_key, created) VALUES ('k', 2)").run(), /UNIQUE|PRIMARY/);
+    db.close();
+  });
+
   test('running it again is a no-op', () => {
     const db = new DatabaseSync(':memory:');
     schema.migrate(db);
     db.prepare("INSERT INTO admin_settings (key, value_json) VALUES ('k', '1')").run();
-    assert.equal(schema.migrate(db), 1);
+    assert.equal(schema.migrate(db), LATEST);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM admin_settings').get().n, 1);
     db.close();
   });
@@ -53,7 +152,8 @@ describe('schema migrations', () => {
              INSERT INTO feedback (id, message, ip) VALUES ('f1', 'hello', '203.0.113.5');`);
     const before = columns(db, 'tool_views').join() + '|' + columns(db, 'feedback').join();
     schema.migrate(db);
-    assert.equal(columns(db, 'tool_views').join() + '|' + columns(db, 'feedback').join(), before);
+    // Only feedback.read_at (migration 5) is added; no legacy column changes or goes.
+    assert.equal(columns(db, 'tool_views').join() + '|' + columns(db, 'feedback').join(), before + ',read_at');
     assert.equal(db.prepare("SELECT count FROM tool_views WHERE tool_id = 'pomodoro'").get().count, 42);
     assert.equal(db.prepare("SELECT ip FROM feedback WHERE id = 'f1'").get().ip, '203.0.113.5');
     db.close();
@@ -74,17 +174,17 @@ describe('schema migrations', () => {
     assert.throws(() => schema.migrate(db, bad), /already exists/);
     assert.equal(schema.userVersion(db), 0);
     assert.deepEqual(tables(db), []);
-    assert.equal(schema.migrate(db), 1, 'the real migration still applies afterwards');
+    assert.equal(schema.migrate(db), LATEST, 'the real migrations still apply afterwards');
     db.close();
   });
 
   test('later migrations apply in order on top of an earlier version', () => {
     const db = new DatabaseSync(':memory:');
     schema.migrate(db);
-    const more = [...schema.MIGRATIONS, { version: 2, sql: 'ALTER TABLE tool_state ADD COLUMN note TEXT' }];
-    assert.equal(schema.migrate(db, more), 2);
+    const more = [...schema.MIGRATIONS, { version: LATEST + 1, sql: 'ALTER TABLE tool_state ADD COLUMN note TEXT' }];
+    assert.equal(schema.migrate(db, more), LATEST + 1);
     assert.ok(columns(db, 'tool_state').includes('note'));
-    assert.equal(schema.migrate(db, more), 2);
+    assert.equal(schema.migrate(db, more), LATEST + 1);
     db.close();
   });
 
@@ -102,7 +202,7 @@ describe('schema init on a file database', () => {
     const db = new DatabaseSync(file);
     assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'delete', 'node:sqlite default before init');
     const r = schema.init(db);
-    assert.deepEqual(r, { journalMode: 'wal', version: 1 });
+    assert.deepEqual(r, { journalMode: 'wal', version: LATEST });
     assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
     assert.equal(db.prepare('PRAGMA busy_timeout').get().timeout, 5000);
     db.close();
@@ -111,10 +211,10 @@ describe('schema init on a file database', () => {
     again.close();
   }));
 
-  test('two connections initialising the same file both end at version 1', () => tmpDb(file => {
+  test('two connections initialising the same file both end at the latest version', () => tmpDb(file => {
     const a = new DatabaseSync(file), b = new DatabaseSync(file);
-    assert.equal(schema.init(a).version, 1);
-    assert.equal(schema.init(b).version, 1);
+    assert.equal(schema.init(a).version, LATEST);
+    assert.equal(schema.init(b).version, LATEST);
     a.prepare("INSERT INTO admin_settings (key, value_json) VALUES ('x', '2')").run();
     assert.equal(b.prepare("SELECT value_json AS v FROM admin_settings WHERE key = 'x'").get().v, '2');
     a.close(); b.close();

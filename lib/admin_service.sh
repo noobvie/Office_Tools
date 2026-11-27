@@ -10,8 +10,9 @@
 #
 # The admin UI lives OUTSIDE the web root on purpose: `location /` can never serve it
 # without the gate, and it is root-owned, so a compromised service user cannot rewrite the
-# login page to capture the operator's password. The tool-state markers are written by
-# the admin server (service user) and only stat'ed by nginx, hence 0755.
+# login page to capture the operator's password. The tool-state markers and sitemap.xml are
+# written by the admin server and `cli.js sync-tool-state` (both as the service user) and
+# read by nginx, which runs as another user on RHEL, hence 0755 and 0644 files.
 OT_ADMIN_UNIT="office-tools-admin"
 OT_ADMIN_PORT=3002
 OT_ADMIN_UI_DIR="/opt/office-tools/admin-ui"
@@ -76,7 +77,8 @@ _admin_sync_ui() {
     fi
     mkdir -p "$OT_ADMIN_UI_DIR" || { warn "Could not create $OT_ADMIN_UI_DIR"; return 1; }
     rsync -a --delete --delete-excluded \
-        --exclude='.*' --exclude='*.md' --exclude='*.sh' --exclude='*.json' \
+        --exclude='.*' --exclude='*.env' --exclude='*.sh' --exclude='*.json' \
+        --exclude='*.md' --exclude='*.toml' --exclude='*.log' \
         "$REPO_DIR/admin/" "$OT_ADMIN_UI_DIR/" \
         || { warn "Could not sync the admin UI to $OT_ADMIN_UI_DIR"; return 1; }
     chown -R root:root "$OT_ADMIN_UI_DIR" || { warn "Could not chown $OT_ADMIN_UI_DIR"; return 1; }
@@ -139,22 +141,64 @@ admin_service_provision() {
     _admin_ensure_secrets || return 1
     _admin_state_dirs     || return 1
     _admin_sync_ui        || return 1
+    # An operator who ran `systemctl disable` on the unit (and stopped it) meant it: the
+    # unit is enabled and started only when it is new or still enabled.
+    local keep_off=false state=""
+    if [[ -f "/etc/systemd/system/${OT_ADMIN_UNIT}.service" ]]; then
+        state="$(systemctl is-enabled "$OT_ADMIN_UNIT" 2>/dev/null)" || true
+        if [[ "$state" == "disabled" ]] && ! systemctl is-active --quiet "$OT_ADMIN_UNIT" 2>/dev/null; then
+            keep_off=true
+        fi
+    fi
     _admin_write_unit     || return 1
     svc_write_hardening "$OT_ADMIN_UNIT"
     systemctl daemon-reload || warn "systemctl daemon-reload failed"
-    systemctl enable "$OT_ADMIN_UNIT" >/dev/null 2>&1 || warn "Could not enable ${OT_ADMIN_UNIT}"
-    if ! systemctl restart "$OT_ADMIN_UNIT"; then
-        warn "${OT_ADMIN_UNIT} failed to start — check: journalctl -u ${OT_ADMIN_UNIT} -n 30"
+    if [[ "$keep_off" == true ]]; then
+        info "${OT_ADMIN_UNIT} is disabled — left off (turn it on with: systemctl enable --now ${OT_ADMIN_UNIT})"
+    else
+        if [[ "$state" != "disabled" ]]; then
+            systemctl enable "$OT_ADMIN_UNIT" >/dev/null 2>&1 || warn "Could not enable ${OT_ADMIN_UNIT}"
+        fi
+        if ! systemctl restart "$OT_ADMIN_UNIT"; then
+            warn "${OT_ADMIN_UNIT} failed to start — check: journalctl -u ${OT_ADMIN_UNIT} -n 30"
+        fi
+        svc_verify_hardening "$OT_ADMIN_UNIT"
     fi
-    svc_verify_hardening "$OT_ADMIN_UNIT"
+    # The web root and the backend are already updated here (every option syncs the
+    # frontend first), so draft tools are hidden before nginx serves the new pages.
+    _admin_cli sync-tool-state \
+        || warn "Tool-state markers not rebuilt — run Option 5 again (draft tools may be visible)"
+    nginx_toolstate_apply_secret || warn "nginx does not have the tool-state secret yet — run Option 5 again"
     success "Admin server provisioned (127.0.0.1:${OT_ADMIN_PORT}, UI ${OT_ADMIN_UI_DIR})"
+    return 0
+}
+
+# Called by sync_frontend BEFORE it copies the pulled site into the web root: writes the
+# hidden marker of every draft tool in the pulled js/common.js, so a tool that is new in
+# this release is never served as a working page while the rest of the deploy runs (the
+# markers are only read by nginx once its tool-state hook exists; the renderer answers the
+# hidden shell for a marked page its registry does not list yet). Additive: it removes
+# nothing; admin_service_provision rebuilds the full set afterwards. Runs the pulled cli.js
+# as the service user, which needs no database and no node_modules for this command.
+admin_predeclare_drafts() {
+    local cli="$REPO_DIR/backend/admin/cli.js" reg="$REPO_DIR/js/common.js"
+    if [[ ! -f "$cli" || ! -f "$reg" ]]; then
+        warn "Pulled repo has no admin cli.js or js/common.js — draft tools are not pre-marked"
+        return 1
+    fi
+    command -v runuser >/dev/null 2>&1 || { warn "runuser not found (util-linux) — draft tools are not pre-marked"; return 1; }
+    _admin_state_dirs || return 1
+    ( cd "$REPO_DIR/backend" && runuser -u "$OT_SVC_USER" -- env OT_TOOLSTATE_DIR="$OT_TOOLSTATE_DIR" \
+        /usr/bin/node admin/cli.js mark-drafts "$reg" ) \
+        || { warn "Draft tool markers not written before the site copy — a new draft tool may be visible until the deploy ends"; return 1; }
     return 0
 }
 
 # ─── Break-glass CLI (backend/admin/cli.js) ─────────────────────────────────────
 # Runs as the service user so the database and its -wal/-shm stay owned by it (a root-
 # created -wal would lock both services out). Passwords go to the CLI on the terminal
-# (stdin), never on its command line.
+# (stdin), never on its command line. TOOLS_DIR and OT_TOOLSTATE_DIR tell sync-tool-state
+# where the deployed site and the marker directory are.
 _admin_cli() {
     local db
     if [[ ! -f "$BACKEND_DIR/admin/cli.js" ]]; then
@@ -164,7 +208,8 @@ _admin_cli() {
     command -v runuser >/dev/null 2>&1 || { warn "runuser not found (util-linux)"; return 1; }
     db="$(_admin_env_value "$BACKEND_DIR/.env" TOOLS_DB)"
     db="${db:-/opt/office-tools/data/tools.db}"
-    ( cd "$BACKEND_DIR" && runuser -u "$OT_SVC_USER" -- env TOOLS_DB="$db" /usr/bin/node admin/cli.js "$@" )
+    ( cd "$BACKEND_DIR" && runuser -u "$OT_SVC_USER" -- env TOOLS_DB="$db" TOOLS_DIR="${WEB_ROOT}/tools" \
+        OT_TOOLSTATE_DIR="$OT_TOOLSTATE_DIR" /usr/bin/node admin/cli.js "$@" )
 }
 
 # The address this SSH session comes from ('' when unknown). sudo usually drops SSH_CLIENT,
@@ -226,6 +271,20 @@ admin_first_run_prompt() {
     return 0
 }
 
+# One tool back to live through the CLI (audited as the CLI), with the Cloudflare purge left to
+# the operator: the CLI has no token. The id is checked against the same pattern the CLI uses.
+_admin_set_tool_live() {
+    local id
+    echo -ne "  Tool id to set live (e.g. word-counter, 0 to cancel): "; read -r id
+    [[ -z "$id" || "$id" == "0" ]] && return 0
+    if [[ ! "$id" =~ ^[a-z0-9-]+$ ]]; then
+        warn "Tool ids are lowercase letters, digits and dashes."
+        return 0
+    fi
+    _admin_cli set-state "$id" live || warn "Not changed."
+    return 0
+}
+
 # ─── Option 6 → k: Web admin (break-glass) ──────────────────────────────────────
 admin_service_menu() {
     local _sub
@@ -233,13 +292,16 @@ admin_service_menu() {
         section "Web Admin — break-glass"
         echo -e "    ${BOLD}1)${RESET}  Set admin password     ${DIM}typed twice, not shown · ends every admin session${RESET}"
         echo -e "    ${BOLD}2)${RESET}  Unlock the login       ${DIM}clear lockouts, including the global soft lock${RESET}"
-        echo -e "    ${BOLD}3)${RESET}  Allow my SSH address   ${DIM}add it to the admin's allowed networks${RESET}"
+        echo -e "    ${BOLD}3)${RESET}  Allow my SSH address   ${DIM}add it to the allowed networks (a listed address is exempt from the global lock)${RESET}"
         echo -e "    ${BOLD}4)${RESET}  Allow an address/CIDR  ${DIM}typed in${RESET}"
         echo -e "    ${BOLD}5)${RESET}  Show gate & status     ${DIM}allowed networks · countries · locks · sessions${RESET}"
         echo -e "    ${BOLD}6)${RESET}  Restart admin server"
+        echo -e "    ${BOLD}7)${RESET}  Reset login bot check  ${DIM}back to PoW at the default difficulty (Turnstile outage, PoW too hard)${RESET}"
+        echo -e "    ${BOLD}8)${RESET}  Set a tool live        ${DIM}break-glass when the admin is down: one tool back to live, audited as the CLI${RESET}"
+        echo -e "    ${BOLD}9)${RESET}  Rebuild tool markers   ${DIM}rewrite the tool-state markers and sitemap from the database${RESET}"
         echo -e "    ${BOLD}0)${RESET}  Back"
         echo ""
-        echo -ne "  Choose [0-6]: "; read -r _sub
+        echo -ne "  Choose [0-9]: "; read -r _sub
         echo ""
         case "$_sub" in
             1) _admin_cli set-password || warn "Password not changed." ;;
@@ -250,6 +312,9 @@ admin_service_menu() {
             6) systemctl restart "$OT_ADMIN_UNIT" \
                    && success "${OT_ADMIN_UNIT} restarted" \
                    || warn "Restart failed — check: journalctl -u ${OT_ADMIN_UNIT} -n 30" ;;
+            7) _admin_cli reset-bot    || warn "Reset failed." ;;
+            8) _admin_set_tool_live ;;
+            9) _admin_cli sync-tool-state || warn "Markers not rebuilt." ;;
             0) return 0 ;;
             *) warn "Invalid: $_sub"; continue ;;
         esac

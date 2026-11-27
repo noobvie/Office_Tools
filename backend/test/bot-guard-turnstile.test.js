@@ -5,7 +5,7 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { makeTurnstile, isConfigured, SITEVERIFY_URL } = require('../lib/bot-guard/turnstile');
+const { makeTurnstile, isConfigured, hostnamesFromEnv, SITEVERIFY_URL } = require('../lib/bot-guard/turnstile');
 
 const KEYS = { siteKey: '0x4AAAA-site', secret: '0x4AAAA-secret' };
 const req = (peer, headers = {}) => ({ socket: { remoteAddress: peer }, headers });
@@ -92,6 +92,13 @@ describe('turnstile provider', () => {
 
   test('the default timeout is 5 s', () => {
     assert.equal(require('../lib/bot-guard/turnstile').TURNSTILE_TIMEOUT_MS, 5000);
+  });
+
+  test('the own host names of the site come from the https origins in CORS_ORIGINS; none set means no restriction', () => {
+    assert.deepEqual(hostnamesFromEnv({ CORS_ORIGINS: 'https://tools.example' }), ['tools.example']);
+    assert.deepEqual(hostnamesFromEnv({ CORS_ORIGINS: 'https://a.example, http://localhost:3000 ,junk,https://b.example/path' }), ['a.example', 'b.example']);
+    assert.deepEqual(hostnamesFromEnv({}), []);
+    assert.deepEqual(hostnamesFromEnv({ CORS_ORIGINS: '' }), []);
   });
 
   test('an optional hostname list rejects a token solved on another site', async () => {

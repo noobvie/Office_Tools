@@ -28,6 +28,7 @@ const LOGIN_ASSETS = new Set([
   '/admin/login.html',
   '/admin/admin.css',
   '/admin/js/login.js',
+  '/admin/js/theme.js',
   '/admin/js/api.js',
   '/admin/js/pow-worker.js',
   '/admin/favicon.svg',

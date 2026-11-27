@@ -26,6 +26,7 @@ OPT_DIR="/opt/office-tools"          # repo, backend, pocketbase, deploy.conf
 WEB_ROOT="/var/www/office-tools"     # nginx-served frontend
 LOG_DIR="/var/log/office-tools"      # deploy logs
 STATE_DIR="/var/lib/office-tools"    # admin tool-state markers (lib/admin_service.sh)
+ETC_DIR="/etc/office-tools"          # origin-pull CA + client key pair (lib/origin_pull.sh)
 
 SVC_API="/etc/systemd/system/office-tools-api.service"
 SVC_COBALT="/etc/systemd/system/office-tools-cobalt.service"
@@ -185,7 +186,7 @@ done
 # Directories
 echo ""
 echo -e "${BOLD}  Directories${RESET}"
-for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR" "$STATE_DIR"; do
+for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR" "$STATE_DIR" "$ETC_DIR"; do
     if [[ -d "$d" ]]; then
         SIZE=$(du -sh "$d" 2>/dev/null | cut -f1 || echo "?")
         echo -e "    ${RED}✗${RESET}  $d  ${DIM}(${SIZE})${RESET}"
@@ -199,7 +200,8 @@ echo -e "${BOLD}  What is ${GREEN}NOT${RESET}${BOLD} removed by this script:${RE
 echo -e "    ${GREEN}•${RESET}  nginx, certbot, Node.js, coturn packages ${DIM}(installed system-wide)${RESET}"
 echo -e "    ${GREEN}•${RESET}  Firewall rules (80/443, 3478, 49152-65535) ${DIM}(remove by hand if unused)${RESET}"
 echo -e "    ${GREEN}•${RESET}  Other nginx virtual hosts / sites        ${DIM}(unrelated to Office Tools)${RESET}"
-echo -e "    ${GREEN}•${RESET}  /var/log/nginx/office-tools.access.log*  ${DIM}(nginx's own log directory; delete by hand)${RESET}"
+echo -e "    ${GREEN}•${RESET}  /var/log/nginx/office-tools.access.log*, office-tools.origin-pull.log*  ${DIM}(nginx's log directory; delete by hand)${RESET}"
+echo -e "    ${GREEN}•${RESET}  Cloudflare zone-level Authenticated Origin Pulls + its certificate  ${DIM}(turn off in SSL/TLS → Origin Server)${RESET}"
 echo ""
 
 # ─── Prompt 2: Confirm ────────────────────────────────────────────────────────
@@ -321,7 +323,7 @@ for c in "${IPECHO_CERTS[@]}"; do
 done
 
 # ─── 5. Remove directories ───────────────────────────────────────────────────
-for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR" "$STATE_DIR"; do
+for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR" "$STATE_DIR" "$ETC_DIR"; do
     if [[ -d "$d" ]]; then
         rm -rf "${d:?}"
         success "Removed $d"

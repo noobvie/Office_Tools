@@ -42,6 +42,10 @@
  *              are present.
  *   itemlist   the hub's ItemList ld+json (numberOfItems + urls, in order) matches the non-draft
  *              OT_TOOLS in hub-card order — regenerate with scripts/gen-hub-jsonld.js --write.
+ *   apibase    no page or shared script spells out the dev API address (the literal localhost and
+ *              port 3001) except js/config.js and the one otApiBase() helper in js/common.js: a page
+ *              that never loads config.js would send every visitor's requests to their own machine.
+ *              Pages call otApiBase() instead.
  *
  * DRAFT TOOLS  an OT_TOOLS entry with release:'draft' may have its folder but must have NO hub card
  *              and NO sitemap URL; it is exempt from the "every dir is listed" rules. Any other
@@ -114,6 +118,12 @@ const FILE_HOST_ALLOW = {
   'tools/yt-downloader/index.html': ['www.youtube.com', 'www.googleapis.com'],
   // The ONE sanctioned analytics loader (OT_GA_ID). Anywhere else it is a finding.
   'js/common.js':                   ['www.googletagmanager.com'],
+  // The admin login form loads Cloudflare's Turnstile widget when the operator switches the login
+  // check to Turnstile; the admin CSP (lib/nginx.sh csp-admin.conf) allows exactly this host.
+  'admin/js/login.js':              ['challenges.cloudflare.com'],
+  // The review widget's bot check loads the same widget when the operator switches the reviews check to Turnstile
+  // (the static-site CSP restricts no script source, so nothing else changes for that case).
+  'js/reviews-guard.js':            ['challenges.cloudflare.com'],
 };
 
 /** Findings accepted on purpose, per rule and file — dropped before the baseline and under
@@ -168,7 +178,11 @@ const HTML_CARRIER_RE = /^\s*(?:(?:html|rows|cards|markup|out|output|content|bod
 const PASSTHROUGH_CALL_RE = /\.(?:trim|trimStart|trimEnd|toUpperCase|toLowerCase|slice|substring|substr|replace|replaceAll|split|concat|repeat|padStart|padEnd|normalize|toString|valueOf|at|charAt|get|getItem|getAttribute|querySelector|map|filter|reverse|sort|flat|find|pop|shift|join)\s*\([^)]*\)\s*$|^\s*(?:String|decodeURIComponent|decodeURI|atob|unescape|JSON\.stringify|JSON\.parse|localStorage\.getItem|sessionStorage\.getItem)\s*\(/;
 
 /** Where node --check runs. Each entry is one directory level; a new backend subfolder needs its own entry. */
-const SYNTAX_JS_GLOBS = ['backend/*.js', 'backend/lib/*.js', 'backend/lib/bot-guard/*.js', 'backend/db/*.js', 'backend/admin/*.js', 'backend/admin/lib/*.js', 'backend/admin/routes/*.js', 'js/*.js', 'yt-server/*.js', 'scripts/*.js', 'scripts/lib/*.js'];
+const SYNTAX_JS_GLOBS = ['backend/*.js', 'backend/lib/*.js', 'backend/lib/bot-guard/*.js', 'backend/db/*.js', 'backend/admin/*.js', 'backend/admin/lib/*.js', 'backend/admin/routes/*.js', 'backend/routes/*.js', 'js/*.js', 'admin/js/*.js', 'admin/js/pages/*.js', 'yt-server/*.js', 'scripts/*.js', 'scripts/lib/*.js'];
+/** The admin UI (admin/) is not a tool directory: it has no hub card, no OT_TOOLS entry and no sitemap
+ *  URL, and the registry rule never looks at it. Its code is still shipped to a browser, so it gets the
+ *  same security rules as js/ (innerhtml, hosts, cdn, console, syntax), plus 'adminui' below. */
+const ADMIN_JS_GLOBS = ['admin/js/*.js', 'admin/js/pages/*.js'];
 
 /* ──────────────────────────────── helpers ───────────────────────────────── */
 
@@ -197,6 +211,10 @@ function glob(pattern) {
   const re = new RegExp('^' + base.replace(/\./g, '\\.').replace(/\*/g, '.*') + '$');
   return fs.readdirSync(abs).filter(f => re.test(f) && fs.statSync(path.join(abs, f)).isFile()).map(f => path.join(abs, f));
 }
+
+/** The admin UI's scripts and pages (see ADMIN_JS_GLOBS). */
+const adminJs = () => ADMIN_JS_GLOBS.flatMap(g => glob(g));
+const adminHtml = () => glob('admin/*.html');
 
 /* ──────────────────────────────── findings ──────────────────────────────── */
 
@@ -326,7 +344,7 @@ function hostOf(url) { const m = /^(?:https?:)?\/\/([^/:?#]+)/.exec(url); return
 RULES.cdn = () => {
   const targets = { ...Object.fromEntries(Object.entries(pages).map(([n, h]) => [`tools/${n}/index.html`, h])), 'index.html': hubHtml };
   for (const f of ['pages/donate.html', 'pages/privacy.html']) if (exists(path.join(ROOT, f))) targets[f] = read(path.join(ROOT, f));
-  for (const f of glob('js/*.js')) targets[rel(f)] = read(f);
+  for (const f of [...glob('js/*.js'), ...adminJs(), ...adminHtml()]) targets[rel(f)] = read(f);
 
   for (const [file, src] of Object.entries(targets)) {
     // static tags
@@ -484,7 +502,7 @@ function isSafeExpr(expr, escapers) {
 
 RULES.innerhtml = () => {
   const targets = Object.fromEntries(Object.entries(pages).map(([n, h]) => [`tools/${n}/index.html`, h]));
-  for (const f of glob('js/*.js')) targets[rel(f)] = read(f);
+  for (const f of [...glob('js/*.js'), ...adminJs(), ...adminHtml()]) targets[rel(f)] = read(f);
   targets['index.html'] = hubHtml;
   const sinkRe = /(?:\.(?:innerHTML|outerHTML)\s*(\+?=)(?!=)|\.insertAdjacentHTML\s*\(\s*['"][^'"]*['"]\s*,|document\.write(?:ln)?\s*\()/g;
 
@@ -536,6 +554,7 @@ RULES.colours = () => {
   const targets = Object.fromEntries(Object.entries(pages).map(([n, h]) => [`tools/${n}/index.html`, h]));
   targets['index.html'] = hubHtml;
   for (const f of ['pages/donate.html', 'pages/privacy.html']) if (exists(path.join(ROOT, f))) targets[f] = read(path.join(ROOT, f));
+  for (const f of adminHtml()) targets[rel(f)] = read(f);
   const hexRe = /#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b(?![\w-])/g;
   // custom properties the shared stylesheet defines — the theme contract
   const sharedVars = new Set([...read(path.join(ROOT, 'css', 'style.css')).matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
@@ -582,13 +601,18 @@ RULES.colours = () => {
     let a;
     while ((a = attrRe.exec(src))) scanCss(file, a[1], a.index + a[0].indexOf(a[1]), src, 'style="…"', pageVars);
   }
+  // the admin stylesheet and the review widget's are files, not <style> blocks: same rule, whole file
+  for (const f of [...glob('admin/*.css'), ...glob('css/reviews.css')]) {
+    const css = read(f).replace(/\/\*[\s\S]*?\*\//g, m => ' '.repeat(m.length));
+    scanCss(rel(f), css, 0, css, 'stylesheet', new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1])));
+  }
 };
 
 RULES.hosts = () => {
   const targets = Object.fromEntries(Object.entries(pages).map(([n, h]) => [`tools/${n}/index.html`, h]));
   targets['index.html'] = hubHtml;
   for (const f of ['pages/donate.html', 'pages/privacy.html']) if (exists(path.join(ROOT, f))) targets[f] = read(path.join(ROOT, f));
-  for (const f of glob('js/*.js')) targets[rel(f)] = read(f);
+  for (const f of [...glob('js/*.js'), ...adminJs(), ...adminHtml()]) targets[rel(f)] = read(f);
   for (const n of Object.keys(pages)) { const sw = path.join(ROOT, 'tools', n, 'sw.js'); if (exists(sw)) targets[rel(sw)] = read(sw); }
 
   // resource LOADS only — an <a href> is content
@@ -618,7 +642,11 @@ RULES.hosts = () => {
 RULES.syntax = () => {
   // node --check on real JS files
   for (const g of SYNTAX_JS_GLOBS) for (const f of glob(g)) {
-    const r = spawnSync(process.execPath, ['--check', f], { encoding: 'utf8' });
+    // `node --check file.js` passes an ES module with a syntax error (the file is read as a module and
+    // the check is skipped), so the admin's modules are checked as module source on stdin instead.
+    const r = ADMIN_JS_GLOBS.includes(g)
+      ? spawnSync(process.execPath, ['--input-type=module', '--check'], { input: read(f), encoding: 'utf8' })
+      : spawnSync(process.execPath, ['--check', f], { encoding: 'utf8' });
     if (r.status !== 0) add('syntax', rel(f), 0, `node --check failed: ${(r.stderr || '').split('\n').find(l => /Error/.test(l)) || r.stderr.trim().slice(0, 120)}`);
   }
   // inline scripts + ld+json in every page
@@ -661,6 +689,27 @@ RULES.sitemap = () => {
   }
 };
 
+/* The admin's CSP (script-src 'self', style-src 'self') blocks inline script and style, so a page
+   that carries any is broken, and a string-to-code call would be the first thing an injected value
+   reaches for. */
+RULES.adminui = () => {
+  for (const f of adminHtml()) {
+    const file = rel(f), src = read(f);
+    for (const m of src.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+      if (!/\bsrc\s*=/.test(m[1]) || m[2].trim()) add('adminui', file, lineOf(src, m.index), 'inline <script> (the admin CSP has no unsafe-inline for scripts)');
+    }
+    for (const m of src.matchAll(/<style\b|\sstyle\s*=|\son[a-z]+\s*=/gi)) {
+      add('adminui', file, lineOf(src, m.index), `inline style or event-handler attribute: ${m[0].trim()}`);
+    }
+  }
+  for (const f of adminJs()) {
+    const file = rel(f), src = read(f);
+    for (const m of src.matchAll(/\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write(?:ln)?\s*\(|\.(?:innerHTML|outerHTML)\s*=|\.insertAdjacentHTML\s*\(|setTimeout\s*\(\s*['"`]/g)) {
+      add('adminui', file, lineOf(src, m.index), `${m[0].trim()} — build DOM with textContent/h(), never from a string`);
+    }
+  }
+};
+
 RULES.itemlist = () => {
   const hub = 'index.html';
   let list;
@@ -676,6 +725,21 @@ RULES.itemlist = () => {
   const bad = want.findIndex((u, i) => have[i] !== u);
   if (bad >= 0 && have.length === want.length) add('itemlist', hub, line, `ItemList url #${bad + 1} is ${have[bad]}, expected ${want[bad]} — ${fix}`);
   else if (bad >= 0) add('itemlist', hub, line, `ItemList urls differ from the hub order (first at #${bad + 1}) — ${fix}`);
+};
+
+RULES.apibase = () => {
+  const targets = Object.fromEntries(Object.entries(pages).map(([n, h]) => [`tools/${n}/index.html`, h]));
+  targets['index.html'] = hubHtml;
+  for (const f of [...glob('pages/*.html'), ...glob('s/*.html'), ...glob('js/*.js'), ...adminJs(), ...adminHtml()]) targets[rel(f)] = read(f);
+  for (const [file, text] of Object.entries(targets)) {
+    if (file === 'js/config.js') continue;
+    // the sanctioned helper, and any comment that merely talks about the address, are not uses of it
+    const blank = m => m.replace(/[^\n]/g, ' ');
+    const src = text.replace(/function otApiBase\(\) \{[\s\S]*?\n\}/, blank).replace(/^[ \t]*(?:\/\/|\/?\*).*$/gm, blank);
+    const re = /localhost:3001/g;
+    let m;
+    while ((m = re.exec(src))) add('apibase', file, lineOf(src, m.index), 'hard-coded dev API address — call otApiBase() (js/common.js) instead');
+  }
 };
 
 /* ───────────────────────────────── run ──────────────────────────────────── */

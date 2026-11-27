@@ -197,6 +197,22 @@ _provision_turn() {
     setup_turn "$domain" "$secret" "$ext_ip"
 }
 
+# The database directory: owned by the service user and closed to every other local account.
+# tools.db holds the admin's password hash, the security log and full feedback addresses, and
+# SQLite gives -wal/-shm the mode of the main file, so the directory is the one control that
+# covers all three; nginx never reads anything here. Idempotent, called by every install and
+# update.
+_backend_ensure_data_dir() {
+    local d=/opt/office-tools/data f rc=0
+    mkdir -p "$d/uploads" || { warn "Could not create $d/uploads"; return 1; }
+    chown -R www-data:www-data "$d" || { warn "Could not chown $d to www-data"; rc=1; }
+    chmod 750 "$d" || { warn "Could not chmod 750 $d — tools.db may be readable by other local users"; rc=1; }
+    for f in "$d"/tools.db "$d"/tools.db-wal "$d"/tools.db-shm; do
+        if [[ -e "$f" ]]; then chmod 640 "$f" || { warn "Could not chmod 640 $f"; rc=1; }; fi
+    done
+    return "$rc"
+}
+
 setup_backend_first() {
     local domain="$1"
     local notify_email="${2:-}"
@@ -205,8 +221,7 @@ setup_backend_first() {
     section "Backend setup — API server"
 
     mkdir -p "$BACKEND_DIR"
-    mkdir -p /opt/office-tools/data/uploads
-    chown -R www-data:www-data /opt/office-tools/data
+    _backend_ensure_data_dir || warn "Data directory permissions incomplete — see the warning above"
     rsync -a "$REPO_DIR/backend/" "$BACKEND_DIR/"
 
     cat > "$BACKEND_DIR/.env" << ENVEOF
@@ -264,6 +279,7 @@ PAYEOF
     systemctl start office-tools-api || \
         warn "API server failed to start — check: journalctl -u office-tools-api"
     svc_verify_hardening office-tools-api
+    nginx_toolstate_selftest || true
 
     success "Backend service enabled and started"
 }
@@ -281,8 +297,7 @@ sync_backend() {
             || warn "Could not add NODE_ENV to $BACKEND_DIR/.env"
     fi
     # Ensure SQLite data directory exists and is owned by the service user
-    mkdir -p /opt/office-tools/data/uploads
-    chown -R www-data:www-data /opt/office-tools/data
+    _backend_ensure_data_dir || warn "Data directory permissions incomplete — see the warning above"
     # Ensure the File Drop TURN relay is provisioned (idempotent). Runs here so
     # existing deployments pick up TURN on a normal update, before the restart
     # below so the API loads the freshly-seeded TURN_SECRET/TURN_URLS.
@@ -292,6 +307,7 @@ sync_backend() {
     svc_write_hardening office-tools-api
     systemctl restart office-tools-api 2>/dev/null || true
     svc_verify_hardening office-tools-api
+    nginx_toolstate_selftest || true
     success "Backend synced and service restarted"
 }
 

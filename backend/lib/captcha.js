@@ -1,7 +1,7 @@
 'use strict';
 
 // Server-issued "a + b = ?" challenge for the create forms (short URL, paste, file
-// share) and the feedback box.
+// share). The feedback box uses the pluggable bot guard instead (lib/bot-guard).
 //
 //   const cap = makeCaptcha();
 //   GET  /api/captcha  → cap.issue()            → { a, b, token }

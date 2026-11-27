@@ -12,7 +12,8 @@
 // FAIL CLOSED: a timeout (5 s), a network error, a non-200, a body that is not JSON or a
 // `success` that is not exactly true all refuse the form. A Turnstile outage therefore
 // blocks the surfaces that use it; the operator can switch a surface back to `pow`
-// (the admin login also has the deploy-menu break-glass).
+// (the admin login also has a break-glass over SSH: deploy.sh Option 6 → k → 7, which
+// runs `admin/cli.js reset-bot`).
 //
 // Reasons: missing | bad (Cloudflare said no) | unavailable (could not ask) | hostname.
 
@@ -26,6 +27,17 @@ const FIELD = 'cf-turnstile-response';
 function isConfigured({ siteKey, secret } = {}) {
   return typeof siteKey === 'string' && siteKey.trim() !== ''
       && typeof secret === 'string' && secret.trim() !== '';
+}
+
+/** The site's own host names, from the https origins in CORS_ORIGINS (deploy writes
+ *  https://<domain> there): a token minted for the same site key on another host name is then
+ *  refused. [] (no restriction) when none is set, e.g. on a developer machine. */
+function hostnamesFromEnv(env = process.env) {
+  const out = [];
+  for (const o of String(env.CORS_ORIGINS || '').split(',').map(s => s.trim())) {
+    try { const u = new URL(o); if (u.protocol === 'https:') out.push(u.hostname); } catch { /* not a URL */ }
+  }
+  return out;
 }
 
 function makeTurnstile({
@@ -75,4 +87,4 @@ function makeTurnstile({
   return { name: 'turnstile', ttlMs: 300_000, issue, verify };
 }
 
-module.exports = { makeTurnstile, isConfigured, SITEVERIFY_URL, TURNSTILE_FIELD: FIELD, TURNSTILE_TIMEOUT_MS: TIMEOUT_MS };
+module.exports = { makeTurnstile, isConfigured, hostnamesFromEnv, SITEVERIFY_URL, TURNSTILE_FIELD: FIELD, TURNSTILE_TIMEOUT_MS: TIMEOUT_MS };

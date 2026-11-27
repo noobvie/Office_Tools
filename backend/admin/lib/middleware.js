@@ -49,10 +49,15 @@ function makeGateMiddleware(settings) {
   };
 }
 
-/** A poll (GET with X-OT-Poll: 1) is the only request that does not count as the
- *  operator doing something; it never extends the idle timeout. */
+/** Only the admin UI's own requests count as the operator doing something and extend the
+ *  idle timeout: a state-changing request (csrf() below already demands X-OT-Admin: 1 on
+ *  it), or a GET carrying X-OT-Admin: 1 that is not a timer poll (X-OT-Poll: 1). A plain
+ *  GET never does: SameSite=Strict still sends the cookie with an <img> or a link on any
+ *  same-site page (every *.grin.money host, every tool page), and such a page cannot add
+ *  a custom header without a CORS preflight this server never answers. */
 function isUserAction(req) {
-  return !(SAFE_METHODS.has(req.method) && req.get('x-ot-poll') === '1');
+  if (!SAFE_METHODS.has(req.method)) return true;
+  return req.get('x-ot-admin') === '1' && req.get('x-ot-poll') !== '1';
 }
 
 // CSRF, belt and braces. SameSite=Strict already keeps the cookie off cross-site requests;

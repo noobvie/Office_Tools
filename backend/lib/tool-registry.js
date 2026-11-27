@@ -66,6 +66,27 @@ function loadFromToolsDirs(dirs) {
   return null;
 }
 
+/**
+ * Where the deployed tools/ directory may be, in order: TOOLS_DIR (env), deploy.sh's
+ * WEB_ROOT, then the repo checkout next to this backend (local dev and tests).
+ */
+function defaultToolsDirs(env = process.env) {
+  return [
+    String(env.TOOLS_DIR || '').trim(),
+    '/var/www/office-tools/tools',
+    path.join(__dirname, '..', '..', 'tools'),
+  ].filter(Boolean);
+}
+
+/** The first candidate tools/ directory with a js/common.js beside it (the deployed site
+ *  root is its parent), as an absolute path; null when there is none. */
+function findToolsDir(dirs) {
+  for (const dir of dirs) {
+    if (fs.existsSync(path.join(dir, '..', 'js', 'common.js'))) return path.resolve(dir);
+  }
+  return null;
+}
+
 /** Tool ids (well-formed only) as a Set; drafts are excluded unless `drafts` is true. */
 function ids(list, { drafts = false } = {}) {
   return new Set(list
@@ -73,4 +94,4 @@ function ids(list, { drafts = false } = {}) {
     .map(t => t.path));
 }
 
-module.exports = { parse, parseWithLine, loadFromFile, loadFromToolsDirs, ids };
+module.exports = { parse, parseWithLine, loadFromFile, loadFromToolsDirs, defaultToolsDirs, findToolsDir, ids, ID_RE };

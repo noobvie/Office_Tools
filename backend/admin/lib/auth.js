@@ -7,7 +7,7 @@
 //        | { ok: false, reason: 'locked', scope: 'ip'|'global', retryAfterMs }
 //        | { ok: false, reason: 'bad' }  | { ok: false, reason: 'no_password' }
 //   lockoutState(db, ip, { trusted })                → { locked, scope, retryAfterMs }
-//   clearFailures(db [, rateKey])                    (break-glass "unlock")
+//   clearFailures(db [, rateKey])                    (break-glass "unlock"): marks rows cleared, keeps them
 //
 // Hash string: "scrypt$<N>$<r>$<p>$<salt b64url>$<hash b64url>". The cost parameters live
 // in the string, so raising the defaults later never breaks an existing hash.
@@ -16,7 +16,8 @@
 // operator decision. What stands in front of it: the network gate, the bot check, a
 // 16-character minimum and this lockout.
 //
-// Lockout (table login_failures, one row per failed attempt, times in unix ms):
+// Lockout (table login_failures, one row per failed attempt, times in unix ms; a row with
+// cleared = 1 no longer counts but stays as the operator's security log until pruneFailures):
 //   - per source: 5 failures in 15 min per rateKey(ip) (IPv6 folded to its /64, so one
 //     subscriber cannot rotate through their /64 for fresh attempts);
 //   - global soft lock: 50 failures in an hour from anywhere. "Soft": a source that the
@@ -35,7 +36,7 @@
 //     the lock into a free oracle, and adding rows would extend the lock forever.
 //
 // Concurrency: the failure row is written BEFORE the (async, ~100 ms) scrypt runs and
-// removed on success. Recording only after a wrong answer would let a burst of parallel
+// marked cleared on success. Recording only after a wrong answer would let a burst of parallel
 // requests all pass the lockout check before the first failure lands.
 
 const crypto = require('crypto');
@@ -47,6 +48,10 @@ const scrypt = promisify(crypto.scrypt);
 const SCRYPT_DEFAULTS = Object.freeze({ N: 2 ** 15, r: 8, p: 1, keylen: 32 });   // 32 MiB, ~100 ms
 const MIN_LEN = 16;
 const MAX_LEN = 1024;       // code points; bounds the work an absurd paste can cause
+// Length alone passes "passwordpassword" and "1234567890123456". Not a strength meter, only a
+// refusal of the first things an attacker with a word list tries.
+const MIN_DISTINCT = 8;
+const WEAK_PARTS = ['password', 'qwerty', 'letmein', 'iloveyou', 'administrator', '0123456789', '1234567890', '9876543210', 'abcdefghij'];
 const LOCKOUT = Object.freeze({
   ipMax: 5, ipWindowMs: 15 * 60_000,
   globalMax: 50, globalWindowMs: 60 * 60_000,
@@ -64,6 +69,9 @@ function validateNewPassword(pw) {
   if (n < MIN_LEN) return `Password must be at least ${MIN_LEN} characters.`;
   if (n > MAX_LEN) return `Password must be at most ${MAX_LEN} characters.`;
   if (/[\u0000-\u001f\u007f]/.test(pw)) return 'Password must not contain control characters.';
+  if (new Set(norm(pw).toLowerCase()).size < MIN_DISTINCT) return `Password must use at least ${MIN_DISTINCT} different characters.`;
+  const flat = norm(pw).toLowerCase().replace(/[\s_-]+/g, '');
+  if (WEAK_PARTS.some(w => flat.includes(w))) return 'Password contains a very common word or sequence; pick something less guessable.';
   return null;
 }
 
@@ -117,7 +125,7 @@ async function setPassword(db, pw, { now = Date.now(), params } = {}) {
 
 /** ts of the n-th most recent row matching (`where`, args) inside the window, or null. */
 function nthRecent(db, where, args, since, n) {
-  const row = db.prepare(`SELECT ts FROM login_failures WHERE ${where} ts > ? ORDER BY ts DESC LIMIT 1 OFFSET ?`)
+  const row = db.prepare(`SELECT ts FROM login_failures WHERE cleared = 0 AND ${where} ts > ? ORDER BY ts DESC LIMIT 1 OFFSET ?`)
     .get(...args, since, n - 1);
   return row ? row.ts : null;
 }
@@ -152,15 +160,17 @@ async function attemptLogin(db, { password, ip, trusted = false, now = Date.now(
   }
   if (!plausible || !(await verifyPassword(password, stored))) return { ok: false, reason: 'bad' };
 
-  clearFailures(db, key);   // includes the row written above
+  clearFailures(db, key);   // includes the row written above (kept, no longer counted)
   return { ok: true };
 }
 
-/** Delete failure rows: one rate key, or every row when `key` is omitted. Returns the count. */
+/** Mark failure rows cleared (they stop counting toward a lock but stay in the table as the
+ *  security log): one rate key, or every row when `key` is omitted. Returns how many rows
+ *  were still counting. */
 function clearFailures(db, key) {
   const r = key === undefined
-    ? db.prepare('DELETE FROM login_failures').run()
-    : db.prepare('DELETE FROM login_failures WHERE rate_key = ?').run(String(key));
+    ? db.prepare('UPDATE login_failures SET cleared = 1 WHERE cleared = 0').run()
+    : db.prepare('UPDATE login_failures SET cleared = 1 WHERE cleared = 0 AND rate_key = ?').run(String(key));
   return Number(r.changes);
 }
 

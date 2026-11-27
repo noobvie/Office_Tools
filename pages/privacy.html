@@ -46,7 +46,7 @@
 
 <div class="legal">
 
-  <p class="updated">Last updated: 12 November 2026</p>
+  <p class="updated">Last updated: 22 November 2026</p>
 
   <div class="callout">
     <strong>The short version:</strong> The content you type or drop into a tool (text, images, files)
@@ -77,10 +77,22 @@
       <tr><td>File Drop</td><td>Connection set-up messages only; the server sees your IP address to pair devices on the same network (or with the same room code). The files themselves go directly from browser to browser and never touch our server</td><td>Not stored</td></tr>
       <tr><td>Chat Room</td><td>Messages are relayed through our server; file attachments are stored on it temporarily so everyone in the room can download them</td><td>Messages are not stored; attachments are deleted when the last person leaves the room</td></tr>
       <tr><td>YouTube Downloader</td><td>The video/playlist URL — sent to our self-hosted cobalt server</td><td>Not stored</td></tr>
-      <tr><td>Feedback form</td><td>Your message + the page you sent it from</td><td>Stored so we can read it</td></tr>
+      <tr><td>Feedback form and Report abuse</td><td>Your message, the page you sent it from, and <strong>your full IP address</strong>. The operator also receives all three by e-mail</td><td>Stored until the operator deletes the message. A deleted message leaves a private admin log entry with the IP address and the first 200 characters</td></tr>
+      <tr><td>Ratings &amp; comments</td><td>The stars, comment and nickname you submit (shown publicly), plus keyed hashes described below. <strong>No IP address is stored</strong></td><td>Until the operator removes the review</td></tr>
     </tbody>
   </table>
   <p>We also record an anonymous <strong>per-tool view count</strong> (the tool name only — no personal data) to know which tools are popular.</p>
+
+  <h3>Ratings, comments and reports</h3>
+  <p>Every tool page can show a 1–5 star rating and comments. What we keep when you post or report one:</p>
+  <ul>
+    <li>Your stars, comment, nickname (default “Anonymous”) and the time. These are public. Do not put personal data in them.</li>
+    <li>Three <strong>keyed hashes</strong> of your network address, made with a secret key kept on the server: one per tool (so you can review a tool once), one site-wide (so abuse can be blocked) and a coarser one for your network range (to cap how many reviews one network can add). They cannot be turned back into an IP address without that key, and the raw address is never written to the reviews tables.</li>
+    <li>A random token your browser keeps in <code>localStorage</code> (<code>ot-review-token</code>), so you can edit your own review. We store only a hash of it. Your browser also remembers your own review and the reviews you reported on this device.</li>
+    <li>If you report a comment, the same kind of hashes for you as the reporter.</li>
+    <li>Posting a review or a report is <strong>not written to the web server’s access log</strong>. A rejected request can still show your address in the error log.</li>
+  </ul>
+  <p>The bot check on these forms (and on the feedback form) is a small proof-of-work calculation in your browser, a hidden field and a short minimum fill time. If the operator switches on Cloudflare Turnstile instead, Cloudflare receives the check request and your IP address. The <strong>feedback form is different</strong>: it stores your full IP address, as stated in the table.</p>
 
   <h2>3. Cookies &amp; analytics</h2>
   <p>We use <strong>Google Analytics 4</strong> to understand how many people visit and which tools are used. To do this, Google sets cookies in your browser:</p>

@@ -1,0 +1,136 @@
+'use strict';
+
+// Admin routes for the bot-check and network-gate settings (behind the session).
+//
+//   GET /settings        → { bot, gate, you }
+//          bot  = { surfaces: [{name, label, provider, providers, fixed?, note?}],
+//                   powBits: {value, min, max, default}, turnstile: {configured} }
+//          gate = { allowCidrs, allowCountries, minPrefix: {ipv4, ipv6} }
+//          you  = { ip, country, via }   how THIS request was admitted
+//   PUT /settings/bot    {providers: {login?, reviews?, feedback?}, powBits?}
+//          → { ok, bot, warnings }. A provider must be one this surface really runs (`providers`
+//          below), Turnstile only while its keys are set, powBits a whole number inside min..max.
+//   PUT /settings/gate   {allowCidrs, allowCountries} → { ok, gate, you, warnings }
+//          Refused when the new lists would not admit this very request ('would_lock_out'), and
+//          never accepts a prefix wider than gate.MIN_PREFIX: those go in through the
+//          break-glass CLI's --force only. Applies to the next request.
+//
+// The Turnstile keys live in the backend .env and are never shown: the page learns only whether
+// they are set. The public API process reads the provider and difficulty rows on every request
+// (lib/bot-guard/settings-read.js), so a saved change reaches the public forms at once.
+// Each save is one transaction with its audit row ('settings.bot', 'settings.gate').
+
+const express = require('express');
+const audit = require('../lib/audit');
+const gate = require('../lib/gate');
+const { requireSession, withTx } = require('../lib/middleware');
+const { POW_BITS_MAX } = require('../../lib/bot-guard/settings-read');
+const { MIN_BITS, DEFAULT_BITS } = require('../../lib/bot-guard/pow');
+
+// What each surface really runs. Neither guard has a captcha provider (the a+b challenge carries
+// its own answer, so offering it would remove the only per-post cost): every surface offers pow
+// and turnstile. A surface whose entry carries `fixed` is shown but cannot be changed.
+const SURFACES = [
+  { name: 'login', label: 'Admin sign-in', providers: ['pow', 'turnstile'] },
+  { name: 'reviews', label: 'Public reviews', providers: ['pow', 'turnstile'] },
+  { name: 'feedback', label: 'Feedback form and abuse reports', providers: ['pow', 'turnstile'] },
+];
+
+const bad = (res, error, detail, extra) => res.status(400).json({ error, detail, ...extra });
+const plain = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+
+function makeSettingsRoutes({ db, settings, turnstileConfigured = false, now = Date.now }) {
+  const router = express.Router({ caseSensitive: true, strict: true });
+
+  // A stored value the surface cannot run (a 'captcha' saved before it was withdrawn) is what the guard runs: pow.
+  const providerOf = s => { const p = settings.botProvider(s.name); return s.providers.includes(p) ? p : 'pow'; };
+  const botView = () => ({
+    surfaces: SURFACES.map(s => ({
+      name: s.name, label: s.label, providers: s.providers, fixed: Boolean(s.fixed), note: s.note || '',
+      provider: s.fixed ? s.providers[0] : providerOf(s),
+    })),
+    powBits: { value: settings.powBits(), min: MIN_BITS, max: POW_BITS_MAX, default: DEFAULT_BITS },
+    turnstile: { configured: Boolean(turnstileConfigured) },
+  });
+  const gateView = () => ({ ...settings.gateLists(), minPrefix: { ipv4: gate.MIN_PREFIX.ipv4, ipv6: gate.MIN_PREFIX.ipv6 } });
+  const you = req => ({ ip: req.ot.ip, country: req.ot.country, via: req.ot.via });
+  const botState = () => ({ providers: Object.fromEntries(SURFACES.filter(s => !s.fixed).map(s => [s.name, providerOf(s)])), powBits: settings.powBits() });
+
+  router.get('/settings', requireSession, (req, res) => {
+    res.json({ bot: botView(), gate: gateView(), you: you(req) });
+  });
+
+  router.put('/settings/bot', requireSession, (req, res) => {
+    const body = plain(req.body) || {};
+    const wanted = body.providers === undefined ? {} : plain(body.providers);
+    if (!wanted) return bad(res, 'bad_request', 'providers must be an object of surface → provider.');
+    for (const [name, provider] of Object.entries(wanted)) {
+      const s = SURFACES.find(x => x.name === name);
+      if (!s) return bad(res, 'unknown_surface', `Unknown surface "${String(name).slice(0, 40)}".`);
+      if (s.fixed) return bad(res, 'surface_fixed', `${s.label}: ${s.note}`);
+      if (!s.providers.includes(provider)) return bad(res, 'bad_provider', `${s.label} cannot use "${String(provider).slice(0, 20)}"; choose ${s.providers.join(', ')}.`);
+      if (provider === 'turnstile' && !turnstileConfigured) {
+        return bad(res, 'turnstile_unconfigured', 'Turnstile needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET in the backend .env (then restart the services).');
+      }
+    }
+    let bits = null;
+    if (body.powBits !== undefined) {
+      bits = body.powBits;
+      if (!Number.isInteger(bits) || bits < MIN_BITS || bits > POW_BITS_MAX) {
+        return bad(res, 'bad_pow_bits', `Difficulty is a whole number from ${MIN_BITS} to ${POW_BITS_MAX} bits.`);
+      }
+    }
+    if (!Object.keys(wanted).length && bits === null) return bad(res, 'bad_request', 'Nothing to change.');
+
+    const before = botState();
+    const r = withTx(db, () => {
+      for (const [name, provider] of Object.entries(wanted)) {
+        const out = settings.setBotProvider(name, provider);
+        if (!out.ok) throw Object.assign(new Error(out.error), { badRequest: out.error });
+      }
+      if (bits !== null) settings.setPowBits(bits);
+      const after = botState();
+      audit.record(db, { action: 'settings.bot', target: 'bot-guard', before, after, ip: req.ot.ip }, now());
+      return after;
+    });
+    const warnings = [];
+    if (r.providers.login === 'turnstile' && before.providers.login !== 'turnstile') {
+      warnings.push('Sign-in now needs Cloudflare Turnstile. If it is unreachable nobody can sign in; the deploy menu (Option 6 → k) can switch it back to proof of work.');
+    }
+    if (r.powBits > 20 && r.powBits !== before.powBits) warnings.push(`At ${r.powBits} bits a phone may need several minutes for each security check.`);
+    res.json({ ok: true, bot: botView(), warnings });
+  });
+
+  router.put('/settings/gate', requireSession, (req, res) => {
+    const body = plain(req.body);
+    if (!body || !Array.isArray(body.allowCidrs) || !Array.isArray(body.allowCountries)) {
+      return bad(res, 'bad_request', 'allowCidrs and allowCountries must both be lists.');
+    }
+    // allowWide is never passed here: a prefix wider than gate.MIN_PREFIX comes in through the
+    // break-glass CLI's --force only (a typo here must not open the network gate to a country-sized range).
+    const v = gate.validateGateSettings({ allowCidrs: body.allowCidrs, allowCountries: body.allowCountries });
+    if (!v.ok) return bad(res, 'invalid', v.errors.join(' '), { errors: v.errors });
+
+    const e = gate.explain(req.ot.ip, req.ot.country, v.value);
+    if (!e.allow) {
+      return bad(res, 'would_lock_out',
+        `These lists would lock you out: ${req.ot.ip}${req.ot.country ? ` (${req.ot.country})` : ''} is in none of them. Add your address or country first.`);
+    }
+    const before = settings.gateLists();
+    withTx(db, () => {
+      const out = settings.setGateLists(v.value);
+      if (!out.ok) throw new Error(`gate settings refused after validation: ${out.errors.join(' ')}`);
+      audit.record(db, { action: 'settings.gate', target: 'gate', before, after: out.value, ip: req.ot.ip }, now());
+    });
+    const warnings = [];
+    if (req.ot.via === 'cidr' && e.via !== 'cidr') {
+      warnings.push('You are now admitted by country only: the sign-in lockout exemption for trusted networks no longer covers this address.');
+    }
+    if (!v.value.allowCidrs.length) warnings.push('No trusted network is listed; only the country list can admit visitors.');
+    res.json({ ok: true, gate: gateView(), you: { ...you(req), via: e.via }, warnings });
+  });
+
+  return router;
+}
+
+module.exports = { makeSettingsRoutes, SURFACES };

@@ -5,6 +5,7 @@
 #
 # Supports:  Debian · Ubuntu · AlmaLinux · Rocky Linux · CentOS Stream
 # Usage:     sudo bash deploy.sh
+#            sudo bash deploy.sh --aop-off   stop enforcing Cloudflare origin pulls (break-glass)
 # =============================================================================
 
 
@@ -29,7 +30,7 @@ NGINX_ENABLED_PATH=""   # empty = not used (RHEL writes directly to conf.d)
 # Every function lives in lib/. All modules are sourced up-front, before any of
 # them runs, so definition order never matters (bash resolves globals at call
 # time). Add a new module by appending its basename to this list.
-for _lib in ui config os repo nginx systemd backend youtube cookies options admin admin_service; do
+for _lib in ui config os repo nginx nginx_toolstate nginx_reviews systemd backend youtube cookies options admin admin_service origin_pull; do
     _libf="$SCRIPT_DIR/lib/${_lib}.sh"
     [[ -r "$_libf" ]] || { echo "[FATAL] missing library: $_libf" >&2; exit 1; }
     # shellcheck source=/dev/null
@@ -60,7 +61,7 @@ show_banner() {
     clear
     echo ""
     echo -e "${BOLD}${CYAN}╔═══════════════════════════════════════════════════════╗${RESET}"
-    echo -e "${BOLD}${CYAN}║       Office Tools — Deploy Manager  v2026.10.11      ║${RESET}"
+    echo -e "${BOLD}${CYAN}║       Office Tools — Deploy Manager  v2026.11.29      ║${RESET}"
     echo -e "${BOLD}${CYAN}║       github.com/noobvie/Office_Tools                 ║${RESET}"
     echo -e "${BOLD}${CYAN}╚═══════════════════════════════════════════════════════╝${RESET}"
     echo ""
@@ -102,6 +103,13 @@ show_status() {
 # ─── Main loop ────────────────────────────────────────────────────────────────
 [[ "$EUID" -ne 0 ]] && die "Run as root: sudo bash deploy.sh"
 detect_os
+
+# Break-glass, one step over SSH: stop enforcing Cloudflare origin pulls (lib/origin_pull.sh)
+# when the site refuses every request. No menu, no prompt.
+if [[ "${1:-}" == "--aop-off" ]]; then
+    aop_break_glass
+    exit $?
+fi
 
 while true; do
     show_banner

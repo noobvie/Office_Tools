@@ -4,11 +4,28 @@
 //
 //   node admin/cli.js set-password     new password twice on stdin; ends every session
 //   node admin/cli.js has-password     exit 0 when a password is set, 1 when not
-//   node admin/cli.js unlock           clear every login failure (per-address and global locks)
+//   node admin/cli.js unlock           clear every login lock (per-address and global); the failed
+//                                      attempts stay in the table as the security log
 //   node admin/cli.js allow-ip <cidr> [--force]
 //                                      add an address or CIDR to the gate's allow list; a
 //                                      prefix wider than IPv4 /16 or IPv6 /32 needs --force
 //   node admin/cli.js show-gate        allow lists, lock state, sessions
+//   node admin/cli.js reset-bot        login bot check back to pow at the default difficulty
+//                                      (a Turnstile outage or a difficulty nobody can solve)
+//   node admin/cli.js sync-tool-state  rebuild the tool-state markers and sitemap from the
+//                                      database and the deployed registry (every deploy runs
+//                                      it, so a draft tool is hidden before anyone sees it)
+//   node admin/cli.js set-state <tool id> live
+//                                      put one tool back to live (audited as the CLI), rebuild the
+//                                      markers and sitemap; the way out when the admin is down.
+//                                      Other states are set in the admin. The deploy menu runs
+//                                      this, then asks you to purge Cloudflare for the tool URL,
+//                                      / and /sitemap.xml by hand.
+//   node admin/cli.js mark-drafts <common.js>
+//                                      write the hidden marker of every draft tool in that
+//                                      registry file; needs no database and never removes a
+//                                      marker (the deploy runs it on the pulled repo BEFORE the
+//                                      site is copied, so a new draft is never served live)
 //
 // Passwords are read from stdin only, never from argv (argv is visible in `ps` and in
 // shell history). On a terminal the input is not echoed; from a pipe the first two lines
@@ -16,7 +33,11 @@
 //
 // The database is TOOLS_DB (default /opt/office-tools/data/tools.db). Run it as the user
 // that owns the database: a root-created -wal/-shm file would lock the services out.
+// The tool-state files go to OT_TOOLSTATE_DIR (default /var/lib/office-tools/toolstate); the
+// deployed site is found as the API server finds it (TOOLS_DIR, then /var/www/office-tools).
 
+const fs = require('fs');
+const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 const schema = require('../db/schema');
 const auth = require('./lib/auth');
@@ -24,6 +45,10 @@ const gate = require('./lib/gate');
 const audit = require('./lib/audit');
 const { makeSettings } = require('./lib/settings');
 const { makeSessionStore } = require('./lib/session');
+const { withTx } = require('./lib/middleware');
+const toolRegistry = require('../lib/tool-registry');
+const { makeToolState, DEFAULT_STATE_DIR } = require('../lib/tool-state');
+const toolFiles = require('../lib/tool-state-files');
 
 const AUDIT_IP = 'cli';
 const out = s => process.stdout.write(`${s}\n`);
@@ -100,7 +125,7 @@ async function setPassword(db) {
 function unlock(db) {
   const n = auth.clearFailures(db);
   audit.record(db, { action: 'cli.unlock', target: 'login_failures', after: { cleared: n }, ip: AUDIT_IP });
-  out(`Cleared ${n} login failure record(s); the login is unlocked.`);
+  out(`Marked ${n} login failure record(s) cleared (kept in the log); the login is unlocked.`);
   return 0;
 }
 
@@ -120,11 +145,18 @@ function allowIp(db, cidr, allowWide) {
   return 0;
 }
 
+function resetBot(db) {
+  const r = makeSettings(db).resetLoginBotCheck();
+  audit.record(db, { action: 'cli.reset_bot', target: 'login', before: r.before, after: r.after, ip: AUDIT_IP });
+  out(`Login bot check: ${r.before.provider} (${r.before.powBits} bits) -> pow (${r.after.powBits} bits).`);
+  return 0;
+}
+
 function showGate(db) {
   const settings = makeSettings(db);
   const g = settings.gateLists();
   const now = Date.now();
-  const count = since => Number(db.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE ts > ?').get(since).n);
+  const count = since => Number(db.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE cleared = 0 AND ts > ?').get(since).n);
   const global = auth.lockoutState(db, '0.0.0.0', { now });
   out(`Admin password     : ${auth.hasPassword(db) ? 'set' : 'NOT SET (use "set password")'}`);
   out(`Allowed CIDRs      : ${g.allowCidrs.length ? g.allowCidrs.join(', ') : '(none)'}`);
@@ -141,17 +173,79 @@ function showGate(db) {
   return 0;
 }
 
+/** The tool-state engine on the deployed site; null (and a message) without a registry. */
+function openToolState(db) {
+  const toolsDir = toolRegistry.findToolsDir(toolRegistry.defaultToolsDirs());
+  const list = toolsDir && toolRegistry.loadFromToolsDirs([toolsDir]);
+  if (!list) { err('No deployed js/common.js found (TOOLS_DIR, /var/www/office-tools); nothing was changed.'); return null; }
+  const stateDir = (process.env.OT_TOOLSTATE_DIR || '').trim() || DEFAULT_STATE_DIR;
+  return { list, stateDir, ts: makeToolState({ db, getRegistry: () => list, webRoot: path.dirname(toolsDir), stateDir }) };
+}
+
+function setStateLive(db, id, state) {
+  if (!id || state !== 'live') { err('usage: cli.js set-state <tool id> live   (only "live" can be set here; use the admin for the other states)'); return 2; }
+  const t = openToolState(db);
+  if (!t) return 1;
+  const r = withTx(db, () => {
+    const out = t.ts.set(id, { state: 'live' }, { by: 'cli', syncFiles: false });
+    if (out.ok && out.before) audit.record(db, { action: 'tool.state', target: id, before: out.before, after: out.after, ip: AUDIT_IP });
+    return out;
+  });
+  if (!r.ok) { err(`${r.error}: ${r.detail}`); return 1; }
+  const files = t.ts.syncFiles();
+  if (!files.ok) { err(`The state was stored but the files were not rebuilt (${files.detail}); run sync-tool-state.`); return 1; }
+  const draft = t.list.some(x => x.path === id && x.release === 'draft');
+  out(r.before ? `${id}: ${r.before.state} -> live.` : `${id} was already live.`);
+  if (draft) out('Note: this tool is a draft in the registry, so it stays hidden until it is released.');
+  out(`Purge Cloudflare by hand for /tools/${id}/, / and /sitemap.xml (the CLI cannot).`);
+  return 0;
+}
+
+function syncToolState(db) {
+  const t = openToolState(db);
+  if (!t) return 1;
+  const { list, stateDir } = t;
+  const r = t.ts.syncFiles();
+  if (!r.ok) { err(`Tool-state files not written to ${stateDir}: ${r.detail}`); return 1; }
+  const drafts = list.filter(t => t.release === 'draft').length;
+  out(`Tool states: ${r.markers.count} tool(s) not live (${drafts} draft); markers written ${r.markers.written.length}, removed ${r.markers.removed.length}; sitemap ${r.sitemap.action}.`);
+  return 0;
+}
+
+function markDrafts(file) {
+  if (!file) { err('usage: cli.js mark-drafts <path to js/common.js>'); return 2; }
+  let list;
+  try { list = toolRegistry.loadFromFile(file); } catch (e) { err(`Cannot read the registry ${file}: ${e.message}`); return 1; }
+  if (!list.length) { err(`${file} lists no tools; no marker written.`); return 1; }
+  const stateDir = (process.env.OT_TOOLSTATE_DIR || '').trim() || DEFAULT_STATE_DIR;
+  const drafts = list.filter(t => t.release === 'draft' && toolRegistry.ID_RE.test(t.path || ''));
+  let written = 0;
+  try {
+    for (const t of drafts) {
+      if (fs.existsSync(path.join(stateDir, t.path))) continue;
+      toolFiles.writeAtomic(stateDir, t.path, 'hidden\n');
+      written++;
+    }
+  } catch (e) { err(`Draft markers not written to ${stateDir}: ${e.message}`); return 1; }
+  out(`Draft tools: ${drafts.length}; markers written ${written}.`);
+  return 0;
+}
+
 async function main(argv) {
   const force = argv.includes('--force');
-  const [cmd, arg] = argv.filter(a => a !== '--force');
-  const commands = ['set-password', 'has-password', 'unlock', 'allow-ip', 'show-gate'];
+  const [cmd, arg, arg2] = argv.filter(a => a !== '--force');
+  const commands = ['set-password', 'has-password', 'unlock', 'allow-ip', 'show-gate', 'reset-bot', 'sync-tool-state', 'set-state', 'mark-drafts'];
   if (!commands.includes(cmd)) { err(`usage: cli.js <${commands.join('|')}> [arg]`); return 2; }
+  if (cmd === 'mark-drafts') return markDrafts(arg);
   const db = openDb();
   try {
     if (cmd === 'set-password') return await setPassword(db);
     if (cmd === 'has-password') return auth.hasPassword(db) ? 0 : 1;
     if (cmd === 'unlock') return unlock(db);
     if (cmd === 'allow-ip') return allowIp(db, arg, force);
+    if (cmd === 'reset-bot') return resetBot(db);
+    if (cmd === 'sync-tool-state') return syncToolState(db);
+    if (cmd === 'set-state') return setStateLive(db, arg, arg2);
     return showGate(db);
   } finally {
     db.close();

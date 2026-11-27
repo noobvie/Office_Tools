@@ -20,17 +20,29 @@ async function freshDb(withPassword = true) {
   if (withPassword) await auth.setPassword(db, PW, { now: T0, params: FAST });
   return db;
 }
-const failures = db => db.prepare('SELECT COUNT(*) AS n FROM login_failures').get().n;
+const failures = db => db.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE cleared = 0').get().n;   // rows that still count
+const logRows = db => db.prepare('SELECT COUNT(*) AS n FROM login_failures').get().n;                      // the whole security log
 
 describe('admin password', () => {
   test('minimum 16 characters, counted in code points; no control characters', () => {
     assert.match(auth.validateNewPassword('x'.repeat(15)), /at least 16/);
-    assert.equal(auth.validateNewPassword('x'.repeat(16)), null);
-    assert.equal(auth.validateNewPassword('🔑'.repeat(16)), null);           // 16 code points, 32 UTF-16 units
-    assert.match(auth.validateNewPassword('🔑'.repeat(15)), /at least 16/);
+    assert.equal(auth.validateNewPassword('a1b2c3d4e5f6g7h8'), null);
+    const keys = ['🔑', '🗝', '🔒', '🔓', '🔐', '🛡', '🧱', '🪙'];
+    assert.equal(auth.validateNewPassword(keys.join('') + keys.join('')), null);   // 16 code points, 32 UTF-16 units
+    assert.match(auth.validateNewPassword(keys.join('') + keys.slice(1).join('')), /at least 16/);
     assert.match(auth.validateNewPassword('x'.repeat(16) + '\n'), /control/);
     assert.match(auth.validateNewPassword('x'.repeat(1025)), /at most/);
     assert.match(auth.validateNewPassword(12345678901234567), /text/);
+  });
+
+  test('refuses the first things a word list tries: one repeated character, a common word or sequence', () => {
+    for (const weak of ['x'.repeat(16), 'abababababababab', 'passwordpassword', 'My-Password-2026-ok', '1234567890123456', 'qwertyuiopasdfgh', '9876543210zyxwvu']) {
+      assert.ok(auth.validateNewPassword(weak), weak);
+    }
+    assert.match(auth.validateNewPassword('x'.repeat(16)), /different characters/);
+    assert.match(auth.validateNewPassword('My-Password-2026-ok'), /common word/);
+    assert.equal(auth.validateNewPassword('correct horse battery staple'), null);
+    assert.equal(auth.validateNewPassword('a sixteen+ character passphrase'), null);
   });
 
   test('hash string carries its scrypt parameters and verifies', async () => {
@@ -77,6 +89,7 @@ describe('admin login lockout', () => {
     const db = await freshDb();
     assert.deepEqual(await auth.attemptLogin(db, { password: PW, ip: '203.0.113.7', now: T0 }), { ok: true });
     assert.equal(failures(db), 0);
+    assert.equal(logRows(db), 1, 'the attempt stays in the log, marked cleared');
   });
 
   test('wrong password is recorded with the full IP, the folded key and unix ms', async () => {
@@ -107,7 +120,8 @@ describe('admin login lockout', () => {
     await auth.attemptLogin(db, { password: 'x', ip: '203.0.113.7', now: T0 });
     await auth.attemptLogin(db, { password: 'x', ip: '198.51.100.1', now: T0 });
     await auth.attemptLogin(db, { password: PW, ip: '203.0.113.7', now: T0 + 1 });
-    assert.deepEqual(db.prepare('SELECT ip FROM login_failures').all().map(r => r.ip), ['198.51.100.1']);
+    assert.deepEqual(db.prepare('SELECT ip FROM login_failures WHERE cleared = 0').all().map(r => r.ip), ['198.51.100.1']);
+    assert.equal(logRows(db), 3, "the other source and this source's earlier failure are still in the log");
   });
 
   test('rotating addresses inside one IPv6 /64 shares one lock; another /64 is separate', async () => {
@@ -186,7 +200,13 @@ describe('admin login lockout', () => {
     assert.equal(auth.pruneFailures(db, { now: T0 }), 1);
     assert.equal(auth.clearFailures(db, '203.0.113.7'), 5);
     assert.equal(auth.lockoutState(db, '203.0.113.7', { now: T0 }).locked, false);
+    assert.equal(logRows(db), 5, 'clearing keeps the rows: they are the security log');
     await auth.attemptLogin(db, { password: 'x', ip: '198.51.100.1', now: T0 });
-    assert.equal(auth.clearFailures(db), 1);
+    assert.equal(auth.clearFailures(db), 1, 'only rows that still counted');
+    assert.equal(auth.clearFailures(db), 0);
+    assert.equal(logRows(db), 6);
+    // five failures again after an unlock lock the source again: the cleared ones do not count
+    for (let i = 0; i < 5; i++) await auth.attemptLogin(db, { password: 'x', ip: '203.0.113.7', now: T0 + 1 });
+    assert.equal(auth.lockoutState(db, '203.0.113.7', { now: T0 + 1 }).locked, true);
   });
 });

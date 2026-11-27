@@ -4,6 +4,20 @@
 # shellcheck shell=bash
 # =============================================================================
 
+# Bash runs the in-memory copy of deploy.sh and lib/*.sh it loaded at launch. When this
+# run pulled a new commit into the directory deploy.sh lives in, everything it just applied
+# came from the OLD code, so say so (Option 5 stops at that point instead; Option 1 has
+# already installed packages and cannot).
+_warn_if_deploy_code_changed() {
+    local before="$1" after
+    [[ "$before" != none ]] || return 0
+    after=$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null || echo none)
+    [[ "$after" != "$before" ]] || return 0
+    warn "Deploy code changed during this run (${before:0:7} → ${after:0:7}) but bash used the old copy."
+    echo -e "  Re-launch deploy.sh and run this option again so the new deploy code applies its changes (nginx, services)."
+    return 0
+}
+
 # ─── Option 1: Install / Update ───────────────────────────────────────────────
 opt_1_install_update() {
     show_banner
@@ -16,6 +30,8 @@ opt_1_install_update() {
     echo -e "    ${CYAN}·${RESET} Install / update:    ffmpeg · yt-dlp · PO-token provider · yt-server ${DIM}(YouTube downloader backend)${RESET}"
     echo -e "    ${CYAN}·${RESET} Pull latest code     ${DIM}(Office Tools GitHub)${RESET}"
     echo -e "    ${CYAN}·${RESET} Sync frontend files  ${DIM}→ $WEB_ROOT${RESET}"
+    echo -e "    ${CYAN}·${RESET} Sync backend + admin ${DIM}(if a domain is configured)${RESET}"
+    echo -e "    ${CYAN}·${RESET} Rewrite nginx config ${DIM}(if a domain is configured — the same refresh as Option 5)${RESET}"
     echo -e "    ${CYAN}·${RESET} Restart services     ${DIM}(if already configured)${RESET}"
     echo ""
     ask_proceed "Proceed" || return 0
@@ -23,6 +39,8 @@ opt_1_install_update() {
     mkdir -p "$LOG_DIR"
     local logf="$LOG_DIR/install_$(date +%Y%m%d_%H%M%S).log"
     info "Logging to: $logf"
+    local _code_before
+    _code_before=$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null || echo none)
 
     (
         set -euo pipefail
@@ -42,9 +60,12 @@ opt_1_install_update() {
         setup_yt_server
         if [[ -n "$DOMAIN" ]]; then
             [[ -d "$BACKEND_DIR" ]] && sync_backend || true
-            systemctl reload nginx 2>/dev/null || true
+            # The vhost and its snippets are rewritten here too (as Option 5 does), so an
+            # update from this option never leaves the old nginx config in front of new code.
+            refresh_nginx_config
         fi
     ) || warn "Some steps had errors — check $logf"
+    _warn_if_deploy_code_changed "$_code_before"
 
     load_conf
     admin_first_run_prompt

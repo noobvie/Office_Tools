@@ -72,7 +72,7 @@ test('tools/view accepts registry ids, rejects unknown ones; DB is WAL at the cu
   const db = new DatabaseSync(dbFile);
   try {
     assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 1);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, require('../db/schema').MIGRATIONS.length);
     assert.deepEqual(db.prepare('SELECT tool_id, count FROM tool_views').all().map(r => ({ ...r })), [{ tool_id: 'pomodoro', count: 1 }]);
   } finally { db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

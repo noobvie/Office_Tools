@@ -10,29 +10,25 @@
 //   A prefix wider than gate.MIN_PREFIX is refused unless allowWide (only the CLI's --force).
 //   settings.botProvider('login')        → 'pow' | 'turnstile' | 'captcha'
 //   settings.setBotProvider(surface, n)  → { ok, error? }
-//   settings.powBits() / setPowBits(n)
+//   settings.powBits() / setPowBits(n)  → bits, clamped to MIN_BITS..POW_BITS_MAX
+//   settings.resetLoginBotCheck()        → the login back on pow at the default difficulty
 //
 // Fail closed: a missing or unreadable gate row reads as two empty lists, which deny
 // everyone (the deploy-menu break-glass then adds the operator's address). A bad
 // provider row reads as the default provider, never as "no bot check".
 
 const gate = require('./gate');
-const { SURFACES, DEFAULT_PROVIDER } = require('../../lib/bot-guard');
-const { clampBits, DEFAULT_BITS } = require('../../lib/bot-guard/pow');
-
-const KEYS = Object.freeze({ gate: 'gate', botProviders: 'bot_providers', powBits: 'pow_bits' });
-const PROVIDERS = Object.freeze(['pow', 'turnstile', 'captcha']);
+const { SURFACES } = require('../../lib/bot-guard');
+const { DEFAULT_BITS } = require('../../lib/bot-guard/pow');
+const { makeBotSettingsReader, KEYS, PROVIDERS, POW_BITS_MAX, capBits } = require('../../lib/bot-guard/settings-read');
 
 function makeSettings(db, { turnstileConfigured = false } = {}) {
-  const getQ = db.prepare('SELECT value_json FROM admin_settings WHERE key = ?');
+  // The reads live in lib/bot-guard/settings-read.js: the public API reads the same rows
+  // and must not load admin code.
+  const { read, botProvider, powBits } = makeBotSettingsReader(db);
   const setQ = db.prepare(`INSERT INTO admin_settings (key, value_json) VALUES (?, ?)
                            ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`);
 
-  function read(key, fallback) {
-    const row = getQ.get(key);
-    if (!row) return fallback;
-    try { return JSON.parse(row.value_json); } catch { return fallback; }
-  }
   function write(key, value) { setQ.run(key, JSON.stringify(value)); }
 
   function gateLists() {
@@ -56,12 +52,6 @@ function makeSettings(db, { turnstileConfigured = false } = {}) {
     return setGateLists({ allowCidrs: [...cur.allowCidrs, cidr], allowCountries: cur.allowCountries }, opts);
   }
 
-  function botProvider(surface) {
-    const map = read(KEYS.botProviders, {});
-    const want = map && typeof map === 'object' ? map[surface] : undefined;
-    return PROVIDERS.includes(want) ? want : DEFAULT_PROVIDER;
-  }
-
   /** Turnstile is refused while its keys are unset: the guard would silently fall back
    *  to pow, and the admin would show a provider that is not the one running. */
   function setBotProvider(surface, name) {
@@ -76,10 +66,20 @@ function makeSettings(db, { turnstileConfigured = false } = {}) {
     return { ok: true };
   }
 
-  function powBits() { return clampBits(read(KEYS.powBits, DEFAULT_BITS)); }
-  function setPowBits(n) { const b = clampBits(n); write(KEYS.powBits, b); return b; }
+  function setPowBits(n) { const b = capBits(n); write(KEYS.powBits, b); return b; }
 
-  return { gateLists, setGateLists, addCidr, botProvider, setBotProvider, powBits, setPowBits, read, write };
+  /** Break-glass for a login nobody can pass (a Turnstile outage, a difficulty set too
+   *  high): the login goes back to pow at the default difficulty. Other surfaces keep their
+   *  provider; the difficulty is one setting shared by every pow surface. → before/after. */
+  function resetLoginBotCheck() {
+    const before = { provider: botProvider('login'), powBits: powBits() };
+    const map = read(KEYS.botProviders, {});
+    write(KEYS.botProviders, { ...(map && typeof map === 'object' ? map : {}), login: 'pow' });
+    write(KEYS.powBits, DEFAULT_BITS);
+    return { before, after: { provider: 'pow', powBits: DEFAULT_BITS } };
+  }
+
+  return { gateLists, setGateLists, addCidr, botProvider, setBotProvider, powBits, setPowBits, resetLoginBotCheck, read, write };
 }
 
-module.exports = { makeSettings, KEYS, PROVIDERS };
+module.exports = { makeSettings, KEYS, PROVIDERS, POW_BITS_MAX };
