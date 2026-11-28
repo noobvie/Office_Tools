@@ -388,6 +388,12 @@ describe('admin static files and the nginx gate', () => {
     const id = cookieOf(await login(ctx));
     const ok = await req(ctx, 'GET', '/admin/', { cookie: id });
     assert.deepEqual([ok.status, ok.text, ok.headers['cache-control']], [200, 'INDEX', 'no-store']);
+    // /admin without the slash: 404 when denied, the login when allowed, /admin/ with a session
+    assert.equal((await req(ctx, 'GET', '/admin', { ip: OTHER_IP })).status, 404);
+    const bare = await req(ctx, 'GET', '/admin');
+    assert.deepEqual([bare.status, bare.headers.location], [302, '/admin/login.html']);
+    const slash = await req(ctx, 'GET', '/admin', { cookie: id });
+    assert.deepEqual([slash.status, slash.headers.location], [301, '/admin/']);
     assert.equal((await req(ctx, 'GET', '/admin/.hidden', { cookie: id })).status, 404);
     assert.equal((await req(ctx, 'GET', '/admin/%2e%2e/server.js', { cookie: id })).status, 404);
     assert.equal((await req(ctx, 'GET', '/admin/nope.html', { cookie: id })).status, 404);

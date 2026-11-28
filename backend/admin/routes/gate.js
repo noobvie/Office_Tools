@@ -72,6 +72,8 @@ function makeGateRoutes({ settings, sessions, staticDir = null }) {
       const d = access(req, pathOf(req.originalUrl));
       if (d === 'deny') return notFound(req, res);
       if (d === 'login') return res.redirect(302, LOGIN_PAGE);
+      // /admin without the slash: only a visitor the gate admits learns that it exists.
+      if (pathOf(req.originalUrl) === '/admin') return res.redirect(301, '/admin/');
       next();
     }, serve, (err, req, res, next) => {
       // serve-static's 403 (a dotfile) and 404 both read as "not here".

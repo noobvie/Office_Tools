@@ -234,6 +234,24 @@ location @office_tools_admin_login {
     add_header Cache-Control "no-store" always;
     return 302 /admin/login.html;
 }
+# /admin without the slash goes through the same gate, so a denied visitor gets the plain
+# 404 of an unknown path. A "return" would run before auth_request, so the redirect sits
+# behind try_files, which runs after it; the file named there never exists.
+location = /admin {
+    auth_request /_office_tools_admin_gate;
+    error_page 401 = @office_tools_admin_login;
+    error_page 403 404 500 502 503 504 = @office_tools_admin_hidden;
+    limit_req zone=office_tools_admin burst=60 nodelay;
+    limit_req_status 429;
+    include ${d}/security-headers.conf;
+    add_header Cache-Control "no-store" always;
+    try_files /.office-tools-no-such-file @office_tools_admin_slash;
+}
+location @office_tools_admin_slash {
+    include ${d}/security-headers.conf;
+    add_header Cache-Control "no-store" always;
+    return 301 /admin/;
+}
 ADMAUTHEOF
         else
             cat << ADMPROXYMODEEOF
@@ -244,6 +262,14 @@ location ^~ /admin/ {
     limit_req zone=office_tools_admin burst=60 nodelay;
     include ${d}/security-headers.conf;
     include ${d}/csp-admin.conf;
+    add_header Cache-Control "no-store" always;
+}
+# /admin without the slash: the admin server applies the gate, then redirects to /admin/.
+location = /admin {
+    proxy_pass http://${OT_ADMIN_UPSTREAM}/admin;
+    include ${d}/admin-proxy.conf;
+    limit_req zone=office_tools_admin burst=60 nodelay;
+    include ${d}/security-headers.conf;
     add_header Cache-Control "no-store" always;
 }
 ADMPROXYMODEEOF
