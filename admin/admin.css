@@ -51,6 +51,11 @@ table.ota-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .ota-table tbody tr:hover td { background: var(--bg-secondary); }
 .ota-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .ota-table .actions { white-space: nowrap; }
+.ota-table .ota-sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; }
+.ota-table .ota-sort:hover, .ota-table th[aria-sort] .ota-sort { color: var(--text); }
+.ota-table .ota-sort:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
+.ota-sort-mark { font-size: .6rem; opacity: .55; }
+.ota-table th[aria-sort] .ota-sort-mark { opacity: 1; }
 .ota-tool-name { font-weight: 700; }
 .ota-sub { display: block; color: var(--text-muted); font-size: .75rem; }
 .ota-empty { padding: 1.5rem; text-align: center; color: var(--text-muted); }

@@ -11,6 +11,35 @@ const MSG_PREVIEW = 70;
 
 function pill(state) { return h('span', { class: `pill pill-${state}` }, state); }
 
+// Sortable columns. `first` is the direction of the first click: names read A→Z, while
+// views and recency are most useful biggest/newest first. A tool never updated sorts last
+// in either direction.
+const byName = (a, b) => a.name.localeCompare(b.name);
+const SORTS = {
+  Tool:     { first: 'asc',  cmp: byName },
+  Category: { first: 'asc',  cmp: (a, b) => (a.cat || '').localeCompare(b.cat || '') },
+  State:    { first: 'asc',  cmp: (a, b) => rank(a.state) - rank(b.state) || (a.expired ? 1 : 0) - (b.expired ? 1 : 0) },
+  Views:    { first: 'desc', cmp: (a, b) => (a.views || 0) - (b.views || 0) },
+  Updated:  { first: 'desc', cmp: (a, b) => (a.updated || 0) - (b.updated || 0), blankLast: t => !t.updated },
+};
+function rank(s) { const i = STATES.indexOf(s); return i < 0 ? STATES.length : i; }
+
+// The order with no column chosen: tools that are not live first, then by name.
+const defaultOrder = (a, b) => (a.state === 'live') - (b.state === 'live') || byName(a, b);
+
+function sorter(sort) {
+  const col = sort.key && SORTS[sort.key];
+  if (!col) return defaultOrder;
+  const sign = sort.dir === 'desc' ? -1 : 1;
+  return (a, b) => {
+    if (col.blankLast) {
+      const ba = col.blankLast(a), bb = col.blankLast(b);
+      if (ba !== bb) return ba ? 1 : -1;
+    }
+    return sign * col.cmp(a, b) || byName(a, b);
+  };
+}
+
 function matches(t, f) {
   if (f.state === 'overran' ? !t.expired : f.state && t.state !== f.state) return false;
   if (f.cat && t.cat !== f.cat) return false;
@@ -37,8 +66,32 @@ export async function render(root) {
   const alerts = h('div');
   const tbody = h('tbody');
   const empty = h('div', { class: 'ota-empty', hidden: true }, 'No tools match.');
+  // Clicking a header cycles: first direction → the other → back to the default order.
+  const sort = { key: null, dir: 'asc' };
+  const heads = ['Tool', 'Category', 'State', 'Views', 'Updated', ''].map(c => {
+    if (!SORTS[c]) return { c, th: h('th', null, c) };
+    const mark = h('span', { class: 'ota-sort-mark', 'aria-hidden': 'true' });
+    const btn = h('button', { type: 'button', class: 'ota-sort', onclick: () => {
+      const first = SORTS[c].first, other = first === 'asc' ? 'desc' : 'asc';
+      if (sort.key !== c) { sort.key = c; sort.dir = first; }
+      else if (sort.dir === first) sort.dir = other;
+      else sort.key = null;
+      paint();
+    } }, c, mark);
+    return { c, th: h('th', { class: c === 'Views' ? 'num' : null }, btn), btn, mark };
+  });
+  function paintHeads() {
+    for (const { c, th, btn, mark } of heads) {
+      if (!btn) continue;
+      const on = sort.key === c;
+      if (on) th.setAttribute('aria-sort', sort.dir === 'asc' ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
+      mark.textContent = on ? (sort.dir === 'asc' ? '▲' : '▼') : '↕';
+      btn.title = on ? `Sorted ${sort.dir === 'asc' ? 'ascending' : 'descending'}; click to change` : `Sort by ${c.toLowerCase()}`;
+    }
+  }
   const table = h('table', { class: 'ota-table' },
-    h('thead', null, h('tr', null, ['Tool', 'Category', 'State', 'Views', 'Updated', ''].map(c => h('th', null, c)))), tbody);
+    h('thead', null, h('tr', null, heads.map(x => x.th))), tbody);
 
   root.append(h('h1', null, 'Tools'), alerts, stats,
     h('div', { class: 'ota-toolbar' }, q, cat, state, reload, count),
@@ -111,7 +164,8 @@ export async function render(root) {
 
     const shown = data.tools
       .filter(t => matches(t, filters))
-      .sort((a, b) => (a.state === 'live') - (b.state === 'live') || a.name.localeCompare(b.name));
+      .sort(sorter(sort));
+    paintHeads();
     fill(tbody, shown.map(row));
     empty.hidden = shown.length > 0;
     count.textContent = `${shown.length} of ${data.tools.length}`;
