@@ -224,25 +224,6 @@ _admin_ssh_client_ip() {
     printf '%s' "$ip"
 }
 
-_admin_allow_my_ip() {
-    local ip cidr _a
-    ip="$(_admin_ssh_client_ip)"
-    if [[ -z "$ip" ]]; then
-        warn "Could not tell which address this SSH session comes from — use 'Allow an address / CIDR'."
-        return 0
-    fi
-    cidr="$ip"
-    if [[ "$ip" == *:* ]]; then
-        # One IPv6 subscriber usually holds a whole /64 and the address inside it changes.
-        echo -ne "  Your address is IPv6 (${ip}). Allow its whole /64? [Y/n]: "; read -r _a
-        [[ "${_a,,}" == "n" ]] || cidr="${ip}/64"
-    fi
-    echo -e "  Will allow: ${BOLD}${cidr}${RESET}"
-    ask_proceed "Add it to the admin's allowed networks" || return 0
-    _admin_cli allow-ip "$cidr" || warn "Not added."
-    return 0
-}
-
 # The gate checks the address the BROWSER reaches Cloudflare from, which is often not the
 # SSH address (IPv6 in the browser, IPv4 over SSH; a VPN; another network). Cloudflare's
 # /cdn-cgi/trace page, opened in that browser, shows it on its ip= line.
@@ -256,6 +237,48 @@ _admin_allow_cidr() {
         [[ "${_a,,}" == "n" ]] || cidr="${cidr}/64"
     fi
     _admin_cli allow-ip "$cidr" || warn "Not added."
+    return 0
+}
+
+# Asks for one address of one family and allows it. $1 = 4|6, $2 = where the operator reads
+# it, $3 = default (the SSH address when it is of this family). An IPv6 address becomes its
+# /64: one subscriber holds the whole /64 and the address inside it changes.
+_admin_allow_family() {
+    local fam="$1" where="$2" def="$3" ip _p
+    _p="  IPv${fam} address"
+    [[ -n "$where" ]] && _p+=" ${DIM}(open ${where})${RESET}"
+    [[ -n "$def" ]] && _p+=" [Enter = ${def}]"
+    echo -ne "${_p}, - to skip: "; read -r ip
+    [[ -z "$ip" ]] && ip="$def"
+    [[ -z "$ip" || "$ip" == "-" || "$ip" == "0" ]] && { info "IPv${fam}: skipped"; return 0; }
+    if [[ "$fam" == 6 ]]; then
+        [[ "$ip" == *:* ]] || { warn "Not an IPv6 address: $ip"; return 0; }
+        [[ "$ip" == */* ]] || ip="${ip}/64"
+    else
+        [[ "$ip" =~ ^[0-9.]+(/[0-9]+)?$ ]] || { warn "Not an IPv4 address: $ip"; return 0; }
+    fi
+    _admin_cli allow-ip "$ip" || warn "IPv${fam} not added."
+    return 0
+}
+
+# Allows the operator's IPv4 AND IPv6 address. A dual-stack browser reaches the site over
+# either family and switches between them, so one family alone locks the operator out at
+# random. The server sees only the SSH address; ip4.<apex> / ip6.<apex> (Option 2's
+# IP-echo hosts, one family each) show the browser both.
+_admin_allow_my_addresses() {
+    local ssh v4="" v6="" w4="" w6="" apex
+    ssh="$(_admin_ssh_client_ip)"
+    if [[ "$ssh" == *:* ]]; then v6="$ssh"; elif [[ -n "$ssh" ]]; then v4="$ssh"; fi
+    if [[ -n "${DOMAIN:-}" && -e "$(_ipecho_conf_path)" ]]; then
+        apex="$(_ipecho_apex "$DOMAIN")"
+        w4="https://ip4.${apex}"; w6="https://ip6.${apex}"
+    elif [[ -n "${DOMAIN:-}" ]]; then
+        w4="https://${DOMAIN}/cdn-cgi/trace (ip=)"; w6="$w4"
+    fi
+    echo -e "  Allow ${BOLD}both${RESET} your addresses: the browser can use either one."
+    [[ -n "$ssh" ]] && echo -e "  ${DIM}This SSH session comes from ${ssh}.${RESET}"
+    _admin_allow_family 4 "$w4" "$v4"
+    _admin_allow_family 6 "$w6" "$v6"
     return 0
 }
 
@@ -310,8 +333,7 @@ admin_first_run_prompt() {
     else
         echo -e "  ${DIM}Allowed networks are already set; add more below if you like.${RESET}"
     fi
-    _admin_allow_my_ip
-    _admin_allow_cidr
+    _admin_allow_my_addresses
     return 0
 }
 
@@ -325,12 +347,24 @@ admin_summary_lines() {
     echo -e "  ${BOLD}Web admin:${RESET}      https://${domain}/admin/"
     if systemctl is-active --quiet "$OT_ADMIN_UNIT" 2>/dev/null; then st="${GREEN}on${RESET}"; else st="${YELLOW}off${RESET}"; fi
     if _admin_cli has-password >/dev/null 2>&1; then pw="set"; else pw="${YELLOW}NOT SET${RESET}"; fi
-    if _admin_cli has-gate >/dev/null 2>&1; then gt="set"; else gt="${YELLOW}EMPTY — 404 for everyone${RESET}"; fi
+    if _admin_cli has-gate >/dev/null 2>&1; then
+        # Which families the CIDR list covers: a browser on the missing one gets the 404.
+        local cidrs n4=0 n6=0 c
+        cidrs="$(_admin_cli show-gate 2>/dev/null | sed -n 's/^Allowed CIDRs *: //p')" || cidrs=""
+        [[ "$cidrs" == "(none)" ]] && cidrs=""
+        for c in ${cidrs//,/ }; do
+            if [[ "$c" == *:* ]]; then n6=$((n6 + 1)); else n4=$((n4 + 1)); fi
+        done
+        gt="IPv4 ${n4} · IPv6 ${n6}"
+        (( n4 > 0 && n6 > 0 )) || gt+=" ${YELLOW}(one family missing — Option 6 → k → 3)${RESET}"
+    else
+        gt="${YELLOW}EMPTY — 404 for everyone${RESET}"
+    fi
     echo -e "                  service ${st} · password ${pw} · allowed networks ${gt}"
     if [[ -n "${NGINX_CONF_PATH:-}" ]] && ! grep -q "office-tools/admin.conf" "$NGINX_CONF_PATH" 2>/dev/null; then
         echo -e "                  ${YELLOW}nginx vhost has no admin route — run Option 5${RESET}"
     fi
-    echo -e "                  ${DIM}A login page means you are in; a 404 means this browser's address is not allowed (Option 6 → k → 4).${RESET}"
+    echo -e "                  ${DIM}A login page means you are in; a 404 means this browser's address is not allowed (Option 6 → k → 3).${RESET}"
     return 0
 }
 
@@ -355,7 +389,7 @@ admin_service_menu() {
         section "Web Admin — break-glass"
         echo -e "    ${BOLD}1)${RESET}  Set admin password     ${DIM}typed twice, not shown · ends every admin session${RESET}"
         echo -e "    ${BOLD}2)${RESET}  Unlock the login       ${DIM}clear lockouts, including the global soft lock${RESET}"
-        echo -e "    ${BOLD}3)${RESET}  Allow my SSH address   ${DIM}add it to the allowed networks (a listed address is exempt from the global lock)${RESET}"
+        echo -e "    ${BOLD}3)${RESET}  Allow my addresses     ${DIM}IPv4 + IPv6 (SSH address pre-filled; a listed address is exempt from the global lock)${RESET}"
         echo -e "    ${BOLD}4)${RESET}  Allow an address/CIDR  ${DIM}typed in${RESET}"
         echo -e "    ${BOLD}5)${RESET}  Show gate & status     ${DIM}allowed networks · countries · locks · sessions${RESET}"
         echo -e "    ${BOLD}6)${RESET}  Restart admin server"
@@ -369,7 +403,7 @@ admin_service_menu() {
         case "$_sub" in
             1) _admin_cli set-password || warn "Password not changed." ;;
             2) _admin_cli unlock       || warn "Unlock failed." ;;
-            3) _admin_allow_my_ip ;;
+            3) _admin_allow_my_addresses ;;
             4) _admin_allow_cidr ;;
             5) _admin_cli show-gate    || warn "Could not read the admin settings." ;;
             6) systemctl restart "$OT_ADMIN_UNIT" \

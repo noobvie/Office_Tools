@@ -110,7 +110,7 @@ Supports **Debian · Ubuntu · AlmaLinux · Rocky Linux · CentOS Stream**.
 |---|---|
 | 1 | Set admin password (typed twice, ends every session) |
 | 2 | Unlock the login |
-| 3 | Allow my SSH address |
+| 3 | Allow my addresses: IPv4 and IPv6, each asked for (the SSH address is pre-filled; read the other at `https://ip4.<apex>` / `https://ip6.<apex>`); an IPv6 address is allowed as its /64 |
 | 4 | Allow an address or CIDR |
 | 5 | Show gate and status |
 | 6 | Restart the admin server |
@@ -118,7 +118,7 @@ Supports **Debian · Ubuntu · AlmaLinux · Rocky Linux · CentOS Stream**.
 | 8 | Set a tool live (admin down; purge Cloudflare afterwards) |
 | 9 | Rebuild tool markers and sitemap |
 
-Options 1, 2 and 5 end with a web-admin setup step whenever the admin is running but has no password or no allowed network: set the password, allow this SSH address, and allow the address your browser uses (from `https://<domain>/cdn-cgi/trace`). The end-of-option summary shows the admin URL, whether the service is on, whether a password is set and whether any network is allowed.
+Options 1, 2 and 5 end with a web-admin setup step whenever the admin is running but has no password or no allowed network: set the password, allow your IPv4 and IPv6 address (the SSH one pre-filled, the other read at `https://ip4.<apex>` / `https://ip6.<apex>`). The end-of-option summary shows the admin URL, whether the service is on, whether a password is set and how many IPv4 and IPv6 networks are allowed.
 
 **l — Cloudflare origin lock (Authenticated Origin Pulls).** Makes nginx accept only requests that carry this server's own client certificate, so nobody can reach the origin through another Cloudflare account with a forged address. Cloudflare needs the certificate before you enforce; enforcing early takes the whole site offline. Steps:
 
