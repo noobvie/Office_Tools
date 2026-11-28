@@ -55,6 +55,8 @@ const toolFiles = require('../lib/tool-state-files');
 const AUDIT_IP = 'cli';
 const out = s => process.stdout.write(`${s}\n`);
 const err = s => process.stderr.write(`${s}\n`);
+// A reader that closes early (`show-gate | head`) is not a failure: stop writing, keep the exit code.
+for (const s of [process.stdout, process.stderr]) s.on('error', e => { if (e.code !== 'EPIPE') throw e; });
 
 function openDb() {
   const db = new DatabaseSync(process.env.TOOLS_DB || '/opt/office-tools/data/tools.db');
