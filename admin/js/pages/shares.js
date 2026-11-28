@@ -28,7 +28,7 @@ function facts(m) {
       ['On disk', m.outside ? 'path is outside the uploads directory: it will NOT be deleted' : m.onDisk ? `yes, ${fmtBytes(m.diskBytes)}` : 'not found (already removed)'],
       ['Content', 'never shown in the admin']);
   }
-  return h('dl', { class: 'ad-dl' }, rows.map(([k, v]) => [h('dt', null, k), h('dd', null, v)]));
+  return h('dl', { class: 'ota-dl' }, rows.map(([k, v]) => [h('dt', null, k), h('dd', null, v)]));
 }
 
 export async function render(root) {
@@ -39,18 +39,18 @@ export async function render(root) {
   const out = h('div');
 
   root.append(h('h1', null, 'Shares'),
-    h('p', { class: 'ad-count ad-pad' }, 'Find a short URL, paste or shared file by its code (or paste the whole link) and take it down. Only details are shown: the content of a paste or file is never loaded here.'),
-    h('form', { class: 'ad-toolbar', onsubmit: ev => { ev.preventDefault(); lookup(input.value); } }, input, go),
+    h('p', { class: 'ota-count ota-pad' }, 'Find a short URL, paste or shared file by its code (or paste the whole link) and take it down. Only details are shown: the content of a paste or file is never loaded here.'),
+    h('form', { class: 'ota-toolbar', onsubmit: ev => { ev.preventDefault(); lookup(input.value); } }, input, go),
     alerts, out);
 
   function takedownDialog(m) {
     const reason = h('input', { type: 'text', maxlength: REASON_MAX, placeholder: 'Reason (kept in the audit log)', autocomplete: 'off' });
-    const status = h('div', { class: 'ad-msg err', role: 'alert', hidden: true });
+    const status = h('div', { class: 'ota-msg err', role: 'alert', hidden: true });
     const yes = h('button', { type: 'submit', class: 'btn btn-danger' }, 'Take down');
     let done = false;
     const dlg = modal('Take down', [
       h('h2', null, `Take down ${KIND[m.kind].toLowerCase()} ${m.code}`),
-      h('p', { class: 'hint ad-pad' }, m.kind === 'file'
+      h('p', { class: 'hint ota-pad' }, m.kind === 'file'
         ? 'The link stops working at once and the uploaded file is deleted from the server. This cannot be undone.'
         : 'The link stops working at once. This cannot be undone. The audit log keeps the details but not the content.'),
       h('form', { method: 'dialog', onsubmit: async ev => {
@@ -70,14 +70,14 @@ export async function render(root) {
   }
 
   function paint(data) {
-    fill(alerts, flash ? h('div', { class: flash.ok ? 'ad-msg ok' : 'ad-msg err' }, flash.text) : null);
+    fill(alerts, flash ? h('div', { class: flash.ok ? 'ota-msg ok' : 'ota-msg err' }, flash.text) : null);
     if (!data) { fill(out); return; }
     fill(out,
-      data.matches.length ? data.matches.map(m => h('div', { class: 'ad-card' },
+      data.matches.length ? data.matches.map(m => h('div', { class: 'ota-card' },
         h('h2', null, KIND[m.kind]), facts(m),
-        h('div', { class: 'foot' }, h('button', { type: 'button', class: 'btn btn-danger', onclick: () => takedownDialog(m) }, 'Take down')))) : h('div', { class: 'ad-empty' }, `Nothing is stored under the code ${data.code} (it may have expired or already been removed).`),
-      data.reports.length ? h('div', { class: 'ad-card' }, h('h2', null, `Messages that mention ${data.code}`),
-        data.reports.map(r => h('div', { class: 'ad-pad' }, h('div', { class: 'hint' }, `${r.created === null ? '' : fmtTime(r.created)} · ${r.read ? 'read' : 'unread'}`), h('p', { class: 'ad-comment' }, r.sample))),
+        h('div', { class: 'foot' }, h('button', { type: 'button', class: 'btn btn-danger', onclick: () => takedownDialog(m) }, 'Take down')))) : h('div', { class: 'ota-empty' }, `Nothing is stored under the code ${data.code} (it may have expired or already been removed).`),
+      data.reports.length ? h('div', { class: 'ota-card' }, h('h2', null, `Messages that mention ${data.code}`),
+        data.reports.map(r => h('div', { class: 'ota-pad' }, h('div', { class: 'hint' }, `${r.created === null ? '' : fmtTime(r.created)} · ${r.read ? 'read' : 'unread'}`), h('p', { class: 'ota-comment' }, r.sample))),
         h('a', { class: 'btn btn-secondary btn-sm', href: '#/feedback' }, 'Open Feedback')) : null);
   }
 

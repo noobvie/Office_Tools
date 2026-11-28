@@ -22,13 +22,13 @@ const CHIP_HOURS = [1, 2, 4, 12, 24, 48];
 /** The Cloudflare outcome as a message block, with a "Purge again" button after a failure. */
 function purgeBlock(p, toolId) {
   const urls = Array.isArray(p.files) && p.files.length ? h('ul', null, p.files.map(u => h('li', null, u))) : null;
-  const box = h('div', { class: p.ok ? 'ad-msg ok' : p.skipped ? 'ad-msg warn' : 'ad-msg err' },
+  const box = h('div', { class: p.ok ? 'ota-msg ok' : p.skipped ? 'ota-msg warn' : 'ota-msg err' },
     h('div', null, p.message || (p.ok ? 'Cloudflare cache purged.' : 'Cloudflare was not purged.')), urls);
   if (p.ok || p.skipped) return box;
   const again = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: async () => {
     again.disabled = true;
     const r = await purgeAgain(toolId);
-    box.replaceWith(r.ok ? purgeBlock(r.data.purge || {}, toolId) : h('div', { class: 'ad-msg err' }, errorText(r)));
+    box.replaceWith(r.ok ? purgeBlock(r.data.purge || {}, toolId) : h('div', { class: 'ota-msg err' }, errorText(r)));
   } }, 'Purge again');
   box.append(again);
   return box;
@@ -43,13 +43,13 @@ function resultView(r, toolId) {
   const out = [];
   const was = r.before ? r.before.state : 'live';
   const now = r.after ? r.after.state : 'live';
-  out.push(h('div', { class: 'ad-msg ok' }, `Saved: ${was} → ${now}.`));
-  if (r.warnings && r.warnings.length) out.push(h('div', { class: 'ad-msg warn' }, r.warnings.map(w => h('div', null, w))));
+  out.push(h('div', { class: 'ota-msg ok' }, `Saved: ${was} → ${now}.`));
+  if (r.warnings && r.warnings.length) out.push(h('div', { class: 'ota-msg warn' }, r.warnings.map(w => h('div', null, w))));
   out.push(r.files && r.files.ok
-    ? h('div', { class: 'ad-msg ok' }, 'nginx markers and the sitemap are updated.')
-    : h('div', { class: 'ad-msg err' }, `nginx may still serve the previous state: ${(r.files && (r.files.detail || r.files.error)) || 'the files could not be written'}.`));
+    ? h('div', { class: 'ota-msg ok' }, 'nginx markers and the sitemap are updated.')
+    : h('div', { class: 'ota-msg err' }, `nginx may still serve the previous state: ${(r.files && (r.files.detail || r.files.error)) || 'the files could not be written'}.`));
   out.push(purgeBlock(r.purge || {}, toolId));
-  if (r.renderer && r.renderer.ok === false && now !== 'live') out.push(h('div', { class: 'ad-msg err' }, r.renderer.message));
+  if (r.renderer && r.renderer.ok === false && now !== 'live') out.push(h('div', { class: 'ota-msg err' }, r.renderer.message));
   return out;
 }
 
@@ -94,23 +94,23 @@ export function openStateDialog({ tool, data, serverNow, onClose }) {
 
   const rowUntil = h('div', { class: 'row' },
     h('label', null, 'Maintenance ends (your local time, at most 48 h from now)'), until,
-    h('div', { class: 'ad-chips' }, chips),
+    h('div', { class: 'ota-chips' }, chips),
     h('div', { class: 'hint' }, 'The page tells search engines to come back at this time.'),
     tool.maintenance_since && !tool.expired
       ? h('div', { class: 'hint' }, `This maintenance began ${fmtTime(tool.maintenance_since)}; one stretch is capped at 48 hours in total, however often it is saved. Set paused or live to start a new one.`)
       : null);
   const rowMessage = h('div', { class: 'row' }, h('label', null, 'Message'), message, counter);
   const rowRedirect = h('div', { class: 'row' }, h('label', null, 'Redirect visitors to'), redirect);
-  const note = h('div', { class: 'ad-msg warn' });
-  const status = h('div', { class: 'ad-msg err', role: 'alert', hidden: true });
+  const note = h('div', { class: 'ota-msg warn' });
+  const status = h('div', { class: 'ota-msg err', role: 'alert', hidden: true });
   const apply = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Apply');
   const cancel = h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => dlg.close() }, 'Cancel');
   const form = h('form', { method: 'dialog', onsubmit: submit },
-    h('div', { class: 'row' }, h('div', { class: 'ad-radios' }, radios), help),
+    h('div', { class: 'row' }, h('div', { class: 'ota-radios' }, radios), help),
     rowUntil, rowMessage, rowRedirect, note, status,
     h('div', { class: 'foot' }, cancel, apply));
 
-  const dlg = h('dialog', { class: 'ad-dialog', 'aria-label': `Change state of ${tool.name}` },
+  const dlg = h('dialog', { class: 'ota-dialog', 'aria-label': `Change state of ${tool.name}` },
     h('h2', null, `${tool.icon} ${tool.name}`),
     h('div', { class: 'hint' }, `${tool.id} · now ${tool.expired ? 'maintenance overran → paused' : tool.state}${tool.draft ? ' · draft' : ''}`),
     form);
@@ -161,7 +161,7 @@ export function openStateDialog({ tool, data, serverNow, onClose }) {
     changed = true;
     fill(dlg,
       h('h2', null, `${tool.icon} ${tool.name}`),
-      h('div', { class: 'ad-result' }, resultView(r.data, tool.id)),
+      h('div', { class: 'ota-result' }, resultView(r.data, tool.id)),
       h('div', { class: 'foot' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: () => dlg.close() }, 'Done')));
   }
 

@@ -10,14 +10,14 @@
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="admin.css">
 </head>
-<body class="ad-body">
+<body class="ota-body">
 <header class="site-header">
   <a href="/" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
   <span class="header-tool-name">Admin</span>
   <div class="header-actions"><button class="btn btn-secondary btn-sm" id="themeBtn" type="button" title="Switch theme" aria-label="Switch theme"></button></div>
 </header>
 
-<main class="ad-login card">
+<main class="ota-login card">
   <h1>Admin sign-in</h1>
   <p class="sub">Password only. Your network and this security check are verified first.</p>
   <form id="loginForm" method="post" action="login.html">
@@ -25,16 +25,16 @@
       <label for="password">Password</label>
       <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
     </div>
-    <div class="ad-hp" aria-hidden="true">
+    <div class="ota-hp" aria-hidden="true">
       <label for="website">Website</label>
       <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
     </div>
     <div id="turnstile"></div>
     <button class="btn btn-primary btn-full" id="submit" type="submit" disabled>Sign in</button>
   </form>
-  <div class="ad-status" id="status" role="status" aria-live="polite"></div>
-  <div class="ad-msg err" id="error" role="alert" hidden></div>
-  <noscript><div class="ad-msg err">This page needs JavaScript.</div></noscript>
+  <div class="ota-status" id="status" role="status" aria-live="polite"></div>
+  <div class="ota-msg err" id="error" role="alert" hidden></div>
+  <noscript><div class="ota-msg err">This page needs JavaScript.</div></noscript>
 </main>
 
 <script type="module" data-cfasync="false" src="js/login.js"></script>

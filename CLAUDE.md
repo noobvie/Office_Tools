@@ -259,6 +259,7 @@ Operator and security detail (env vars, CLI, gate, bot guard, rollback) is in `b
 - **Reviews are automatic:** `js/common.js` loads `js/reviews.js` on every `/tools/<id>/` page that has a SoftwareApplication/WebApplication ld+json block. A tool page needs no review markup.
 - Never name `localhost:3001` in a page or script: use `otApiBase()` (`js/common.js`); `check-tools` refuses a literal.
 - Admin JS is ES modules: `node --check` skips them, so check with `node --input-type=module --check < file.js`.
+- Admin CSS classes use the `ota-` prefix. **Never a class, id or file name starting with `ad-`/`ads`/`banner`**: ad blockers' generic rules hide such elements, and `body.ad-body` once blanked the whole admin for an operator running AdBlocker Ultimate.
 
 ### What needs the backend vs. what doesn't
 

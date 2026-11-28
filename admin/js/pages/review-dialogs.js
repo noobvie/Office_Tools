@@ -11,7 +11,7 @@ const REASON_MAX = 200;
 
 /** Show `kids` in a modal; `run(dlg)` receives the dialog so a button can close it. */
 export function modal(label, kids, onClose) {
-  const dlg = h('dialog', { class: 'ad-dialog', 'aria-label': label }, kids);
+  const dlg = h('dialog', { class: 'ota-dialog', 'aria-label': label }, kids);
   dlg.addEventListener('close', () => { dlg.remove(); if (onClose) onClose(); });
   document.body.append(dlg);
   dlg.showModal();
@@ -23,7 +23,7 @@ export function confirmDialog({ title, lines, confirmLabel, danger = false, onYe
   let yes = false;
   const dlg = modal(title, [
     h('h2', null, title),
-    lines.map(l => h('p', { class: 'hint ad-pad' }, l)),
+    lines.map(l => h('p', { class: 'hint ota-pad' }, l)),
     h('div', { class: 'foot' },
       h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => dlg.close() }, 'Cancel'),
       h('button', { type: 'button', class: danger ? 'btn btn-danger' : 'btn btn-primary', onclick: () => { yes = true; dlg.close(); } }, confirmLabel)),
@@ -38,13 +38,13 @@ export function replyDialog({ review, onSaved }) {
   const paint = () => { counter.textContent = `${[...text.value].length}/${REPLY_MAX}`; };
   text.addEventListener('input', paint);
   paint();
-  const status = h('div', { class: 'ad-msg err', role: 'alert', hidden: true });
+  const status = h('div', { class: 'ota-msg err', role: 'alert', hidden: true });
   const save = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Save reply');
   let saved = null;
   const dlg = modal('Owner reply', [
     h('h2', null, 'Owner reply'),
     h('div', { class: 'hint' }, `${review.toolName} · ${review.nickname} · ${review.stars} stars`),
-    h('p', { class: 'ad-comment' }, review.comment || '(no comment)'),
+    h('p', { class: 'ota-comment' }, review.comment || '(no comment)'),
     h('form', { method: 'dialog', onsubmit: async ev => {
       ev.preventDefault();
       save.disabled = true;
@@ -66,12 +66,12 @@ export function banDialog({ reviews, onDone }) {
   days.value = '30';
   const reason = h('input', { type: 'text', maxlength: REASON_MAX, placeholder: 'Reason (kept for you only)', autocomplete: 'off' });
   const hideAll = h('input', { type: 'checkbox', checked: true });
-  const status = h('div', { class: 'ad-msg err', role: 'alert', hidden: true });
+  const status = h('div', { class: 'ota-msg err', role: 'alert', hidden: true });
   const go = h('button', { type: 'submit', class: 'btn btn-danger' }, 'Ban');
   let result = null;
   const dlg = modal('Ban author', [
     h('h2', null, reviews.length === 1 ? 'Ban this author' : `Ban the authors of ${reviews.length} reviews`),
-    h('p', { class: 'hint ad-pad' }, 'The ban follows the author\'s network address on every tool: they can no longer post reviews or reports. The address itself is never stored, so the ban cannot show who it is.'),
+    h('p', { class: 'hint ota-pad' }, 'The ban follows the author\'s network address on every tool: they can no longer post reviews or reports. The address itself is never stored, so the ban cannot show who it is.'),
     h('form', { method: 'dialog', onsubmit: async ev => {
       ev.preventDefault();
       go.disabled = true;
@@ -84,7 +84,7 @@ export function banDialog({ reviews, onDone }) {
     } },
     h('div', { class: 'row' }, h('label', null, 'For how long'), days),
     h('div', { class: 'row' }, h('label', null, 'Reason'), reason),
-    h('div', { class: 'row' }, h('label', { class: 'ad-check' }, hideAll, 'Also hide every review they have posted')),
+    h('div', { class: 'row' }, h('label', { class: 'ota-check' }, hideAll, 'Also hide every review they have posted')),
     status,
     h('div', { class: 'foot' }, h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => dlg.close() }, 'Cancel'), go)),
   ], () => { if (result) onDone(result); });
@@ -93,16 +93,16 @@ export function banDialog({ reviews, onDone }) {
 
 /** Who reported `review`, as keyed prefixes (never an address), with a way to ban them all. onDone(result) after a ban. */
 export function reportersDialog({ review, onDone }) {
-  const body = h('div', { class: 'ad-pad' }, h('span', { class: 'hint' }, 'Loading…'));
+  const body = h('div', { class: 'ota-pad' }, h('span', { class: 'hint' }, 'Loading…'));
   const days = h('select', { 'aria-label': 'Ban length' }, BAN_PRESETS.map(([v, l]) => h('option', { value: v }, l)));
   days.value = '30';
   const reason = h('input', { type: 'text', maxlength: REASON_MAX, placeholder: 'Reason (kept for you only)', autocomplete: 'off' });
-  const status = h('div', { class: 'ad-msg err', role: 'alert', hidden: true });
+  const status = h('div', { class: 'ota-msg err', role: 'alert', hidden: true });
   const go = h('button', { type: 'button', class: 'btn btn-danger', hidden: true }, 'Ban these reporters');
   let result = null;
   const dlg = modal('Reporters', [
     h('h2', null, `Reports of this review (${review.reports})`),
-    h('p', { class: 'hint ad-pad' }, 'A review is hidden automatically once three different networks have reported it. Reporters are shown as the first characters of a keyed hash, so you can tell them apart without an address. A ban follows the reporting network address on every tool.'),
+    h('p', { class: 'hint ota-pad' }, 'A review is hidden automatically once three different networks have reported it. Reporters are shown as the first characters of a keyed hash, so you can tell them apart without an address. A ban follows the reporting network address on every tool.'),
     body, status,
     h('div', { class: 'row' }, h('label', null, 'Ban length'), days), h('div', { class: 'row' }, h('label', null, 'Reason'), reason),
     h('div', { class: 'foot' }, h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => dlg.close() }, 'Close'), go),

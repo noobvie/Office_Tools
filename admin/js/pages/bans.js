@@ -14,16 +14,16 @@ export async function render(root) {
 
   const q = h('input', { type: 'text', placeholder: 'Filter by author id or reason…', 'aria-label': 'Filter bans', autocomplete: 'off' });
   const refresh = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => load() }, 'Refresh');
-  const count = h('span', { class: 'ad-count' });
+  const count = h('span', { class: 'ota-count' });
   const alerts = h('div');
   const tbody = h('tbody');
-  const empty = h('div', { class: 'ad-empty', hidden: true }, 'No bans.');
-  const table = h('table', { class: 'ad-table' },
+  const empty = h('div', { class: 'ota-empty', hidden: true }, 'No bans.');
+  const table = h('table', { class: 'ota-table' },
     h('thead', null, h('tr', null, ['Author', 'Reason', 'Until', 'Reviews', 'Banned', ''].map(c => h('th', null, c)))), tbody);
 
   root.append(h('h1', null, 'Bans'),
-    h('p', { class: 'ad-count ad-pad' }, 'A ban stops an address from posting reviews and reports on every tool. Add one from the Reviews page (Ban author). An expired ban stays listed until you remove it.'),
-    alerts, h('div', { class: 'ad-toolbar' }, q, refresh, count), h('div', { class: 'ad-table-wrap' }, table, empty));
+    h('p', { class: 'ota-count ota-pad' }, 'A ban stops an address from posting reviews and reports on every tool. Add one from the Reviews page (Ban author). An expired ban stays listed until you remove it.'),
+    alerts, h('div', { class: 'ota-toolbar' }, q, refresh, count), h('div', { class: 'ota-table-wrap' }, table, empty));
   q.addEventListener('input', debounce(() => { query = q.value.trim().toLowerCase(); paint(); }, 120));
 
   const cell = (label, ...kids) => h('td', { 'data-label': label }, h('div', null, ...kids));
@@ -31,17 +31,17 @@ export async function render(root) {
   function untilCell(b) {
     if (b.until === null) return cell('Until', h('span', { class: 'pill pill-retired' }, 'no expiry'));
     return cell('Until', fmtTime(b.until),
-      h('span', { class: 'ad-sub' }, b.active ? `${fmtSpan(b.until - serverNow())} left` : 'expired'));
+      h('span', { class: 'ota-sub' }, b.active ? `${fmtSpan(b.until - serverNow())} left` : 'expired'));
   }
 
   function row(b) {
     return h('tr', null,
       cell('Author', h('code', null, b.author), b.active ? null : h('span', { class: 'tag' }, 'expired')),
-      cell('Reason', b.reason || h('span', { class: 'ad-sub' }, '—')),
+      cell('Reason', b.reason || h('span', { class: 'ota-sub' }, '—')),
       untilCell(b),
-      cell('Reviews', `${fmtNum(b.reviews)}`, h('span', { class: 'ad-sub' }, `${fmtNum(b.visible)} visible`)),
+      cell('Reviews', `${fmtNum(b.reviews)}`, h('span', { class: 'ota-sub' }, `${fmtNum(b.visible)} visible`)),
       cell('Banned', fmtTime(b.created)),
-      h('td', { class: 'actions', 'data-label': '' }, h('div', { class: 'ad-acts' },
+      h('td', { class: 'actions', 'data-label': '' }, h('div', { class: 'ota-acts' },
         h('a', { class: 'btn btn-ghost btn-sm', href: `#/reviews?author=${b.author}` }, 'Their reviews'),
         h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: () => confirmDialog({
           title: 'Remove this ban',
@@ -57,7 +57,7 @@ export async function render(root) {
 
   function paint() {
     if (!data) return;
-    fill(alerts, flash ? h('div', { class: flash.ok ? 'ad-msg ok' : 'ad-msg err' }, flash.text) : null);
+    fill(alerts, flash ? h('div', { class: flash.ok ? 'ota-msg ok' : 'ota-msg err' }, flash.text) : null);
     const shown = data.bans.filter(b => !query || `${b.author} ${b.reason}`.toLowerCase().includes(query));
     fill(tbody, shown.map(row));
     empty.hidden = shown.length > 0;
@@ -68,7 +68,7 @@ export async function render(root) {
     refresh.disabled = true;
     const r = await api('/bans');
     refresh.disabled = false;
-    if (!r.ok) { flash = { ok: false, text: errorText(r) }; fill(alerts, h('div', { class: 'ad-msg err' }, flash.text)); return; }
+    if (!r.ok) { flash = { ok: false, text: errorText(r) }; fill(alerts, h('div', { class: 'ota-msg err' }, flash.text)); return; }
     data = r.data;
     loadedAt = Date.now();
     paint();

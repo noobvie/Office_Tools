@@ -23,7 +23,7 @@ function estimate(bits) {
 const lines = text => text.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
 
 function messages(kind, items) {
-  return (items || []).length ? h('div', { class: `ad-msg ${kind}` }, items.map(t => h('div', null, t))) : null;
+  return (items || []).length ? h('div', { class: `ota-msg ${kind}` }, items.map(t => h('div', null, t))) : null;
 }
 
 export async function render(root) {
@@ -65,16 +65,16 @@ export async function render(root) {
     for (const [name, sel] of selects) providers[name] = sel.value;
     const r = await api('/settings/bot', { method: 'PUT', body: { providers, powBits: Number(bits.value) } });
     botSave.disabled = false;
-    if (!r.ok) { fill(botOut, h('div', { class: 'ad-msg err', role: 'alert' }, errorText(r))); return; }
+    if (!r.ok) { fill(botOut, h('div', { class: 'ota-msg err', role: 'alert' }, errorText(r))); return; }
     data.bot = r.data.bot;
     paintBot();
-    fill(botOut, h('div', { class: 'ad-msg ok' }, 'Saved. The public forms use it from their next challenge.'), messages('warn', r.data.warnings));
+    fill(botOut, h('div', { class: 'ota-msg ok' }, 'Saved. The public forms use it from their next challenge.'), messages('warn', r.data.warnings));
   }
 
   // ---- network gate ----
   const cidrs = h('textarea', { rows: 6, 'aria-label': 'Trusted subnets', placeholder: '203.0.113.0/24\n2001:db8::/48', spellcheck: 'false' });
   const countries = h('textarea', { rows: 3, 'aria-label': 'Allowed countries', placeholder: 'VN US DE', spellcheck: 'false' });
-  const you = h('div', { class: 'ad-msg' });
+  const you = h('div', { class: 'ota-msg' });
   const gateSave = h('button', { type: 'button', class: 'btn btn-primary', onclick: saveGate }, 'Save network gate');
 
   const append = (area, value) => {
@@ -103,32 +103,32 @@ export async function render(root) {
     data.gate = r.data.gate;
     data.you = r.data.you;
     paintGate();
-    fill(gateOut, h('div', { class: 'ad-msg ok' }, 'Saved. It applies to the next request.'), messages('warn', r.data.warnings));
+    fill(gateOut, h('div', { class: 'ota-msg ok' }, 'Saved. It applies to the next request.'), messages('warn', r.data.warnings));
   }
 
   root.append(h('h1', null, 'Settings'),
-    h('section', { class: 'ad-card' },
+    h('section', { class: 'ota-card' },
       h('h2', null, 'Bot check'),
-      h('p', { class: 'hint ad-pad' }, 'Every public form and the sign-in also has a hidden trap field and a 3 second minimum fill time; this chooses the visible check.'),
+      h('p', { class: 'hint ota-pad' }, 'Every public form and the sign-in also has a hidden trap field and a 3 second minimum fill time; this chooses the visible check.'),
       botRows,
       h('div', { class: 'row' }, h('label', null, 'Proof of work difficulty (all forms that use it)'), bits, bitsText),
       h('div', { class: 'row', id: 'turnstile-state' }),
       botOut, h('div', { class: 'foot' }, botSave)),
-    h('section', { class: 'ad-card' },
+    h('section', { class: 'ota-card' },
       h('h2', null, 'Network gate'),
-      h('p', { class: 'hint ad-pad' }, 'Anything not on these lists gets a plain 404 from the admin, page and API. A trusted subnet is always admitted; otherwise the visitor\'s country must be listed.'),
+      h('p', { class: 'hint ota-pad' }, 'Anything not on these lists gets a plain 404 from the admin, page and API. A trusted subnet is always admitted; otherwise the visitor\'s country must be listed.'),
       you,
       h('div', { class: 'row' }, h('label', null, 'Trusted subnets (one per line, IPv4 or IPv6)'), cidrs,
-        h('div', { class: 'ad-chips' },
+        h('div', { class: 'ota-chips' },
           h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => append(cidrs, data.you.ip) }, 'Add my address'))),
       h('div', { class: 'row' }, h('label', null, 'Allowed countries (two-letter codes)'), countries,
-        h('div', { class: 'ad-chips' },
+        h('div', { class: 'ota-chips' },
           h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => append(countries, data.you.country) }, 'Add my country'))),
-      h('p', { class: 'hint ad-pad' }, 'Ranges wider than a /16 (IPv4) or /32 (IPv6) are refused here; add one from the server with the CLI\'s --force if you really mean it. A list that would not admit you is refused.'),
+      h('p', { class: 'hint ota-pad' }, 'Ranges wider than a /16 (IPv4) or /32 (IPv6) are refused here; add one from the server with the CLI\'s --force if you really mean it. A list that would not admit you is refused.'),
       gateOut, h('div', { class: 'foot' }, gateSave)));
 
   const r = await api('/settings');
-  if (!r.ok) { fill(root, h('h1', null, 'Settings'), h('div', { class: 'ad-msg err' }, errorText(r))); return; }
+  if (!r.ok) { fill(root, h('h1', null, 'Settings'), h('div', { class: 'ota-msg err' }, errorText(r))); return; }
   data = r.data;
   paintBot();
   paintGate();

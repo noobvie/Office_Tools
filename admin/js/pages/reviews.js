@@ -46,26 +46,26 @@ export async function render(root) {
   const from = h('input', { type: 'date', 'aria-label': 'Posted from' });
   const to = h('input', { type: 'date', 'aria-label': 'Posted until' });
   const refresh = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => load(true) }, 'Refresh');
-  const count = h('span', { class: 'ad-count' });
+  const count = h('span', { class: 'ota-count' });
   const alerts = h('div');
-  const stats = h('div', { class: 'ad-stats' });
-  const chips = h('div', { class: 'ad-chiprow' });
-  const bulk = h('div', { class: 'ad-bulk', hidden: true });
+  const stats = h('div', { class: 'ota-stats' });
+  const chips = h('div', { class: 'ota-chiprow' });
+  const bulk = h('div', { class: 'ota-bulk', hidden: true });
   const mass = bulkPanel({
     getFilter: filterBody, toolName: id => toolNames[id] || id,
     onDone: text => { flash = { ok: true, text }; reload(); },
   });
   const tbody = h('tbody');
-  const empty = h('div', { class: 'ad-empty', hidden: true }, 'No reviews match.');
+  const empty = h('div', { class: 'ota-empty', hidden: true }, 'No reviews match.');
   const all = h('input', { type: 'checkbox', 'aria-label': 'Select all shown', onchange: () => { for (const r of rows) all.checked ? selected.add(r.id) : selected.delete(r.id); paint(); } });
-  const table = h('table', { class: 'ad-table' },
-    h('thead', null, h('tr', null, h('th', { class: 'ad-check-col' }, all), ['Review', 'Tool', 'Posted', ''].map(c => h('th', null, c)))), tbody);
+  const table = h('table', { class: 'ota-table' },
+    h('thead', null, h('tr', null, h('th', { class: 'ota-check-col' }, all), ['Review', 'Tool', 'Posted', ''].map(c => h('th', null, c)))), tbody);
   const more = h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => load(false) }, 'Load older');
-  const moreWrap = h('div', { class: 'ad-more', hidden: true }, more);
+  const moreWrap = h('div', { class: 'ota-more', hidden: true }, more);
 
   root.append(h('h1', null, 'Reviews'), alerts, stats,
-    h('div', { class: 'ad-toolbar' }, q, tool, status, stars, h('label', { class: 'ad-check' }, 'From', from), h('label', { class: 'ad-check' }, 'To', to), h('label', { class: 'ad-check' }, reported, 'Reported only'), refresh, count),
-    chips, mass.el, bulk, h('div', { class: 'ad-table-wrap' }, table, empty), moreWrap);
+    h('div', { class: 'ota-toolbar' }, q, tool, status, stars, h('label', { class: 'ota-check' }, 'From', from), h('label', { class: 'ota-check' }, 'To', to), h('label', { class: 'ota-check' }, reported, 'Reported only'), refresh, count),
+    chips, mass.el, bulk, h('div', { class: 'ota-table-wrap' }, table, empty), moreWrap);
 
   /** The conditions that are set, as the server's filter object (list query and mass removal share it). */
   function filterBody() {
@@ -125,16 +125,16 @@ export async function render(root) {
       r.approved ? h('span', { class: 'tag' }, 'approved') : null,
     ];
     return h('tr', null,
-      h('td', { class: 'ad-check-col', 'data-label': '' }, tick),
+      h('td', { class: 'ota-check-col', 'data-label': '' }, tick),
       cell('Review',
-        h('div', { class: 'ad-rev-top' }, h('span', { class: 'ad-stars', title: `${r.stars} stars` }, STAR(r.stars)), h('strong', null, r.nickname), meta),
-        r.comment ? h('p', { class: 'ad-comment' }, r.comment) : h('span', { class: 'ad-sub' }, '(no comment)'),
-        r.reply ? h('div', { class: 'ad-reply' }, h('b', null, 'Your reply: '), r.reply) : null,
-        h('button', { type: 'button', class: 'ad-linkbtn', title: 'Show everything this author wrote', onclick: () => { f.author = r.author; reload(); } }, `author ${r.author}`), ' · ',
-        h('button', { type: 'button', class: 'ad-linkbtn', title: 'Show everything written from this network (an IPv4 /24 or an IPv6 /48)', onclick: () => { f.net = r.net; reload(); } }, `network ${r.net || '-'}`)),
-      cell('Tool', r.toolName, h('span', { class: 'ad-sub' }, r.tool)),
+        h('div', { class: 'ota-rev-top' }, h('span', { class: 'ota-stars', title: `${r.stars} stars` }, STAR(r.stars)), h('strong', null, r.nickname), meta),
+        r.comment ? h('p', { class: 'ota-comment' }, r.comment) : h('span', { class: 'ota-sub' }, '(no comment)'),
+        r.reply ? h('div', { class: 'ota-reply' }, h('b', null, 'Your reply: '), r.reply) : null,
+        h('button', { type: 'button', class: 'ota-linkbtn', title: 'Show everything this author wrote', onclick: () => { f.author = r.author; reload(); } }, `author ${r.author}`), ' · ',
+        h('button', { type: 'button', class: 'ota-linkbtn', title: 'Show everything written from this network (an IPv4 /24 or an IPv6 /48)', onclick: () => { f.net = r.net; reload(); } }, `network ${r.net || '-'}`)),
+      cell('Tool', r.toolName, h('span', { class: 'ota-sub' }, r.tool)),
       cell('Posted', fmtTime(r.created)),
-      h('td', { class: 'actions', 'data-label': '' }, h('div', { class: 'ad-acts' },
+      h('td', { class: 'actions', 'data-label': '' }, h('div', { class: 'ota-acts' },
         r.status === 'visible' ? btn('Hide', () => ask([r.id], 'hide')) : btn('Restore', () => ask([r.id], 'unhide'), 'btn btn-primary btn-sm'),
         btn(r.reply ? 'Edit reply' : 'Reply', () => replyDialog({ review: r, onSaved: () => { flash = { ok: true, text: 'Reply saved.' }; reload(); } })),
         r.reports ? btn(`Reporters (${r.reports})`, () => reportersDialog({ review: r, onDone: res => { flash = { ok: true, text: `${res.banned.length} reporter${res.banned.length === 1 ? '' : 's'} banned.` }; reload(); } })) : null,
@@ -157,11 +157,11 @@ export async function render(root) {
   function paint() {
     if (counts) {
       fill(stats, [['visible', counts.visible], ['hidden', counts.hidden], ['deleted', counts.deleted], ['reported', counts.reported]]
-        .map(([k, n]) => h('div', { class: 'ad-stat' }, h('b', null, fmtNum(n)), h('span', null, k))));
+        .map(([k, n]) => h('div', { class: 'ota-stat' }, h('b', null, fmtNum(n)), h('span', null, k))));
     }
-    fill(alerts, flash ? h('div', { class: flash.ok ? 'ad-msg ok' : 'ad-msg err' }, flash.text) : null);
+    fill(alerts, flash ? h('div', { class: flash.ok ? 'ota-msg ok' : 'ota-msg err' }, flash.text) : null);
     const chip = (key, label) => (f[key] ? h('span', { class: 'tag' }, `${label} ${f[key]}`, ' ',
-      h('button', { type: 'button', class: 'ad-linkbtn', 'aria-label': `Remove the ${label} filter`, onclick: () => { f[key] = ''; reload(); } }, '✕')) : null);
+      h('button', { type: 'button', class: 'ota-linkbtn', 'aria-label': `Remove the ${label} filter`, onclick: () => { f[key] = ''; reload(); } }, '✕')) : null);
     fill(chips, chip('author', 'author'), chip('net', 'network'));
     fill(tbody, rows.map(row));
     all.checked = rows.length > 0 && rows.every(r => selected.has(r.id));

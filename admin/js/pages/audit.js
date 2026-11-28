@@ -21,9 +21,9 @@ function json(v) { return JSON.stringify(v, null, 2); }
 
 function detail(r) {
   if (r.before === null && r.after === null) return '';
-  return h('details', { class: 'ad-detail' }, h('summary', null, 'before / after'),
-    r.before !== null ? [h('div', { class: 'ad-sub' }, 'before'), h('pre', { class: 'ad-pre' }, json(r.before))] : null,
-    r.after !== null ? [h('div', { class: 'ad-sub' }, 'after'), h('pre', { class: 'ad-pre' }, json(r.after))] : null);
+  return h('details', { class: 'ota-detail' }, h('summary', null, 'before / after'),
+    r.before !== null ? [h('div', { class: 'ota-sub' }, 'before'), h('pre', { class: 'ota-pre' }, json(r.before))] : null,
+    r.after !== null ? [h('div', { class: 'ota-sub' }, 'after'), h('pre', { class: 'ota-pre' }, json(r.after))] : null);
 }
 
 export async function render(root) {
@@ -33,19 +33,19 @@ export async function render(root) {
 
   const q = h('input', { type: 'text', placeholder: 'Filter by target or IP…', 'aria-label': 'Filter', autocomplete: 'off' });
   const action = h('select', { 'aria-label': 'Action' }, h('option', { value: '' }, 'All actions'));
-  const count = h('span', { class: 'ad-count' });
+  const count = h('span', { class: 'ota-count' });
   const refresh = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => load(true) }, 'Refresh');
   const alerts = h('div');
   const tbody = h('tbody');
   const more = h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => load(false) }, 'Load older');
-  const moreWrap = h('div', { class: 'ad-more', hidden: true }, more);
-  const empty = h('div', { class: 'ad-empty', hidden: true }, 'Nothing logged yet.');
-  const table = h('table', { class: 'ad-table' },
+  const moreWrap = h('div', { class: 'ota-more', hidden: true }, more);
+  const empty = h('div', { class: 'ota-empty', hidden: true }, 'Nothing logged yet.');
+  const table = h('table', { class: 'ota-table' },
     h('thead', null, h('tr', null, ['Time', 'Action', 'Target', 'IP', 'Change'].map(c => h('th', null, c)))), tbody);
 
   root.append(h('h1', null, 'Audit log'), alerts,
-    h('div', { class: 'ad-toolbar' }, q, action, refresh, count),
-    h('div', { class: 'ad-table-wrap' }, table, empty), moreWrap);
+    h('div', { class: 'ota-toolbar' }, q, action, refresh, count),
+    h('div', { class: 'ota-table-wrap' }, table, empty), moreWrap);
 
   q.addEventListener('input', debounce(() => { f.q = q.value.trim().toLowerCase(); paint(); }, 120));
   action.addEventListener('change', () => { f.action = action.value; paint(); });
@@ -76,7 +76,7 @@ export async function render(root) {
     const r = await api(`/audit?limit=${PAGE}${!fromStart && next !== null ? `&before=${next}` : ''}`);
     more.disabled = false;
     refresh.disabled = false;
-    if (!r.ok) { fill(alerts, h('div', { class: 'ad-msg err' }, errorText(r))); return; }
+    if (!r.ok) { fill(alerts, h('div', { class: 'ota-msg err' }, errorText(r))); return; }
     fill(alerts);
     rows = fromStart ? r.data.rows : rows.concat(r.data.rows);
     next = r.data.next;

@@ -22,22 +22,22 @@ export async function render(root) {
   const q = h('input', { type: 'text', placeholder: 'Search message, page or address…', 'aria-label': 'Search feedback', autocomplete: 'off' });
   const unreadBox = h('input', { type: 'checkbox' });
   const refresh = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => load(false) }, 'Refresh');
-  const count = h('span', { class: 'ad-count' });
-  const stats = h('div', { class: 'ad-stats' });
+  const count = h('span', { class: 'ota-count' });
+  const stats = h('div', { class: 'ota-stats' });
   const alerts = h('div');
-  const bulk = h('div', { class: 'ad-bulk', hidden: true });
+  const bulk = h('div', { class: 'ota-bulk', hidden: true });
   const tbody = h('tbody');
-  const empty = h('div', { class: 'ad-empty', hidden: true }, 'No messages.');
-  const more = h('div', { class: 'ad-more', hidden: true }, h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => load(true) }, 'Load older'));
+  const empty = h('div', { class: 'ota-empty', hidden: true }, 'No messages.');
+  const more = h('div', { class: 'ota-more', hidden: true }, h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => load(true) }, 'Load older'));
   const all = h('input', { type: 'checkbox', 'aria-label': 'Select all shown' });
-  const table = h('table', { class: 'ad-table' },
-    h('thead', null, h('tr', null, h('th', { class: 'ad-check-col' }, all), ['Message', 'From', 'Received', 'Status', ''].map(c => h('th', null, c)))), tbody);
+  const table = h('table', { class: 'ota-table' },
+    h('thead', null, h('tr', null, h('th', { class: 'ota-check-col' }, all), ['Message', 'From', 'Received', 'Status', ''].map(c => h('th', null, c)))), tbody);
 
   root.append(h('h1', null, 'Feedback'),
-    h('p', { class: 'ad-count ad-pad' }, 'Messages from the Support button. The address is shown in full: it is also in the notification e-mail. Messages are text only.'),
+    h('p', { class: 'ota-count ota-pad' }, 'Messages from the Support button. The address is shown in full: it is also in the notification e-mail. Messages are text only.'),
     stats, alerts,
-    h('div', { class: 'ad-toolbar' }, q, h('label', { class: 'ad-check' }, unreadBox, 'Unread only'), refresh, count),
-    bulk, h('div', { class: 'ad-table-wrap' }, table, empty), more);
+    h('div', { class: 'ota-toolbar' }, q, h('label', { class: 'ota-check' }, unreadBox, 'Unread only'), refresh, count),
+    bulk, h('div', { class: 'ota-table-wrap' }, table, empty), more);
 
   q.addEventListener('input', debounce(() => { f.q = q.value.trim(); load(false); }, 250));
   unreadBox.addEventListener('change', () => { f.unreadOnly = unreadBox.checked; load(false); });
@@ -62,16 +62,16 @@ export async function render(root) {
   function row(m) {
     const unread = m.readAt === null;
     return h('tr', null,
-      h('td', { class: 'ad-check-col', 'data-label': '' }, h('input', { type: 'checkbox', checked: selected.has(m.id), 'aria-label': 'Select message', onchange: ev => { if (ev.target.checked) selected.add(m.id); else selected.delete(m.id); paintBulk(); } })),
+      h('td', { class: 'ota-check-col', 'data-label': '' }, h('input', { type: 'checkbox', checked: selected.has(m.id), 'aria-label': 'Select message', onchange: ev => { if (ev.target.checked) selected.add(m.id); else selected.delete(m.id); paintBulk(); } })),
       h('td', { 'data-label': 'Message' }, h('div', null,
-        h('div', { class: 'ad-rev-top' }, h('code', null, m.page || '(no page)'), m.report ? h('span', { class: 'tag tag-warn' }, `abuse report: ${m.report.kind}`) : null),
-        h('p', { class: 'ad-comment' }, m.message),
+        h('div', { class: 'ota-rev-top' }, h('code', null, m.page || '(no page)'), m.report ? h('span', { class: 'tag tag-warn' }, `abuse report: ${m.report.kind}`) : null),
+        h('p', { class: 'ota-comment' }, m.message),
         m.report ? h('a', { class: 'btn btn-secondary btn-sm', href: `#/shares?q=${encodeURIComponent(m.report.code)}` }, `Look up ${m.report.code}`) : null)),
       h('td', { 'data-label': 'From' }, h('div', null, h('code', null, m.ip || '—'))),
       h('td', { 'data-label': 'Received' }, h('div', null, m.created === null ? '—' : fmtTime(m.created))),
       h('td', { 'data-label': 'Status' }, h('div', null, h('span', { class: unread ? 'pill pill-paused' : 'pill' }, unread ? 'unread' : 'read'),
-        unread ? null : h('span', { class: 'ad-sub' }, fmtTime(m.readAt)))),
-      h('td', { class: 'actions', 'data-label': '' }, h('div', { class: 'ad-acts' },
+        unread ? null : h('span', { class: 'ota-sub' }, fmtTime(m.readAt)))),
+      h('td', { class: 'actions', 'data-label': '' }, h('div', { class: 'ota-acts' },
         h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => ask([m.id], unread ? 'read' : 'unread') }, unread ? 'Mark read' : 'Mark unread'),
         h('button', { type: 'button', class: 'btn btn-danger btn-sm', onclick: () => ask([m.id], 'delete') }, 'Delete'))));
   }
@@ -88,8 +88,8 @@ export async function render(root) {
   }
 
   function paint() {
-    fill(alerts, flash ? h('div', { class: flash.ok ? 'ad-msg ok' : 'ad-msg err' }, flash.text) : null);
-    if (counts) fill(stats, [['Unread', counts.unread], ['Total', counts.total]].map(([l, n]) => h('div', { class: 'ad-stat' }, h('b', null, fmtNum(n)), h('span', null, l))));
+    fill(alerts, flash ? h('div', { class: flash.ok ? 'ota-msg ok' : 'ota-msg err' }, flash.text) : null);
+    if (counts) fill(stats, [['Unread', counts.unread], ['Total', counts.total]].map(([l, n]) => h('div', { class: 'ota-stat' }, h('b', null, fmtNum(n)), h('span', null, l))));
     fill(tbody, rows.map(row));
     empty.hidden = rows.length > 0;
     more.hidden = next === null;

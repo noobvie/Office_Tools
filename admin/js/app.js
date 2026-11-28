@@ -50,7 +50,7 @@ async function refresh({ userAction }) {
 
 function paintBanner() {
   const left = deadline - Date.now();
-  const banner = $('banner');
+  const banner = $('sessionNotice');
   if (deadline && left <= 0) { location.replace(LOGIN_URL); return; }
   if (!deadline || left > WARN_MS) { banner.hidden = true; return; }
   fill(banner,
@@ -71,7 +71,7 @@ function pageFromHash() {
 
 function paintNav(active) {
   fill($('nav'),
-    h('div', { class: 'ad-nav-title' }, 'Manage'),
+    h('div', { class: 'ota-nav-title' }, 'Manage'),
     PAGES.map(p => h('a', { href: `#/${p.key}`, class: p.key === active.key ? 'active' : '' }, p.title)));
 }
 
@@ -83,9 +83,9 @@ async function show() {
   paintNav(page);
   document.title = `${page.title} — Admin — Office Tools`;
   const view = $('view');
-  fill(view, h('p', { class: 'ad-count' }, 'Loading…'));
+  fill(view, h('p', { class: 'ota-count' }, 'Loading…'));
   let mod;
-  try { mod = await page.load(); } catch { fill(view, h('div', { class: 'ad-msg err' }, 'This page could not be loaded.')); return; }
+  try { mod = await page.load(); } catch { fill(view, h('div', { class: 'ota-msg err' }, 'This page could not be loaded.')); return; }
   if (mine !== navToken) return;
   fill(view);
   cleanup = await mod.render(view, { api });
@@ -105,7 +105,7 @@ async function main() {
   const me = await api('/auth/me');          // opening the page is the operator acting
   lastUserPing = Date.now();
   if (!applyMe(me)) {
-    if (me.status === 0) fill($('view'), h('div', { class: 'ad-msg err' }, 'Cannot reach the admin server.'));
+    if (me.status === 0) fill($('view'), h('div', { class: 'ota-msg err' }, 'Cannot reach the admin server.'));
     return;
   }
   setInterval(() => { refresh({ userAction: false }); }, POLL_MS);

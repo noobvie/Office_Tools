@@ -10,25 +10,25 @@
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="admin.css">
 </head>
-<body class="ad-body">
+<body class="ota-body">
 <header class="site-header">
   <a href="/" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
   <span class="header-tool-name">Admin</span>
   <div class="header-actions">
-    <span class="ad-who" id="who"></span>
+    <span class="ota-who" id="who"></span>
     <button class="btn btn-secondary btn-sm" id="themeBtn" type="button" title="Switch theme" aria-label="Switch theme"></button>
     <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">Sign out</button>
   </div>
 </header>
 
-<div class="ad-banner" id="banner" role="alert" hidden></div>
+<div class="ota-notice" id="sessionNotice" role="alert" hidden></div>
 
-<div class="ad-shell">
-  <nav class="ad-nav" id="nav" aria-label="Admin sections"></nav>
-  <main class="ad-main" id="view" aria-live="polite"></main>
+<div class="ota-shell">
+  <nav class="ota-nav" id="nav" aria-label="Admin sections"></nav>
+  <main class="ota-main" id="view" aria-live="polite"></main>
 </div>
 
-<noscript><div class="ad-msg err">The admin needs JavaScript.</div></noscript>
+<noscript><div class="ota-msg err">The admin needs JavaScript.</div></noscript>
 <script type="module" data-cfasync="false" src="js/app.js"></script>
 </body>
 </html>

@@ -30,7 +30,7 @@ const statusLine = s => `Of the matches: ${['visible', 'hidden', 'deleted'].filt
 /** The dialog of one bulk action. onDone(text) after the server did it. */
 function bulkDialog({ action, filter, onDone }) {
   const a = ACTIONS[action];
-  const info = h('div', { class: 'ad-pad' }, h('span', { class: 'hint' }, 'Counting…'));
+  const info = h('div', { class: 'ota-pad' }, h('span', { class: 'hint' }, 'Counting…'));
   const typed = h('input', { type: 'text', autocomplete: 'off', 'aria-label': 'Typed confirmation' });
   const typedRow = h('div', { class: 'row', hidden: true }, h('label', null, 'Type the phrase to confirm'), typed);
   const days = h('select', { 'aria-label': 'Ban length' }, BAN_PRESETS.map(([v, l]) => h('option', { value: v }, l)));
@@ -39,8 +39,8 @@ function bulkDialog({ action, filter, onDone }) {
   const hideAll = h('input', { type: 'checkbox', checked: true });
   const banRows = h('div', { hidden: action !== 'ban' },
     h('div', { class: 'row' }, h('label', null, 'For how long'), days), h('div', { class: 'row' }, h('label', null, 'Reason'), reason),
-    h('div', { class: 'row' }, h('label', { class: 'ad-check' }, hideAll, 'Also hide every review these authors have posted')));
-  const status = h('div', { class: 'ad-msg err', role: 'alert', hidden: true });
+    h('div', { class: 'row' }, h('label', { class: 'ota-check' }, hideAll, 'Also hide every review these authors have posted')));
+  const status = h('div', { class: 'ota-msg err', role: 'alert', hidden: true });
   const go = h('button', { type: 'button', class: a.danger ? 'btn btn-danger' : 'btn btn-primary', disabled: true }, a.label);
   let pv = null;
   let doneText = null;
@@ -61,12 +61,12 @@ function bulkDialog({ action, filter, onDone }) {
       h('p', null, p.affected === 0 ? 'Nothing matches this action: no review would change.' : a.lines(fmtNum(p.affected))),
       h('p', { class: 'hint' }, `${fmtNum(p.matched)} reviews match the filter, from ${fmtNum(p.authors)} authors on ${fmtNum(p.networks)} networks. ${statusLine(p.byStatus)}`),
       h('p', { class: 'hint' }, toolsLine(p.byTool)),
-      p.tooMany ? h('p', { class: 'ad-msg err' }, 'That is more than 10,000 reviews in one go. Narrow the filter first.') : null);
+      p.tooMany ? h('p', { class: 'ota-msg err' }, 'That is more than 10,000 reviews in one go. Narrow the filter first.') : null);
     ready();
   }
 
   api('/reviews/bulk/preview', { method: 'POST', body: { filter, action } }).then(r => {
-    if (!r.ok) { fill(info, h('p', { class: 'ad-msg err' }, errorText(r))); return; }
+    if (!r.ok) { fill(info, h('p', { class: 'ota-msg err' }, errorText(r))); return; }
     paintPreview(r.data);
   });
 
@@ -84,9 +84,9 @@ function bulkDialog({ action, filter, onDone }) {
 
 /** Reset every rating of one tool: the typed tool id is the confirmation. */
 function resetDialog({ tool, toolName, onDone }) {
-  const info = h('div', { class: 'ad-pad' }, h('span', { class: 'hint' }, 'Counting…'));
+  const info = h('div', { class: 'ota-pad' }, h('span', { class: 'hint' }, 'Counting…'));
   const typed = h('input', { type: 'text', autocomplete: 'off', 'aria-label': 'Tool id' });
-  const status = h('div', { class: 'ad-msg err', role: 'alert', hidden: true });
+  const status = h('div', { class: 'ota-msg err', role: 'alert', hidden: true });
   const go = h('button', { type: 'button', class: 'btn btn-danger', disabled: true }, 'Reset ratings');
   let pv = null;
   let doneText = null;
@@ -103,7 +103,7 @@ function resetDialog({ tool, toolName, onDone }) {
       h('p', { class: 'hint' }, statusLine(p.byStatus)));
     ready();
   };
-  api('/reviews/bulk/preview', { method: 'POST', body: { filter: { tool }, action: 'erase' } }).then(r => (r.ok ? paintPreview(r.data) : fill(info, h('p', { class: 'ad-msg err' }, errorText(r)))));
+  api('/reviews/bulk/preview', { method: 'POST', body: { filter: { tool }, action: 'erase' } }).then(r => (r.ok ? paintPreview(r.data) : fill(info, h('p', { class: 'ota-msg err' }, errorText(r)))));
   go.addEventListener('click', async () => {
     go.disabled = true;
     const r = await api('/reviews/reset-tool', { method: 'POST', body: { tool, expected: pv.affected, confirm: typed.value } });
@@ -119,7 +119,7 @@ function resetDialog({ tool, toolName, onDone }) {
  * update() re-reads the filter and the count of matches (call it after every filter change).
  */
 export function bulkPanel({ getFilter, toolName, onDone }) {
-  const el = h('div', { class: 'ad-bulk', hidden: true });
+  const el = h('div', { class: 'ota-bulk', hidden: true });
   let seq = 0;
 
   async function update() {
@@ -127,14 +127,14 @@ export function bulkPanel({ getFilter, toolName, onDone }) {
     const mine = ++seq;
     if (!hasFilter(filter)) { el.hidden = true; return; }
     el.hidden = false;
-    fill(el, h('b', null, 'Mass removal'), h('span', { class: 'ad-count' }, 'Counting the matches…'));
+    fill(el, h('b', null, 'Mass removal'), h('span', { class: 'ota-count' }, 'Counting the matches…'));
     const r = await api('/reviews/bulk/preview', { method: 'POST', body: { filter, action: 'hide' } });
     if (mine !== seq) return;
     const n = r.ok ? r.data.matched : null;
     const act = key => h('button', { type: 'button', class: `btn btn-sm ${ACTIONS[key].danger ? 'btn-danger' : 'btn-secondary'}`, disabled: !n, onclick: () => bulkDialog({ action: key, filter, onDone }) }, ACTIONS[key].label);
     fill(el,
       h('b', null, 'Mass removal'),
-      h('span', { class: 'ad-count' }, n === null ? errorText(r) : `${fmtNum(n)} ${n === 1 ? 'review matches' : 'reviews match'} the filters above, on every page. These buttons act on all of them.`),
+      h('span', { class: 'ota-count' }, n === null ? errorText(r) : `${fmtNum(n)} ${n === 1 ? 'review matches' : 'reviews match'} the filters above, on every page. These buttons act on all of them.`),
       ...['hide', 'unhide', 'delete', 'erase', 'ban'].map(act),
       filter.tool ? h('button', { type: 'button', class: 'btn btn-danger btn-sm', onclick: () => resetDialog({ tool: filter.tool, toolName: toolName(filter.tool), onDone }) }, 'Reset all ratings for this tool') : null);
   }

@@ -31,18 +31,18 @@ export async function render(root) {
     h('option', { value: '' }, 'Any state'),
     STATES.map(s => h('option', { value: s }, s)),
     h('option', { value: 'overran' }, 'maintenance overran'));
-  const count = h('span', { class: 'ad-count' });
+  const count = h('span', { class: 'ota-count' });
   const reload = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => load() }, 'Refresh');
-  const stats = h('div', { class: 'ad-stats' });
+  const stats = h('div', { class: 'ota-stats' });
   const alerts = h('div');
   const tbody = h('tbody');
-  const empty = h('div', { class: 'ad-empty', hidden: true }, 'No tools match.');
-  const table = h('table', { class: 'ad-table' },
+  const empty = h('div', { class: 'ota-empty', hidden: true }, 'No tools match.');
+  const table = h('table', { class: 'ota-table' },
     h('thead', null, h('tr', null, ['Tool', 'Category', 'State', 'Views', 'Updated', ''].map(c => h('th', null, c)))), tbody);
 
   root.append(h('h1', null, 'Tools'), alerts, stats,
-    h('div', { class: 'ad-toolbar' }, q, cat, state, reload, count),
-    h('div', { class: 'ad-table-wrap' }, table, empty));
+    h('div', { class: 'ota-toolbar' }, q, cat, state, reload, count),
+    h('div', { class: 'ota-table-wrap' }, table, empty));
 
   const refilter = debounce(() => { filters.q = q.value.trim().toLowerCase(); paint(); }, 120);
   q.addEventListener('input', refilter);
@@ -59,8 +59,8 @@ export async function render(root) {
     if (t.expired) sub.push('maintenance ended; served as paused');
     if (t.state === 'retired') sub.push(`→ ${t.redirect_to || '?'}`);
     const msg = t.message ? (t.message.length > MSG_PREVIEW ? `${t.message.slice(0, MSG_PREVIEW)}…` : t.message) : '';
-    return cell('State', h('div', null, bits), sub.map(s => h('span', { class: 'ad-sub' }, s)),
-      msg ? h('span', { class: 'ad-sub', title: t.message }, `“${msg}”`) : null);
+    return cell('State', h('div', null, bits), sub.map(s => h('span', { class: 'ota-sub' }, s)),
+      msg ? h('span', { class: 'ota-sub', title: t.message }, `“${msg}”`) : null);
   }
 
   function row(t) {
@@ -77,11 +77,11 @@ export async function render(root) {
       load();
     } }, 'Retry purge') : null;
     return h('tr', null,
-      cell('Tool', h('span', { class: 'ad-tool-name' }, `${t.icon} ${t.name}`), tags, h('span', { class: 'ad-sub' }, t.id)),
+      cell('Tool', h('span', { class: 'ota-tool-name' }, `${t.icon} ${t.name}`), tags, h('span', { class: 'ota-sub' }, t.id)),
       cell('Category', t.cat),
       stateCell(t),
       h('td', { class: 'num', 'data-label': 'Views' }, h('div', null, fmtNum(t.views))),
-      cell('Updated', t.updated ? [fmtTime(t.updated), h('span', { class: 'ad-sub' }, t.updated_by)] : '—'),
+      cell('Updated', t.updated ? [fmtTime(t.updated), h('span', { class: 'ota-sub' }, t.updated_by)] : '—'),
       h('td', { class: 'actions', 'data-label': '' }, h('div', null,
         h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: () => openStateDialog({ tool: t, data, serverNow, onClose: ch => { if (ch) load(); } }) }, 'Change'),
         ' ', retry, retry ? ' ' : null,
@@ -95,19 +95,19 @@ export async function render(root) {
     const counts = Object.fromEntries(STATES.map(s => [s, 0]));
     for (const t of data.tools) counts[t.state] = (counts[t.state] || 0) + 1;
     fill(stats,
-      h('div', { class: 'ad-stat' }, h('b', null, fmtNum(data.tools.length)), h('span', null, 'tools')),
-      STATES.map(s => h('div', { class: 'ad-stat' }, h('b', null, fmtNum(counts[s])), h('span', null, s))));
+      h('div', { class: 'ota-stat' }, h('b', null, fmtNum(data.tools.length)), h('span', null, 'tools')),
+      STATES.map(s => h('div', { class: 'ota-stat' }, h('b', null, fmtNum(counts[s])), h('span', null, s))));
 
     const over = data.tools.filter(t => t.expired);
     fill(alerts, data.renderer && data.renderer.ok === false
-      ? h('div', { class: 'ad-msg err', role: 'alert' }, h('b', null, 'Tool pages cannot be rendered: '), data.renderer.message)
+      ? h('div', { class: 'ota-msg err', role: 'alert' }, h('b', null, 'Tool pages cannot be rendered: '), data.renderer.message)
       : null,
-    flash ? h('div', { class: flash.ok ? 'ad-msg ok' : 'ad-msg err' }, flash.text) : null,
+    flash ? h('div', { class: flash.ok ? 'ota-msg ok' : 'ota-msg err' }, flash.text) : null,
     over.length
-      ? h('div', { class: 'ad-msg warn' }, `Maintenance ran past its end on ${over.map(t => t.name).join(', ')}: served as paused until you change it.`)
+      ? h('div', { class: 'ota-msg warn' }, `Maintenance ran past its end on ${over.map(t => t.name).join(', ')}: served as paused until you change it.`)
       : null,
     data.purgeConfigured ? null
-      : h('div', { class: 'ad-msg warn' }, 'Cloudflare purge is not configured (CF_API_TOKEN + CF_ZONE_ID): after a change Cloudflare may serve the previous state until its cache expires.'));
+      : h('div', { class: 'ota-msg warn' }, 'Cloudflare purge is not configured (CF_API_TOKEN + CF_ZONE_ID): after a change Cloudflare may serve the previous state until its cache expires.'));
 
     const shown = data.tools
       .filter(t => matches(t, filters))
@@ -121,7 +121,7 @@ export async function render(root) {
     reload.disabled = true;
     const r = await api('/tools');
     reload.disabled = false;
-    if (!r.ok) { fill(alerts, h('div', { class: 'ad-msg err' }, errorText(r))); return; }
+    if (!r.ok) { fill(alerts, h('div', { class: 'ota-msg err' }, errorText(r))); return; }
     data = r.data;
     loadedAt = Date.now();
     const cats = [...new Set(data.tools.map(t => t.cat).filter(Boolean))].sort();
