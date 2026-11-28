@@ -79,7 +79,7 @@ Supports **Debian · Ubuntu · AlmaLinux · Rocky Linux · CentOS Stream**.
 | Option | What it does |
 |--------|-------------|
 | 1) Install / Update | UTC timezone · OS packages · nginx · certbot · Node.js 20 · ffmpeg · cobalt · pull latest code |
-| 2) Add Domain | Domain + Let's Encrypt SSL · nginx HTTPS config · sitemap.xml patching · optional Node.js backend |
+| 2) Add Domain | Domain + Let's Encrypt SSL · nginx HTTPS config · sitemap.xml patching · optional Node.js backend + web admin (asks "Turn on the web admin? [Y/n]", on by default) |
 | 3) Remove / Switch | Remove nginx vhost + SSL cert, or switch to a new domain |
 | 5) Update from Repo | Pull any branch, sync frontend + backend, refresh nginx config, provision the admin service, restart services. **Run it twice when `deploy.sh` or `lib/` changed** (the first run pulls the new deploy code and stops; the second applies it) |
 | 6) Admin Tasks | Service status, backups, logs, the web-admin break-glass menu and the Cloudflare origin lock (below) |
@@ -118,7 +118,7 @@ Supports **Debian · Ubuntu · AlmaLinux · Rocky Linux · CentOS Stream**.
 | 8 | Set a tool live (admin down; purge Cloudflare afterwards) |
 | 9 | Rebuild tool markers and sitemap |
 
-Options 1, 2 and 5 offer to set the password and allow this SSH address on a first run.
+Options 1, 2 and 5 end with a web-admin setup step whenever the admin is running but has no password or no allowed network: set the password, allow this SSH address, and allow the address your browser uses (from `https://<domain>/cdn-cgi/trace`). The end-of-option summary shows the admin URL, whether the service is on, whether a password is set and whether any network is allowed.
 
 **l — Cloudflare origin lock (Authenticated Origin Pulls).** Makes nginx accept only requests that carry this server's own client certificate, so nobody can reach the origin through another Cloudflare account with a forged address. Cloudflare needs the certificate before you enforce; enforcing early takes the whole site offline. Steps:
 

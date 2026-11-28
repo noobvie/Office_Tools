@@ -61,7 +61,9 @@ describe('admin break-glass CLI', () => {
   test('allow-ip validates, dedupes and audits; show-gate reports it', () => {
     assert.equal(run(['allow-ip', 'not-an-ip']).status, 1);
     assert.equal(run(['allow-ip', '0.0.0.0/0']).status, 1, 'allow-all is refused');
+    assert.equal(run(['has-gate']).status, 1, 'empty allow lists');
     assert.equal(run(['allow-ip', '203.0.113.0/24']).status, 0);
+    assert.equal(run(['has-gate']).status, 0);
     assert.equal(run(['allow-ip', '203.0.113.0/24']).status, 0);
     assert.equal(run(['allow-ip', '2001:db8::/64']).status, 0);
     const gate = withDb(db => JSON.parse(db.prepare("SELECT value_json FROM admin_settings WHERE key = 'gate'").get().value_json));

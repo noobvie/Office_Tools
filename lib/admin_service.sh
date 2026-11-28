@@ -243,31 +243,94 @@ _admin_allow_my_ip() {
     return 0
 }
 
+# The gate checks the address the BROWSER reaches Cloudflare from, which is often not the
+# SSH address (IPv6 in the browser, IPv4 over SSH; a VPN; another network). Cloudflare's
+# /cdn-cgi/trace page, opened in that browser, shows it on its ip= line.
 _admin_allow_cidr() {
-    local cidr
-    echo -ne "  Address or CIDR to allow (e.g. 203.0.113.7 or 2001:db8::/64, 0 to cancel): "; read -r cidr
+    local cidr _a host="${DOMAIN:-<your domain>}"
+    echo -e "  ${DIM}Your browser's address: open https://${host}/cdn-cgi/trace in it and copy the ip= value.${RESET}"
+    echo -ne "  Address or CIDR to allow (e.g. 203.0.113.7 or 2001:db8::/64, Enter or 0 to skip): "; read -r cidr
     [[ -z "$cidr" || "$cidr" == "0" ]] && return 0
+    if [[ "$cidr" == *:* && "$cidr" != */* ]]; then
+        echo -ne "  That is an IPv6 address. Allow its whole /64 (the address inside it changes)? [Y/n]: "; read -r _a
+        [[ "${_a,,}" == "n" ]] || cidr="${cidr}/64"
+    fi
     _admin_cli allow-ip "$cidr" || warn "Not added."
     return 0
 }
 
-# After an install or update (outside its log): when no admin password is set yet and a
-# person is at the terminal, offer to set it and to allow this SSH address.
+# Turns the admin unit on (enable + start) or off (disable + stop) and says which.
+admin_service_set_enabled() {
+    local want="$1"
+    [[ -f "/etc/systemd/system/${OT_ADMIN_UNIT}.service" ]] || { warn "${OT_ADMIN_UNIT} is not installed — run Option 5"; return 1; }
+    if [[ "$want" == on ]]; then
+        systemctl enable --now "$OT_ADMIN_UNIT" >/dev/null 2>&1 \
+            || { warn "${OT_ADMIN_UNIT} did not start — check: journalctl -u ${OT_ADMIN_UNIT} -n 30"; return 1; }
+        success "Web admin on"
+    else
+        systemctl disable --now "$OT_ADMIN_UNIT" >/dev/null 2>&1 \
+            || { warn "Could not turn ${OT_ADMIN_UNIT} off"; return 1; }
+        info "Web admin off. /admin/ answers 404. Turn it on later with Option 2, or: systemctl enable --now ${OT_ADMIN_UNIT}"
+    fi
+    return 0
+}
+
+# After an install or update (outside its log), with a person at the terminal: make sure the
+# operator can actually get in. It offers the password when none is set and the allow list
+# when it is empty, and it says why when it cannot do either.
 admin_first_run_prompt() {
     local _a
     [[ -t 0 ]] || return 0
-    [[ -f "$BACKEND_DIR/admin/cli.js" ]] || return 0
-    if _admin_cli has-password >/dev/null 2>&1; then return 0; fi
-    section "Web admin — first run"
-    echo -e "  No admin password is set, so ${BOLD}/admin/${RESET} stays closed."
-    echo -e "  ${DIM}At least 16 characters; typed twice, not shown.${RESET}"
-    echo -ne "  Set it now? [Y/n]: "; read -r _a
-    if [[ "${_a,,}" == "n" ]]; then
-        info "Later: Option 6 → k (Web admin)."
+    if [[ ! -f "$BACKEND_DIR/admin/cli.js" ]]; then
+        warn "Web admin not installed: $BACKEND_DIR/admin/cli.js is missing."
+        echo -e "  ${DIM}Run Option 5 on a branch that has the admin (twice when deploy.sh or lib/ changed).${RESET}"
         return 0
     fi
-    _admin_cli set-password || { warn "Password not set — try again from Option 6 → k."; return 0; }
+    if ! systemctl is-active --quiet "$OT_ADMIN_UNIT" 2>/dev/null; then
+        info "Web admin is off — skipping its setup."
+        return 0
+    fi
+    local need_pw=false need_ip=false
+    _admin_cli has-password >/dev/null 2>&1 || need_pw=true
+    _admin_cli has-gate     >/dev/null 2>&1 || need_ip=true
+    [[ "$need_pw" == true || "$need_ip" == true ]] || return 0
+    section "Web admin — setup"
+    if [[ "$need_pw" == true ]]; then
+        echo -e "  No admin password is set, so ${BOLD}/admin/${RESET} stays closed."
+        echo -e "  ${DIM}At least 16 characters; typed twice, not shown.${RESET}"
+        echo -ne "  Set it now? [Y/n]: "; read -r _a
+        if [[ "${_a,,}" == "n" ]]; then
+            info "Later: Option 6 → k (Web admin)."
+            return 0
+        fi
+        _admin_cli set-password || { warn "Password not set — try again from Option 6 → k."; return 0; }
+    fi
+    if [[ "$need_ip" == true ]]; then
+        echo -e "  No address is allowed yet: ${BOLD}/admin/${RESET} answers 404 to everyone, you included."
+    else
+        echo -e "  ${DIM}Allowed networks are already set; add more below if you like.${RESET}"
+    fi
     _admin_allow_my_ip
+    _admin_allow_cidr
+    return 0
+}
+
+# Admin lines for the end-of-option summary: where it is and whether you can get in.
+admin_summary_lines() {
+    local domain="$1" st pw gt
+    if [[ ! -f "$BACKEND_DIR/admin/cli.js" ]]; then
+        echo -e "  ${BOLD}Web admin:${RESET}      ${YELLOW}not installed${RESET} ${DIM}(Option 5 on a branch that has the admin)${RESET}"
+        return 0
+    fi
+    echo -e "  ${BOLD}Web admin:${RESET}      https://${domain}/admin/"
+    if systemctl is-active --quiet "$OT_ADMIN_UNIT" 2>/dev/null; then st="${GREEN}on${RESET}"; else st="${YELLOW}off${RESET}"; fi
+    if _admin_cli has-password >/dev/null 2>&1; then pw="set"; else pw="${YELLOW}NOT SET${RESET}"; fi
+    if _admin_cli has-gate >/dev/null 2>&1; then gt="set"; else gt="${YELLOW}EMPTY — 404 for everyone${RESET}"; fi
+    echo -e "                  service ${st} · password ${pw} · allowed networks ${gt}"
+    if [[ -n "${NGINX_CONF_PATH:-}" ]] && ! grep -q "office-tools/admin.conf" "$NGINX_CONF_PATH" 2>/dev/null; then
+        echo -e "                  ${YELLOW}nginx vhost has no admin route — run Option 5${RESET}"
+    fi
+    echo -e "                  ${DIM}A login page means you are in; a 404 means this browser's address is not allowed (Option 6 → k → 4).${RESET}"
     return 0
 }
 

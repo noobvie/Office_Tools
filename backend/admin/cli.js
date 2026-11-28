@@ -4,6 +4,8 @@
 //
 //   node admin/cli.js set-password     new password twice on stdin; ends every session
 //   node admin/cli.js has-password     exit 0 when a password is set, 1 when not
+//   node admin/cli.js has-gate         exit 0 when the allow lists name at least one network or
+//                                      country, 1 when both are empty (nobody can reach the admin)
 //   node admin/cli.js unlock           clear every login lock (per-address and global); the failed
 //                                      attempts stay in the table as the security log
 //   node admin/cli.js allow-ip <cidr> [--force]
@@ -234,13 +236,14 @@ function markDrafts(file) {
 async function main(argv) {
   const force = argv.includes('--force');
   const [cmd, arg, arg2] = argv.filter(a => a !== '--force');
-  const commands = ['set-password', 'has-password', 'unlock', 'allow-ip', 'show-gate', 'reset-bot', 'sync-tool-state', 'set-state', 'mark-drafts'];
+  const commands = ['set-password', 'has-password', 'has-gate', 'unlock', 'allow-ip', 'show-gate', 'reset-bot', 'sync-tool-state', 'set-state', 'mark-drafts'];
   if (!commands.includes(cmd)) { err(`usage: cli.js <${commands.join('|')}> [arg]`); return 2; }
   if (cmd === 'mark-drafts') return markDrafts(arg);
   const db = openDb();
   try {
     if (cmd === 'set-password') return await setPassword(db);
     if (cmd === 'has-password') return auth.hasPassword(db) ? 0 : 1;
+    if (cmd === 'has-gate') { const g = makeSettings(db).gateLists(); return g.allowCidrs.length || g.allowCountries.length ? 0 : 1; }
     if (cmd === 'unlock') return unlock(db);
     if (cmd === 'allow-ip') return allowIp(db, arg, force);
     if (cmd === 'reset-bot') return resetBot(db);

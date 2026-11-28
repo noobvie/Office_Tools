@@ -49,6 +49,7 @@ print_summary() {
     echo -e "  ${BOLD}Site:${RESET}           https://${domain}/"
     echo -e "  ${BOLD}YT Downloader:${RESET}  https://${domain}/tools/yt-downloader/"
     echo -e "  ${BOLD}YT API:${RESET}         https://${domain}/yt-api/   ${DIM}(yt-server, port 9000)${RESET}"
+    admin_summary_lines "$domain"
     echo -e "  ${BOLD}Web root:${RESET}       ${WEB_ROOT}"
     echo -e "  ${BOLD}nginx config:${RESET}   ${NGINX_CONF_PATH}"
     echo -e "  ${BOLD}Repo:${RESET}           ${REPO_DIR}"

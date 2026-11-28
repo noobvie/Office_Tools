@@ -231,6 +231,7 @@ Run as the service user (the deploy menu uses `runuser`; a root-created `-wal` f
 |---|---|---|
 | `set-password` | New password typed twice; ends every session | 1 |
 | `has-password` | Exit 0 when a password is set | first-run prompt |
+| `has-gate` | Exit 0 when the allowed networks or countries name at least one entry | setup step, summary |
 | `unlock` | Clears every login lock (the attempts stay logged) | 2 |
 | `allow-ip <cidr> [--force]` | Adds an address or CIDR to the allowed networks | 3 (my SSH address), 4 |
 | `show-gate` | Allowed lists, lock state, session count | 5 |

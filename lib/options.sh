@@ -137,12 +137,26 @@ opt_2_add_domain() {
     local _do_backend=false
     if [[ ! -d "$BACKEND_DIR" ]] || [[ ! -f "$BACKEND_DIR/.env" ]]; then
         echo ""
-        echo -e "  ${DIM}Backend service (API server) is optional.${RESET}"
-        echo -ne "  Set up backend? [Y/n]: "
+        echo -e "  ${DIM}Backend service (API server + web admin) is optional; the web admin needs it.${RESET}"
+        echo -ne "  Set up backend + web admin? [Y/n]: "
         read -r _b; _b="${_b:-Y}"
         [[ "${_b,,}" == "y" ]] && _do_backend=true && SETUP_BACKEND="y"
     else
         info "Backend already installed — will sync files only"
+    fi
+
+    # Web admin at /admin/ — on unless the operator says no. Asked only when a backend will
+    # exist; when the admin is already running there is nothing to ask.
+    local _do_admin=""
+    if [[ "$_do_backend" == true || -f "$BACKEND_DIR/.env" ]]; then
+        if systemctl is-active --quiet "$OT_ADMIN_UNIT" 2>/dev/null; then
+            _do_admin=on
+        else
+            echo -ne "  Turn on the web admin at https://${DOMAIN}/admin/? [Y/n]: "
+            read -r _b
+            [[ "$_b" == "0" ]] && return 0
+            if [[ "${_b,,}" == "n" ]]; then _do_admin=off; else _do_admin=on; fi
+        fi
     fi
 
     # Notify emails for feedback submissions
@@ -174,6 +188,7 @@ opt_2_add_domain() {
         echo -e "  Notify        : ${DIM}(disabled)${RESET}"
     fi
     echo -e "  Web root      : $WEB_ROOT"
+    [[ -n "$_do_admin" ]] && echo -e "  Web admin     : ${_do_admin} ${DIM}(https://${DOMAIN}/admin/)${RESET}"
     echo ""
     ask_proceed "Proceed" || return 0
 
@@ -203,7 +218,10 @@ opt_2_add_domain() {
     ) || { warn "Errors during setup — check $logf"; press_enter; return 0; }
 
     save_conf
-    admin_first_run_prompt
+    if [[ -n "$_do_admin" ]]; then
+        admin_service_set_enabled "$_do_admin" || true
+        [[ "$_do_admin" == on ]] && admin_first_run_prompt
+    fi
     print_summary "$DOMAIN"
     press_enter
 }
