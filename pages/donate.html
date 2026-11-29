@@ -171,6 +171,11 @@
       max-width: 980px;
     }
 
+    /* The action row holds four cards side by side on a desktop. */
+    .g-section.xwide {
+      max-width: 1240px;
+    }
+
     /* ── Labels & headings ── */
     .g-eyebrow {
       font-size: .68rem;
@@ -257,12 +262,38 @@
     }
 
     /* ── Action cards ── */
+    /* 4 columns on a desktop, 2 on a tablet, 1 on a phone; fixed counts so the row never
+       leaves one card alone on a line. */
     .g-actions-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 1.5rem;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.25rem;
       padding-top: 2rem;
     }
+    @media (max-width: 1100px) {
+      .g-actions-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .g-actions-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    }
+
+    /* Cards stretch to the row height; the button sits at the bottom of each. */
+    .g-card { display: flex; flex-direction: column; }
+    .g-card > .g-card-foot { margin-top: auto; }
+
+    /* Wallet / exchange link lists */
+    .g-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .55rem; }
+    .g-list a {
+      display: block; padding: .65rem .8rem;
+      background: var(--bg-secondary); border: 1.5px solid var(--border); border-radius: var(--radius);
+      color: var(--text); text-decoration: none;
+      transition: border-color .15s, transform .15s;
+    }
+    .g-list a:hover { border-color: var(--gy-ink); transform: translateX(3px); }
+    .g-list b { display: flex; justify-content: space-between; gap: .5rem; font-size: .9rem; }
+    .g-list b span { color: var(--gy-ink); font-weight: 600; font-size: .78rem; white-space: nowrap; }
+    .g-list small { display: block; font-size: .76rem; color: var(--text-muted); line-height: 1.5; margin-top: .15rem; }
+    .g-card p.g-note { font-size: .74rem; line-height: 1.55; margin-bottom: 0; opacity: .85; }
 
     .g-card {
       background: var(--bg-card);
@@ -442,10 +473,24 @@
       margin: .2rem .4rem;
     }
 
+    .g-btn-sm { font-size: .88rem; padding: .75rem 1.4rem; text-align: center; }
+    .g-card-foot .g-btn-y, .g-card-foot .g-copy-btn { width: 100%; }
+
     /* Mobile tweaks */
+    @media (max-width: 640px) {
+      .g-section { padding: 3rem 1rem 0; }
+      .g-hero { min-height: 72vh; padding: 4.5rem 1.25rem 3.5rem; }
+      .g-card { padding: 1.4rem 1.2rem; }
+      .g-card:hover, .g-vcard:hover, .g-prop:hover { transform: none; }
+      .g-manifesto p { font-size: .98rem; text-align: left; }
+      .g-divider { margin: 2.5rem auto; }
+    }
     @media (max-width: 480px) {
       .g-hero h1 { letter-spacing: -.02em; }
-      .g-cta-row { flex-direction: column; align-items: center; }
+      .g-cta-row { flex-direction: column; align-items: stretch; }
+      .g-cta-row a { text-align: center; }
+      .g-vcard { padding: 1.4rem 1.1rem; border-left-width: 2px; border-top: 6px solid var(--gy); }
+      .g-vcard-links { grid-template-columns: minmax(0, 1fr); }
     }
   </style>
 </head>
@@ -584,7 +629,7 @@
 <!-- ═══════════════════════════════════════════════════════════
      ACTION
 ═══════════════════════════════════════════════════════════ -->
-<section class="g-section wide reveal" id="act">
+<section class="g-section xwide reveal" id="act">
   <div class="g-eyebrow">Take action</div>
   <h2 class="g-h2">Send some. Get some. Try it.</h2>
   <p style="text-align:center;color:var(--text-muted);max-width:500px;margin:0 auto;font-size:.95rem;line-height:1.7">
@@ -610,7 +655,7 @@
         Any amount is genuinely appreciated.
       </p>
       <div class="g-addr" id="grinAddr" title="Click to copy">Loading…</div>
-      <button class="g-copy-btn" id="copyAddrBtn">Copy Address</button>
+      <div class="g-card-foot"><button class="g-copy-btn" id="copyAddrBtn">Copy Address</button></div>
     </div>
 
     <!-- Get -->
@@ -624,9 +669,48 @@
         Claim your first coins, fire up a wallet, and feel what it's like
         to send money that leaves no trace on any ledger.
       </p>
-      <a href="https://drop.grin.money" target="_blank" rel="noopener" class="g-btn-y" style="font-size:.9rem">
-        Visit drop.grin.money →
-      </a>
+      <div class="g-card-foot">
+        <a href="https://drop.grin.money" target="_blank" rel="noopener" class="g-btn-y g-btn-sm">Claim free Grin →</a>
+      </div>
+    </div>
+
+    <!-- Wallets -->
+    <div class="g-card">
+      <h3>👛 Get a wallet</h3>
+      <p>Pick one, write down its recovery phrase, and you are ready to receive.</p>
+      <ul class="g-list">
+        <li><a href="https://gri.mw" target="_blank" rel="noopener">
+          <b>Grim <span>gri.mw ↗</span></b>
+          <small>Desktop &amp; Android GUI wallet, written in Rust</small></a></li>
+        <li><a href="https://goblin.st" target="_blank" rel="noopener">
+          <b>Goblin <span>goblin.st ↗</span></b>
+          <small>Peer-to-peer wallet over nostr and Tor</small></a></li>
+        <li><a href="https://orkoswap.io" target="_blank" rel="noopener">
+          <b>OrkoWallet <span>orkoswap.io ↗</span></b>
+          <small>Open-source wallet for computer and phone, Tor built in</small></a></li>
+        <li><a href="https://grinplusplus.github.io" target="_blank" rel="noopener">
+          <b>Grin++ <span>grinplusplus ↗</span></b>
+          <small>Long-running desktop wallet with its own node</small></a></li>
+      </ul>
+      <p class="g-note g-card-foot">Community projects, not endorsements. Download only from the official site.</p>
+    </div>
+
+    <!-- Exchanges -->
+    <div class="g-card">
+      <h3>🔄 Buy or swap</h3>
+      <p>Prefer to buy? These places list GRIN.</p>
+      <ul class="g-list">
+        <li><a href="https://www.gate.com/trade/GRIN_USDT" target="_blank" rel="noopener">
+          <b>Gate <span>GRIN/USDT ↗</span></b>
+          <small>Large centralised exchange</small></a></li>
+        <li><a href="https://orkoswap.io" target="_blank" rel="noopener">
+          <b>OrkoSwap <span>orkoswap.io ↗</span></b>
+          <small>Privacy-coin exchange, Grin next to BTC and USDT</small></a></li>
+        <li><a href="https://cexswap.cc" target="_blank" rel="noopener">
+          <b>CEXSwap <span>cexswap.cc ↗</span></b>
+          <small>Instant crypto swap</small></a></li>
+      </ul>
+      <p class="g-note g-card-foot">Exchanges hold your coins while they are there. Withdraw to your own wallet.</p>
     </div>
 
     <!-- Join -->
