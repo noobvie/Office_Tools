@@ -112,7 +112,7 @@
     #printRoot { display: none; }
     @media print {
       html, body { background: white !important; color: black !important; }
-      body > *:not(#printRoot) { display: none !important; }
+      body > *:not(#printRoot), body::before, body::after { display: none !important; }
       #printRoot { display: block; }
       #printRoot .paper { width: auto; min-height: 0; padding: 0; transform: none !important; box-shadow: none; }
       #printRoot, #printRoot * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -982,10 +982,10 @@ function preparePrint() {
   document.body.appendChild(root);
   $('pageSize').textContent = '@page { size: ' + (S.paper === 'letter' ? 'letter' : 'A4') + '; margin: 12mm; }';
 }
+// #printRoot and the @page rule stay in place after printing: window.print() can return before the
+// preview is drawn, and the print dialog redraws the preview when a setting changes, so removing the
+// copy on afterprint gave a blank PDF. #printRoot is display:none on screen and rebuilt on every print.
 function cleanupPrint() {
-  const root = $('printRoot');
-  if (root) root.remove();
-  $('pageSize').textContent = '';
   if (origTitle) { document.title = origTitle; origTitle = ''; }
 }
 function doPrint(asPdf) {

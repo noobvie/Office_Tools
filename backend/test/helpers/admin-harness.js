@@ -15,6 +15,7 @@ const schema = require('../../db/schema');
 const auth = require('../../admin/lib/auth');
 const { createAdminApp } = require('../../admin/server');
 const { mountReviews } = require('../../routes/reviews-mount');
+const { makeDonatePublicRoutes } = require('../../routes/donate-public');
 const { solve } = require('../../lib/bot-guard/pow');
 
 const T0 = 1_800_000_000_000;
@@ -65,6 +66,7 @@ async function setupAdmin({ turnstile = null, gate = { allowCidrs: ['203.0.113.0
   const pubApp = express();
   pubApp.use(express.json());
   pubApp.use(mountReviews({ db: pubDb, toolState: built.toolState, env: { REVIEW_SECRET: 'k'.repeat(48), ...(turnstile ? { TURNSTILE_SITE_KEY: 'site-key-not-secret', TURNSTILE_SECRET: 'test-secret' } : {}) }, now, limits: { writePerMin: 10_000, reportsPerHour: 10_000, reportsPerDay: 10_000, netPerWindow: 10_000 } }));
+  pubApp.use(makeDonatePublicRoutes({ db: pubDb }));
   const pubServer = await new Promise(r => { const s = pubApp.listen(0, '127.0.0.1', () => r(s)); });
 
   const ctx = { db, clock, now, server, pubServer, port: server.address().port, pubPort: pubServer.address().port, cookie: null, ...built };

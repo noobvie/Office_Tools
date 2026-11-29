@@ -188,6 +188,8 @@ WebSockets out at ~100 s). Large incoming files stream to disk via the page-scop
 `tools/file-drop/sw.js` (virtual `dl/<id>` URLs, ack-based backpressure); no-SW/iOS falls back to
 an in-memory Blob (warn >1 GB).
 
+**WebRTC tools (File Drop, Screen Share `/share-ws`, shared `js/rtc-peer.js`) → read `flowcharts/webrtc-tools.md` first.**
+
 **IP-echo family-pinned subdomains (`ip4.<apex>` / `ip6.<apex>`) — the "both v4+v6" feature.**
 A single hostname can only ever report the address family the connection physically arrived on
 (one TCP connection = one family). To let a browser learn BOTH its IPv4 and IPv6, `deploy.sh`

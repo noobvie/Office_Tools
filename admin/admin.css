@@ -110,6 +110,10 @@ dialog.ota-dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .ota-card .ota-msg { margin: .75rem 0 0; }
 .ota-card textarea { min-height: 4rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ota-card input[type="range"] { width: 100%; }
+/* Settings → Donate wallet: one line per saved wallet (show-this radio, label, address, remove). */
+.ota-wallet { display: grid; grid-template-columns: auto minmax(7rem, 1fr) minmax(0, 3fr) auto; gap: .5rem; align-items: center; margin-bottom: .5rem; }
+.ota-wallet input[type="text"] { min-width: 0; }
+.ota-wallet .ota-addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; }
 
 /* ---------- Dashboard, feedback, shares ---------- */
 .ota-card.ota-wide { max-width: none; }
@@ -151,6 +155,8 @@ a.ota-stat:hover { border-color: var(--primary); text-decoration: none; }
   .ota-table td.num { text-align: left; }
   .ota-table .actions { white-space: normal; }
   .ota-dialog .foot .btn { flex: 1 1 auto; }
+  .ota-wallet { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ota-wallet .ota-addr { grid-column: 1 / -1; }
   .ota-spark { display: inline-block; vertical-align: bottom; font-size: .6rem; max-width: 100%; overflow: hidden; }
   .ota-dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .ota-dl dd { margin-bottom: .45rem; }

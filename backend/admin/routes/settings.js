@@ -2,10 +2,11 @@
 
 // Admin routes for the bot-check and network-gate settings (behind the session).
 //
-//   GET /settings        → { bot, gate, you }
+//   GET /settings        → { bot, gate, donate, you }
 //          bot  = { surfaces: [{name, label, provider, providers, fixed?, note?}],
 //                   powBits: {value, min, max, default}, turnstile: {configured} }
 //          gate = { allowCidrs, allowCountries, minPrefix: {ipv4, ipv6} }
+//          donate = { wallets: [{label, address}], active, maxWallets }   the wallet list of pages/donate.html
 //          you  = { ip, country, via }   how THIS request was admitted
 //   PUT /settings/bot    {providers: {login?, reviews?, feedback?}, powBits?}
 //          → { ok, bot, warnings }. A provider must be one this surface really runs (`providers`
@@ -14,11 +15,13 @@
 //          Refused when the new lists would not admit this very request ('would_lock_out'), and
 //          never accepts a prefix wider than gate.MIN_PREFIX: those go in through the
 //          break-glass CLI's --force only. Applies to the next request.
+//   PUT /settings/donate {wallets, active} → { ok, donate }. Every address must be a mainnet
+//          grin1… address; `active` picks the one the page shows (public GET /api/donate).
 //
 // The Turnstile keys live in the backend .env and are never shown: the page learns only whether
 // they are set. The public API process reads the provider and difficulty rows on every request
 // (lib/bot-guard/settings-read.js), so a saved change reaches the public forms at once.
-// Each save is one transaction with its audit row ('settings.bot', 'settings.gate').
+// Each save is one transaction with its audit row ('settings.bot', 'settings.gate', 'settings.donate').
 
 const express = require('express');
 const audit = require('../lib/audit');
@@ -26,6 +29,7 @@ const gate = require('../lib/gate');
 const { requireSession, withTx } = require('../lib/middleware');
 const { POW_BITS_MAX } = require('../../lib/bot-guard/settings-read');
 const { MIN_BITS, DEFAULT_BITS } = require('../../lib/bot-guard/pow');
+const donate = require('../../lib/donate-settings');
 
 // What each surface really runs. Neither guard has a captcha provider (the a+b challenge carries
 // its own answer, so offering it would remove the only per-post cost): every surface offers pow
@@ -41,6 +45,8 @@ const plain = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
 
 function makeSettingsRoutes({ db, settings, turnstileConfigured = false, now = Date.now }) {
   const router = express.Router({ caseSensitive: true, strict: true });
+  const donateReader = donate.makeDonateReader(db);
+  const donateView = () => ({ ...donateReader.get(), maxWallets: donate.MAX_WALLETS });
 
   // A stored value the surface cannot run (a 'captcha' saved before it was withdrawn) is what the guard runs: pow.
   const providerOf = s => { const p = settings.botProvider(s.name); return s.providers.includes(p) ? p : 'pow'; };
@@ -57,7 +63,7 @@ function makeSettingsRoutes({ db, settings, turnstileConfigured = false, now = D
   const botState = () => ({ providers: Object.fromEntries(SURFACES.filter(s => !s.fixed).map(s => [s.name, providerOf(s)])), powBits: settings.powBits() });
 
   router.get('/settings', requireSession, (req, res) => {
-    res.json({ bot: botView(), gate: gateView(), you: you(req) });
+    res.json({ bot: botView(), gate: gateView(), donate: donateView(), you: you(req) });
   });
 
   router.put('/settings/bot', requireSession, (req, res) => {
@@ -128,6 +134,17 @@ function makeSettingsRoutes({ db, settings, turnstileConfigured = false, now = D
     }
     if (!v.value.allowCidrs.length) warnings.push('No trusted network is listed; only the country list can admit visitors.');
     res.json({ ok: true, gate: gateView(), you: { ...you(req), via: e.via }, warnings });
+  });
+
+  router.put('/settings/donate', requireSession, (req, res) => {
+    const v = donate.validateDonate(plain(req.body));
+    if (!v.ok) return bad(res, 'invalid', v.errors.join(' '), { errors: v.errors });
+    const before = donateReader.get();
+    withTx(db, () => {
+      settings.write(donate.KEY, v.value);
+      audit.record(db, { action: 'settings.donate', target: 'donate', before, after: v.value, ip: req.ot.ip }, now());
+    });
+    res.json({ ok: true, donate: donateView() });
   });
 
   return router;

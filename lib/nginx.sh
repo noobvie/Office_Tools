@@ -592,6 +592,20 @@ server {
         proxy_read_timeout    1h;
         proxy_send_timeout    1h;
     }
+    # Screen Share signaling — WebSocket upgrade (exact match wins over ^~ /tools-api/)
+    location = /tools-api/share-ws {
+        proxy_pass            http://127.0.0.1:3001/share-ws;
+        include               ${OT_NGINX_SNIPPET_DIR}/limits-tools-api.conf;
+        proxy_http_version    1.1;
+        proxy_set_header      Upgrade           \$http_upgrade;
+        proxy_set_header      Connection        "upgrade";
+        proxy_set_header      Host              \$host;
+        proxy_set_header      X-Real-IP         \$remote_addr;
+        proxy_set_header      X-Forwarded-For   \$remote_addr;
+        proxy_set_header      CF-Connecting-IP  "";
+        proxy_read_timeout    1h;
+        proxy_send_timeout    1h;
+    }
     # Chat Room file uploads/downloads — up to 2 GB, long timeout for slow links
     # (longer prefix wins over ^~ /tools-api/; streamed, unbuffered)
     location ^~ /tools-api/api/chat/ {
@@ -817,6 +831,20 @@ server {
     # Chat Room signaling — WebSocket upgrade (exact match wins over ^~ /tools-api/)
     location = /tools-api/chat-ws {
         proxy_pass            http://127.0.0.1:3001/chat-ws;
+        include               ${OT_NGINX_SNIPPET_DIR}/limits-tools-api.conf;
+        proxy_http_version    1.1;
+        proxy_set_header      Upgrade           \$http_upgrade;
+        proxy_set_header      Connection        "upgrade";
+        proxy_set_header      Host              \$host;
+        proxy_set_header      X-Real-IP         \$remote_addr;
+        proxy_set_header      X-Forwarded-For   \$remote_addr;
+        proxy_set_header      CF-Connecting-IP  "";
+        proxy_read_timeout    1h;
+        proxy_send_timeout    1h;
+    }
+    # Screen Share signaling — WebSocket upgrade (exact match wins over ^~ /tools-api/)
+    location = /tools-api/share-ws {
+        proxy_pass            http://127.0.0.1:3001/share-ws;
         include               ${OT_NGINX_SNIPPET_DIR}/limits-tools-api.conf;
         proxy_http_version    1.1;
         proxy_set_header      Upgrade           \$http_upgrade;

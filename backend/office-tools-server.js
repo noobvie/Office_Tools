@@ -9,6 +9,7 @@
  *   GET      /api/tools/popular  — Top tools by click count
  *   GET      /api/tools/state    — Tools that are not live (routes/tool-state-public.js)
  *   GET/POST /api/reviews/:tool  — Ratings and comments (routes/reviews-public.js)
+ *   GET      /api/donate         — Wallet shown on pages/donate.html (routes/donate-public.js)
  *
  * Network API:
  *   GET /api/resolve, /api/portcheck
@@ -51,6 +52,9 @@ const toolRegistry = require('./lib/tool-registry');
 const { makeToolState } = require('./lib/tool-state');
 const { makeToolStateGate } = require('./lib/tool-state-gate');
 const { makeToolStatePublicRoutes } = require('./routes/tool-state-public');
+const { makeWsRouter, wsReject, wsParse } = require('./lib/ws-common');
+const { roomCode } = require('./lib/room-code');
+const { attachShareSignaling } = require('./lib/screen-share-signaling');
 
 installProcessGuards();
 
@@ -179,6 +183,8 @@ app.get('/api/captcha', _captchaRL.middleware, (_req, res) => {
 });
 // Public ratings and comments + the bot challenge (routes/reviews-mount.js); REVIEW_SECRET keys them.
 app.use(require('./routes/reviews-mount').mountReviews({ db, toolState: _toolState, env: process.env }));
+// The donate page's active wallet, chosen in the admin Settings page.
+app.use(require('./routes/donate-public').makeDonatePublicRoutes({ db }));
 // → null when solved, else the 400 body to send.
 function _captchaFail(body) {
   const r = _captcha.verify(body?.ans, body?.ctoken);
@@ -1799,24 +1805,6 @@ function _dropName() {
 const DROP_JOIN_MISS_PER_CONN = 5;
 const _dropJoinMissRL = makeRateLimiter({ windowMs: 600_000, max: 20 });
 
-// Browser WebSockets always send Origin; both sockets are used only by this site's
-// pages (tools/file-drop, tools/chat-room), so the Origin must be one of CORS_ORIGINS.
-// A missing Origin is refused too — there is no non-browser client of these sockets.
-const _WS_ORIGINS = new Set(CORS_ORIGINS.map(o => o.replace(/\/+$/, '')).filter(Boolean));
-function _wsOriginAllowed(req) {
-  const o = req.headers.origin;
-  return typeof o === 'string' && _WS_ORIGINS.has(o);
-}
-function _wsReject(socket, status) {
-  try { socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); } catch { /* gone */ }
-  try { socket.destroy(); } catch { /* gone */ }
-}
-// A frame must parse to a plain JSON object; anything else is ignored.
-function _wsParse(raw) {
-  let msg;
-  try { msg = JSON.parse(raw); } catch { return null; }
-  return msg && typeof msg === 'object' && !Array.isArray(msg) ? msg : null;
-}
 function _dropPublic(c) { return { id: c.id, name: c.name, device: c.device }; }
 function _dropVisible(c) {
   const seen = new Set();
@@ -1842,31 +1830,13 @@ function _dropLeaveRoom(c) {
   else _dropSyncPeers([...room]);
 }
 
-// ── Shared WebSocket upgrade router ───────────────────────────
-// Node fires EVERY 'upgrade' listener for each upgrade event, so multiple ad-hoc
-// listeners cannot each `socket.destroy()` the paths they don't own — that would
-// kill another route's freshly-upgraded socket. One dispatcher owns the upgrade
-// event and routes by pathname; unknown paths are destroyed exactly once.
-const _wsRoutes = new Map(); // pathname → (req, socket, head) => void
-let _wsRouterInstalled = false;
-function _wsRegister(server, pathname, handler) {
-  _wsRoutes.set(pathname, handler);
-  if (_wsRouterInstalled) return;
-  _wsRouterInstalled = true;
-  server.on('upgrade', (req, socket, head) => {
-    const p = (req.url || '').split('?')[0];
-    const h = _wsRoutes.get(p);
-    if (!h) { socket.destroy(); return; }
-    if (_toolGate.blocksUpgrade(p)) { _wsReject(socket, '503 Service Unavailable'); return; }
-    h(req, socket, head);
-  });
-}
-
-function attachDropSignaling(server) {
+// The upgrade router (one 'upgrade' listener, tool-state 503, Origin check) is
+// lib/ws-common.js; each attach* function registers its path on it.
+function attachDropSignaling(wsRouter) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });
 
-  _wsRegister(server, '/drop-ws', (req, socket, head) => {
-    if (!_wsOriginAllowed(req)) { _wsReject(socket, '403 Forbidden'); return; }
+  wsRouter.register('/drop-ws', (req, socket, head) => {
+    if (!wsRouter.originAllowed(req)) { wsReject(socket, '403 Forbidden'); return; }
     const key = rateKey(clientIp(req));
     const perKey = _dropKeyCount.get(key) || 0;
     if (_dropClients.size >= DROP_MAX_CONN_TOTAL || perKey >= DROP_MAX_CONN_PER_IP) {
@@ -1911,7 +1881,7 @@ function attachDropSignaling(server) {
       if (now - c._msgWindow > 10_000) { c._msgWindow = now; c._msgs = 0; }
       if (++c._msgs > 300) { ws.close(1008, 'rate limit'); return; }
 
-      const msg = _wsParse(raw);
+      const msg = wsParse(raw);
       if (!msg) return;
       switch (msg.type) {
         case 'hello': {
@@ -2051,17 +2021,9 @@ function chatExtBlocked(name) { return CHAT_BLOCKED_EXT.has(chatExtOf(name)); }
 const _chatRooms   = new Map();   // code → room
 const _chatClients = new Set();   // every connected /chat-ws client (joined or not)
 
-// Unguessable 8-char code from an unambiguous alphabet (no 0/O/1/I/L). 32^8 ≈
-// 1.1e12 combinations — not enumerable, unlike a 6-digit File Drop code.
-const _CHAT_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// Unguessable 8-char room code (lib/room-code.js), unique among the open rooms.
 function _chatCode() {
-  let code;
-  do {
-    const bytes = crypto.randomBytes(8);
-    code = '';
-    for (let i = 0; i < 8; i++) code += _CHAT_ALPHABET[bytes[i] % _CHAT_ALPHABET.length];
-  } while (_chatRooms.has(code));
-  return code;
+  return roomCode(code => _chatRooms.has(code));
 }
 
 function _chatSend(c, obj) {
@@ -2156,11 +2118,11 @@ function _chatJoin(c, code) {
   _chatSyncMembers(room);
 }
 
-function attachChatSignaling(server) {
+function attachChatSignaling(wsRouter) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
-  _wsRegister(server, '/chat-ws', (req, socket, head) => {
-    if (!_wsOriginAllowed(req)) { _wsReject(socket, '403 Forbidden'); return; }
+  wsRouter.register('/chat-ws', (req, socket, head) => {
+    if (!wsRouter.originAllowed(req)) { wsReject(socket, '403 Forbidden'); return; }
     const key = rateKey(clientIp(req));
     let perKey = 0;
     for (const c of _chatClients) if (c.key === key) perKey++;
@@ -2186,7 +2148,7 @@ function attachChatSignaling(server) {
       if (now - c._msgWindow > 10_000) { c._msgWindow = now; c._msgs = 0; }
       if (++c._msgs > 240) { ws.close(1008, 'rate limit'); return; }
 
-      const msg = _wsParse(raw);
+      const msg = wsParse(raw);
       if (!msg) return;
       switch (msg.type) {
         case 'create': {
@@ -2402,6 +2364,8 @@ server.on('error', err => {
   console.error('[server] listen failed:', err?.message);
   process.exit(1);
 });
-attachDropSignaling(server);
-attachChatSignaling(server);
+const _wsRouter = makeWsRouter({ server, gate: _toolGate, origins: CORS_ORIGINS });
+attachDropSignaling(_wsRouter);
+attachChatSignaling(_wsRouter);
+attachShareSignaling(_wsRouter);
 module.exports = { app, server };   // test/router-coverage.test.js reads the route table

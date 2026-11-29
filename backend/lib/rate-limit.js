@@ -10,6 +10,8 @@
 //   if (!lim.allow(key)) …                     // inline form with a caller-chosen key
 //   if (lim.blocked(key)) …                    // already over the limit? (does not count)
 //
+// `now` (default Date.now) is the clock; a caller with an injected clock passes its own.
+//
 // The middleware keys on rateKey(clientIp(req)) (lib/client-ip.js): the visitor's IPv4
 // address, or the /64 of an IPv6 one. Inline callers pass a key built the same way.
 //
@@ -24,10 +26,10 @@ const { clientIp, rateKey } = require('./client-ip');
 
 const DEFAULT_MAX_KEYS = 50_000;
 
-function makeRateLimiter({ windowMs, max, message = 'Rate limit exceeded. Please wait.', maxKeys = DEFAULT_MAX_KEYS }) {
+function makeRateLimiter({ windowMs, max, message = 'Rate limit exceeded. Please wait.', maxKeys = DEFAULT_MAX_KEYS, now: clock = Date.now }) {
   const map = new Map();
 
-  function sweep(now = Date.now()) {
+  function sweep(now = clock()) {
     for (const [k, v] of map) if (now > v.resetAt) map.delete(k);
   }
   // Prune expired buckets every 5 min; unref'd so it never keeps the process (or a test) alive.
@@ -36,7 +38,7 @@ function makeRateLimiter({ windowMs, max, message = 'Rate limit exceeded. Please
 
   function allow(key) {
     const k = String(key || 'unknown');
-    const now = Date.now();
+    const now = clock();
     let e = map.get(k);
     if (e && now > e.resetAt) e = null;
     if (!e) {
@@ -53,7 +55,7 @@ function makeRateLimiter({ windowMs, max, message = 'Rate limit exceeded. Please
 
   function blocked(key) {
     const e = map.get(String(key || 'unknown'));
-    return !!e && Date.now() <= e.resetAt && e.count >= max;
+    return !!e && clock() <= e.resetAt && e.count >= max;
   }
 
   function middleware(req, res, next) {

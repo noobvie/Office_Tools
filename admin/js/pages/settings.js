@@ -1,9 +1,11 @@
-// Settings page: the bot check of each form and the network gate of this admin.
+// Settings page: the bot check of each form, the network gate of this admin, and the donate wallet.
 //   Bot check   one provider per surface, one proof-of-work difficulty. The Turnstile keys stay in
 //               the backend .env: this page only learns whether they are set.
 //   Network     the trusted subnets and the allowed countries. The server refuses a list that would
 //               not admit THIS request, so the page cannot lock you out; ranges wider than /16 (IPv4)
 //               or /32 (IPv6) can only be added from the server (deploy menu or the CLI's --force).
+//   Donate      a list of saved Grin wallets; the one marked "show" is what pages/donate.html
+//               displays under "Send Grin" (public GET /api/donate, cached 60 s).
 
 import { api, errorText } from '../api.js';
 import { h, fill } from '../ui.js';
@@ -106,6 +108,56 @@ export async function render(root) {
     fill(gateOut, h('div', { class: 'ota-msg ok' }, 'Saved. It applies to the next request.'), messages('warn', r.data.warnings));
   }
 
+  // ---- donate wallet ----
+  const donateOut = h('div');
+  const walletRows = h('div');
+  const donateSave = h('button', { type: 'button', class: 'btn btn-primary', onclick: saveDonate }, 'Save donate wallet');
+  const addWallet = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => { wallets.push({ label: '', address: '' }); if (wallets.length === 1) active = 0; paintDonate(); } }, 'Add wallet');
+  let wallets = [];
+  let active = 0;
+
+  function paintDonate() {
+    addWallet.disabled = wallets.length >= (data.donate.maxWallets || 10);
+    if (!wallets.length) {
+      fill(walletRows, h('div', { class: 'hint' }, 'No wallet saved: the donate page shows the address from js/config.js. Add one to switch it from here.'));
+      return;
+    }
+    fill(walletRows, wallets.map((w, i) => {
+      const radio = h('input', { type: 'radio', name: 'donate-active', 'aria-label': `Show wallet ${i + 1} on the donate page`, checked: i === active, onchange: () => { active = i; } });
+      const label = h('input', { type: 'text', value: w.label, maxlength: 40, placeholder: 'Label (e.g. Main wallet)', 'aria-label': `Wallet ${i + 1} label`, oninput: e => { w.label = e.target.value; } });
+      const addr = h('input', { type: 'text', class: 'ota-addr', value: w.address, placeholder: 'grin1…', spellcheck: 'false', autocomplete: 'off', 'aria-label': `Wallet ${i + 1} address`, oninput: e => { w.address = e.target.value; } });
+      const del = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', 'aria-label': `Remove wallet ${i + 1}`, onclick: () => {
+        wallets.splice(i, 1);
+        if (active === i) active = 0; else if (active > i) active -= 1;
+        paintDonate();
+      } }, 'Remove');
+      return h('div', { class: 'ota-wallet' }, radio, label, addr, del);
+    }));
+  }
+
+  async function saveDonate() {
+    donateSave.disabled = true;
+    const r = await api('/settings/donate', { method: 'PUT', body: { wallets: wallets.map(w => ({ label: w.label.trim(), address: w.address.trim() })), active } });
+    donateSave.disabled = false;
+    if (!r.ok) {
+      const errs = Array.isArray(r.data.errors) && r.data.errors.length ? r.data.errors : [errorText(r)];
+      fill(donateOut, messages('err', errs));
+      return;
+    }
+    loadDonate(r.data.donate);
+    const shown = wallets[active];
+    fill(donateOut, h('div', { class: 'ota-msg ok' }, shown
+      ? ['Saved. The donate page shows ', h('b', null, shown.label), ' within a minute.']
+      : 'Saved. No wallet left: the donate page falls back to the address in js/config.js.'));
+  }
+
+  function loadDonate(d) {
+    data.donate = d;
+    wallets = d.wallets.map(w => ({ ...w }));
+    active = d.active;
+    paintDonate();
+  }
+
   root.append(h('h1', null, 'Settings'),
     h('section', { class: 'ota-card' },
       h('h2', null, 'Bot check'),
@@ -125,13 +177,20 @@ export async function render(root) {
         h('div', { class: 'ota-chips' },
           h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => append(countries, data.you.country) }, 'Add my country'))),
       h('p', { class: 'hint ota-pad' }, 'Ranges wider than a /16 (IPv4) or /32 (IPv6) are refused here; add one from the server with the CLI\'s --force if you really mean it. A list that would not admit you is refused.'),
-      gateOut, h('div', { class: 'foot' }, gateSave)));
+      gateOut, h('div', { class: 'foot' }, gateSave)),
+    h('section', { class: 'ota-card' },
+      h('h2', null, 'Donate wallet'),
+      h('p', { class: 'hint ota-pad' }, 'The Grin address shown under "Send Grin" on the donate page. Keep several here and pick the one to show; mainnet addresses only (grin1…, 63 characters).'),
+      walletRows,
+      h('div', { class: 'ota-chips' }, addWallet),
+      donateOut, h('div', { class: 'foot' }, donateSave)));
 
   const r = await api('/settings');
   if (!r.ok) { fill(root, h('h1', null, 'Settings'), h('div', { class: 'ota-msg err' }, errorText(r))); return; }
   data = r.data;
   paintBot();
   paintGate();
+  loadDonate(data.donate || { wallets: [], active: 0, maxWallets: 10 });
   fill(root.querySelector('#turnstile-state'), h('label', null, 'Cloudflare Turnstile keys'),
     h('div', { class: 'hint' }, data.bot.turnstile.configured
       ? 'Set (TURNSTILE_SITE_KEY and TURNSTILE_SECRET in the backend .env). The keys are never shown here.'

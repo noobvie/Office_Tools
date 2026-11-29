@@ -97,14 +97,21 @@ test('every row names a route the server has; no route is both mapped and shared
   const stale = [...Object.keys(ROUTES), ...SHARED_INFRA].filter(k => !k.startsWith('WS ') && !have.has(k));
   assert.deepEqual(stale, [], `rows for routes the server no longer has: ${stale.join(', ')}`);
   assert.deepEqual(SHARED_INFRA.filter(k => k in ROUTES), []);
-  const src = fs.readFileSync(path.join(BACKEND, 'office-tools-server.js'), 'utf8');
+  // WebSocket paths are registered on the lib/ws-common.js router, by the server itself or
+  // by a lib whose attach function the server calls.
+  const libDir = path.join(BACKEND, 'lib');
+  const src = [path.join(BACKEND, 'office-tools-server.js'),
+    ...fs.readdirSync(libDir).filter(n => n.endsWith('.js')).map(n => path.join(libDir, n))]
+    .map(p => fs.readFileSync(p, 'utf8')).join('\n');
   for (const k of Object.keys(ROUTES).filter(r => r.startsWith('WS '))) {
-    assert.ok(src.includes(`_wsRegister(server, '${k.slice(3)}'`), `${k} is a WebSocket path of the server`);
+    assert.ok(src.includes(`.register('${k.slice(3)}'`), `${k} is a WebSocket path of the server`);
   }
 });
 
-test('every tool in a row is a live (non-draft) registry tool', () => {
-  const ids = toolRegistry.ids(toolRegistry.loadFromFile(path.join(REPO, 'js', 'common.js')));
+// A draft tool may own a row: the gate serves a draft as hidden, so its endpoints answer 503
+// until the tool is released, and the row is what lets the gate find them.
+test('every tool in a row is a registry tool (draft or released)', () => {
+  const ids = toolRegistry.ids(toolRegistry.loadFromFile(path.join(REPO, 'js', 'common.js')), { drafts: true });
   for (const [k, tools] of Object.entries(ROUTES)) {
     assert.ok(Array.isArray(tools) && tools.length, `${k}: at least one tool`);
     for (const t of tools) assert.ok(ids.has(t), `${k}: "${t}" is not a registry tool id`);
@@ -131,7 +138,7 @@ test('no middleware is mounted on a path, and the root middleware above the gate
 const CALL_RES = [
   /(?<![\w.])\/api\/[A-Za-z0-9_/.:-]*/g,
   /(?<![\w.])\/ip(?=[`'"?])/g,
-  /(?<![\w.])\/(?:drop|chat)-ws\b/g,
+  /(?<![\w.])\/(?:drop|chat|share)-ws\b/g,
 ];
 
 function routeRegex(p) {

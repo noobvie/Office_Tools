@@ -337,6 +337,54 @@
       box-shadow: 0 4px 14px var(--gy-glow-s);
     }
 
+    /* ── Join us (business-card style, full width under the two action cards) ── */
+    .g-vcard {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 1.5rem 1.75rem;
+      align-items: start;
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-left: 6px solid var(--gy);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      transition: transform .22s, box-shadow .22s;
+    }
+    .g-vcard:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+    .g-vcard-avatar { width: 84px; height: 84px; filter: drop-shadow(0 0 14px var(--gy-glow)); }
+    .g-vcard h3 { font-size: 1.3rem; font-weight: 900; color: var(--text); margin: 0 0 .15rem; }
+    .g-vcard-role {
+      font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .14em;
+      color: var(--gy-ink); margin-bottom: .9rem;
+    }
+    .g-vcard p { font-size: .9rem; color: var(--text-muted); line-height: 1.7; margin: 0 0 1rem; }
+    .g-vcard p strong { color: var(--text); }
+    .g-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.25rem; }
+    .g-chip {
+      font-size: .78rem; font-weight: 700; color: var(--text);
+      background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: 50px; padding: .3rem .8rem;
+    }
+    .g-vcard-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .6rem; }
+    .g-vlink {
+      display: flex; align-items: center; gap: .6rem;
+      padding: .7rem .9rem; border: 1.5px solid var(--border); border-radius: var(--radius);
+      background: var(--bg-secondary); color: var(--text); text-decoration: none;
+      transition: border-color .15s, transform .15s;
+    }
+    .g-vlink:hover { border-color: var(--gy-ink); transform: translateY(-2px); }
+    .g-vlink-icon { font-size: 1.25rem; flex-shrink: 0; }
+    .g-vlink b { display: block; font-size: .88rem; }
+    .g-vlink small { display: block; font-size: .74rem; color: var(--text-muted); }
+
+    @media (max-width: 560px) {
+      .g-vcard { grid-template-columns: minmax(0, 1fr); text-align: center; }
+      .g-vcard-avatar { margin: 0 auto; }
+      .g-chips { justify-content: center; }
+      .g-vlink { text-align: left; }
+    }
+
     /* ── Tech specs ── */
     .g-specs {
       display: grid;
@@ -581,6 +629,46 @@
       </a>
     </div>
 
+    <!-- Join -->
+    <div class="g-vcard">
+      <svg class="g-vcard-avatar" viewBox="0 0 191 191" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="95.5" cy="95.5" r="95.5" fill="#100800"/>
+        <circle fill="#FEF102" cx="95.3" cy="95.5" r="85.3"/>
+        <path fill="#000" d="M135.7,63.5c-2-4.6-3.9-13.6-9.1-15.6c-6.7-2.6-10.9,14.3-11.9,18.6h-1c-1.7-7.3-4-17.7-12-20c-3.7,15.6,3.9,32.5,11,46c7.6-3.6,11.3-15,12-23h1l8,24c6.4-1.8,8.7-8.2,11-14c5-12.4,9.2-27.7,6-41C141.1,41.2,138.2,55,135.7,63.5 M39.7,95.5c8.6-4.1,12.7-17.1,14-26h1c1,4.3,3.7,15.4,9.1,16.1c6.8,0.9,10.4-14.3,10.9-19.1h1c2.2,7.5,4.5,17.3,12,21c2.8-11.7-0.5-24.1-4.8-35c-1.1-2.8-3.3-10.4-7.2-10.4c-6.3,0-9.9,16.7-11,21.4h-1l-8-24C41.6,46.2,34,82,39.7,95.5 M24.7,107.5c10.4,45.6,58.6,71.4,102,52.1c15.8-7,28.3-19.5,35.5-35.1c1.9-4,5.5-11.4,3.4-16.7c-2.1-5.3-22.8,3.4-27.9,5.6c-0.7,0.3-1.2,1-1.4,1.8c-0.3,2.2,1.2,4.3,3.4,4.6c0.1,0,0.2,0,0.3,0l8.7,0.7c-15.7,30.4-58.1,43.8-88,19.5C54,134.6,48,128.2,44,120.5c-1.9-3.7-3.7-8.4-7-11C33.8,107.1,29,106.3,24.7,107.5L24.7,107.5z"/>
+      </svg>
+      <div>
+        <h3>🤝 Join us</h3>
+        <div class="g-vcard-role">Grin community · open to everyone</div>
+        <p>
+          Grin has no company and no marketing budget. It grows because people bring what they are good at.
+          <strong>You don't need to write code</strong> — artists, storytellers and builders of every kind are welcome.
+        </p>
+        <div class="g-chips">
+          <span class="g-chip">🎨 Artists</span>
+          <span class="g-chip">✏️ Designers</span>
+          <span class="g-chip">📣 Marketing</span>
+          <span class="g-chip">🎬 Video creators</span>
+          <span class="g-chip">🤖 AI builders</span>
+          <span class="g-chip">✍️ Writers</span>
+          <span class="g-chip">🌐 Translators</span>
+          <span class="g-chip">💻 Developers</span>
+          <span class="g-chip">⛏️ Miners</span>
+          <span class="g-chip">🖥️ Node runners</span>
+        </div>
+        <div class="g-vcard-links">
+          <a class="g-vlink" href="https://grin.mw" target="_blank" rel="noopener">
+            <span class="g-vlink-icon">🌍</span><span><b>Website</b><small>grin.mw</small></span>
+          </a>
+          <a class="g-vlink" href="https://forum.grin.mw" target="_blank" rel="noopener">
+            <span class="g-vlink-icon">💬</span><span><b>Forum</b><small>forum.grin.mw</small></span>
+          </a>
+          <a class="g-vlink" href="https://t.me/grinprivacy" target="_blank" rel="noopener">
+            <span class="g-vlink-icon">✈️</span><span><b>Telegram</b><small>t.me/grinprivacy</small></span>
+          </a>
+        </div>
+      </div>
+    </div>
+
   </div>
 </section>
 
@@ -618,18 +706,31 @@
 <script src="../js/config.js"></script>
 <script src="../js/common.js"></script>
 <script>
-  const GRIN_ADDR = window.OT_CONFIG?.GRIN_ADDRESS || '';
-  const addrBox   = document.getElementById('grinAddr');
+  // The wallet is chosen in the admin (Settings → Donate wallet) and served by GET /api/donate.
+  // When none is saved, or the API cannot be reached, the static GRIN_ADDRESS in js/config.js is shown.
+  const ADDR_RE  = /^grin1[02-9ac-hj-np-z]{58}$/;
+  const addrBox  = document.getElementById('grinAddr');
+  const copyBtn  = document.getElementById('copyAddrBtn');
+  let grinAddr   = '';
 
-  addrBox.textContent = GRIN_ADDR || 'Address unavailable';
+  function showAddr(a) {
+    grinAddr = ADDR_RE.test(a || '') ? a : '';
+    addrBox.textContent = grinAddr || 'Address unavailable';
+  }
 
-  document.getElementById('copyAddrBtn').addEventListener('click', () => {
-    if (GRIN_ADDR) copyText(GRIN_ADDR, document.getElementById('copyAddrBtn'));
-  });
+  (async () => {
+    const fallback = window.OT_CONFIG?.GRIN_ADDRESS || '';
+    try {
+      const r = await fetch(otApiBase() + '/api/donate', { headers: { Accept: 'application/json' } });
+      const j = r.ok ? await r.json() : null;
+      showAddr(j?.address || fallback);
+    } catch {
+      showAddr(fallback);
+    }
+  })();
 
-  addrBox.addEventListener('click', () => {
-    if (GRIN_ADDR) copyText(GRIN_ADDR, document.getElementById('copyAddrBtn'));
-  });
+  copyBtn.addEventListener('click', () => { if (grinAddr) copyText(grinAddr, copyBtn); });
+  addrBox.addEventListener('click', () => { if (grinAddr) copyText(grinAddr, copyBtn); });
 
   // Scroll reveal
   const obs = new IntersectionObserver(entries => {

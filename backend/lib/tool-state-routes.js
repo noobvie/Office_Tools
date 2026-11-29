@@ -6,7 +6,7 @@
 //
 // Keys are "METHOD path" with the path exactly as office-tools-server.js registers it;
 // "WS path" is a WebSocket upgrade path. Built from the API paths each tools/<id>/ page
-// calls (grep for /api/, /ip, /drop-ws, /chat-ws); test/router-coverage.test.js fails when
+// calls (grep for /api/, /ip, /drop-ws, /chat-ws, /share-ws); test/router-coverage.test.js fails when
 // a route of the server is in neither list, when a row names a route the server no longer
 // has, or when a tool page calls an endpoint whose row does not list it.
 //
@@ -20,9 +20,10 @@ const ROUTES = {
   'POST /api/tools/f':                       ['file-share'],
   'GET /api/tools/f/:code':                  ['file-share'],
   'GET /api/tools/f/:code/download':         ['file-share'],
-  'GET /api/tools/turn':                     ['file-drop', 'webrtc-ice-test'],
+  'GET /api/tools/turn':                     ['file-drop', 'webrtc-ice-test', 'screen-share'],
   'WS /drop-ws':                             ['file-drop'],
   'WS /chat-ws':                             ['chat-room'],
+  'WS /share-ws':                            ['screen-share'],
   'POST /api/chat/:code/upload':             ['chat-room'],
   'GET /api/chat/:code/file/:id':            ['chat-room'],
 
@@ -76,6 +77,7 @@ const SHARED_INFRA = [
   'POST /api/reviews/:tool',
   'POST /api/reviews/:tool/:id/report',
   'GET /api/bot/challenge',
+  'GET /api/donate',          // the wallet on pages/donate.html (not a tool page)
   // Resolves a short link for the /s/<code> redirect page. Links already handed out keep
   // working in every state of the url-shortener; only creating new ones (POST /api/tools/s)
   // is gated.
