@@ -151,9 +151,11 @@ const upload = multer({
 
 // ── Middleware ────────────────────────────────────────────────
 app.use(cors({ origin: CORS_ORIGINS, methods: ['GET','POST','DELETE'], allowedHeaders: ['Content-Type'] }));
-// The temp-inbox ingest route parses its own (larger) body after checking its secret.
+// The temp-inbox ingest route parses its own (larger) body after checking its secret; the
+// speed-test upload is a raw stream the handler counts, never a body to parse.
 const _jsonDefault = express.json();
-app.use((req, res, next) => (req.path === '/api/email/inbox/ingest' ? next() : _jsonDefault(req, res, next)));
+const _JSON_SKIP = new Set(['/api/email/inbox/ingest', '/api/speed/up']);
+app.use((req, res, next) => (_JSON_SKIP.has(req.path) ? next() : _jsonDefault(req, res, next)));
 // Tool states (lib/tool-state.js): every endpoint of a tool that is not live answers here
 // (lib/tool-state-routes.js), and nginx sends such a tool's page to /internal/tool-page/.
 const _TOOLS_DIR = toolRegistry.findToolsDir(toolRegistry.defaultToolsDirs());
@@ -1146,6 +1148,30 @@ app.get(['/ip', '/api/ip'], publicCors, (req, res) => {
   }
   res.type('text/plain').send(ip);
 });
+
+// ── Internet Speed Test (tools/speed-test) ────────────────────
+//
+//   GET  /api/speed/ping           204, for round-trip time and jitter
+//   GET  /api/speed/down?bytes=N   N random bytes (64 KiB–32 MiB, default 4 MiB); HEAD = headers only
+//   POST /api/speed/up             application/octet-stream body ≤ 32 MiB → { bytes, ms }
+//
+// Handlers, admission and budgets are in lib/speed-test.js. The SPEED_* env values are
+// clamped so a typo cannot open the box up: per-IP open streams (SPEED_MAX_PER_IP), all
+// open streams (SPEED_MAX_STREAMS), and the hourly data budgets in MiB per IP
+// (SPEED_IP_MB_PER_HOUR) and box-wide (SPEED_GLOBAL_MB_PER_HOUR). Nothing is logged or stored.
+const { makeSpeedTest } = require('./lib/speed-test');
+const _speedEnv = (name, def, lo, hi) => Math.min(hi, Math.max(lo, parseInt(process.env[name], 10) || def));
+const _speed = makeSpeedTest({
+  maxStreams:      _speedEnv('SPEED_MAX_STREAMS', 32, 1, 256),
+  maxPerKey:       _speedEnv('SPEED_MAX_PER_IP', 8, 1, 32),
+  ipMbPerHour:     _speedEnv('SPEED_IP_MB_PER_HOUR', 5000, 100, 100_000),
+  globalMbPerHour: _speedEnv('SPEED_GLOBAL_MB_PER_HOUR', 50_000, 1000, 10_000_000),
+});
+const _speedPingRL = makeRateLimiter({ windowMs: 60_000, max: 120, message: 'Too many speed-test pings. Please wait a minute.' });
+const _speedXferRL = makeRateLimiter({ windowMs: 60_000, max: 240, message: 'Too many speed-test requests. Please wait a minute.' });
+app.get('/api/speed/ping', _speedPingRL.middleware, _speed.ping);
+app.get('/api/speed/down', _speedXferRL.middleware, _speed.down);   // Express routes HEAD here too
+app.post('/api/speed/up',  _speedXferRL.middleware, _speed.up);
 
 // ── Web Proxy & Website Status ────────────────────────────────
 //

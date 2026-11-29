@@ -4,20 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <title>CSV ↔ JSON Converter — Office Tools</title>
-  <meta name="description" content="Convert CSV files to JSON and JSON arrays to CSV instantly online. Preview data in a table, paste content or upload a file, then download the converted output.">
-  <meta name="keywords" content="CSV to JSON, JSON to CSV, CSV JSON converter, convert CSV online, parse CSV, data converter, spreadsheet to JSON">
+  <title>CSV ↔ JSON ↔ Excel Converter — Office Tools</title>
+  <meta name="description" content="Convert CSV, JSON and Excel (.xlsx, .xls, .ods) in your browser: pick a sheet, preview it as a table, export CSV or JSON, or download CSV/JSON as an .xlsx workbook. Nothing is uploaded.">
+  <meta name="keywords" content="CSV to JSON, JSON to CSV, CSV JSON converter, convert CSV online, parse CSV, data converter, spreadsheet to JSON, Excel to CSV, Excel to JSON, xlsx to csv, xlsx to json, CSV to Excel, JSON to Excel, xls converter, ods converter">
   <meta name="robots" content="index, follow">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Office Tools">
-  <meta property="og:title" content="Free CSV to JSON Converter — And JSON to CSV Online">
-  <meta property="og:description" content="Convert CSV files to JSON and JSON arrays to CSV instantly online. Preview data in a table, paste content or upload a file, then download the converted output.">
+  <meta property="og:title" content="Free CSV ↔ JSON ↔ Excel Converter — xlsx, xls, ods">
+  <meta property="og:description" content="Convert CSV, JSON and Excel (.xlsx, .xls, .ods) in your browser: pick a sheet, preview it as a table, export CSV or JSON, or download CSV/JSON as an .xlsx workbook. Nothing is uploaded.">
   <meta property="og:url" content="https://tools.grin.money/tools/csv-json/">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Free CSV to JSON Converter — And JSON to CSV Online">
-  <meta name="twitter:description" content="Convert CSV files to JSON and JSON arrays to CSV instantly online. Preview data in a table, paste content or upload a file, then download the converted output.">
+  <meta name="twitter:title" content="Free CSV ↔ JSON ↔ Excel Converter — xlsx, xls, ods">
+  <meta name="twitter:description" content="Convert CSV, JSON and Excel (.xlsx, .xls, .ods) in your browser: pick a sheet, preview it as a table, export CSV or JSON, or download CSV/JSON as an .xlsx workbook. Nothing is uploaded.">
   <link rel="canonical" href="https://tools.grin.money/tools/csv-json/">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CSV to JSON Converter","description":"Convert CSV files to JSON and JSON arrays to CSV instantly online. Preview data in a table, paste content or upload a file, then download the converted output.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/csv-json/"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CSV ↔ JSON ↔ Excel Converter","description":"Convert CSV, JSON and Excel (.xlsx, .xls, .ods) in your browser: pick a sheet, preview it as a table, export CSV or JSON, or download CSV/JSON as an .xlsx workbook. Nothing is uploaded.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["CSV to JSON / JSONL","JSON to CSV","Excel (.xlsx/.xls/.ods) to CSV or JSON with sheet picker","CSV or JSON to .xlsx","Table preview","Formula-injection-safe CSV export"],"url":"https://tools.grin.money/tools/csv-json/"}</script>
   <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
   <link rel="stylesheet" href="../../css/style.css">
   <style>
@@ -67,13 +67,32 @@
     }
     .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
     .drop-zone input[type=file] { display: none; }
+
+    .tool-msg { font-size: .82rem; margin-top: .5rem; color: var(--text-muted); min-height: 1.1em; }
+    .tool-msg.err { color: var(--danger); }
+    .opts-row { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+    .opts-row .checkbox-row { margin: 0; }
+    .checkbox-row input { flex-shrink: 0; }
+    #xlsxControls .form-row .form-group { margin-bottom: 0; }   /* the grid gap already spaces the fields */
+
+    /* Touch: buttons and tabs at least 44px tall, a checkbox's whole label row is its hit area,
+       and fields use 16px text so iOS does not zoom the page on focus. */
+    @media (pointer: coarse) {
+      .btn, .tab-btn { min-height: 44px; }
+      .copy-btn { min-width: 44px; min-height: 36px; }
+      .checkbox-row { min-height: 44px; }
+      .checkbox-row input { width: 1.2rem; height: 1.2rem; }
+      .checkbox-row label { flex: 1; padding: .6rem 0; }
+      select, textarea { font-size: 16px; }
+      .io-layout textarea { font-size: 16px; }
+    }
   </style>
 </head>
 <body>
 
 <header class="site-header">
   <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
-  <span class="header-tool-name">CSV ↔ JSON Converter</span>
+  <span class="header-tool-name">CSV ↔ JSON ↔ Excel</span>
   <div class="header-actions">
     <button class="theme-toggle" id="themeToggle"></button>
   </div>
@@ -81,20 +100,22 @@
 
 <main class="tool-main" style="max-width:1100px">
   <div class="tool-header">
-    <h1>📊 CSV ↔ JSON Converter</h1>
-    <p>Convert between CSV and JSON formats with table preview and file upload.</p>
+    <h1>📊 CSV ↔ JSON ↔ Excel Converter</h1>
+    <p>Convert between CSV, JSON and Excel (.xlsx, .xls, .ods) with table preview and file upload. Everything runs in your browser.</p>
   </div>
 
 <section class="tool-about">
-  <h2>About CSV &harr; JSON Converter</h2>
+  <h2>About CSV &harr; JSON &harr; Excel Converter</h2>
   <p><strong>CSV and JSON</strong> are the two most common data formats you'll run into when working with spreadsheets, APIs, and databases. This tool converts between them instantly &mdash; paste a CSV and get clean structured JSON, or paste JSON and get a formatted CSV ready to open in Excel or Google Sheets. A <strong>table preview</strong> lets you visually verify the data looks right before downloading.</p>
   <p>File uploads are supported too, so you can drag in a <code>.csv</code> or <code>.json</code> file directly. Perfect for <strong>data migration, API response inspection, import/export workflows</strong>, and any situation where you need to move data between tools that use different formats. Clean, fast, and no server involved.</p>
+  <p><strong>Excel files</strong> work too: drop an <code>.xlsx</code>, <code>.xlsm</code>, <code>.xls</code> or <code>.ods</code> workbook on the Excel tab (or on the CSV drop zone, which recognises it by its contents), pick a sheet, preview it and export it as CSV or JSON. Cells are exported as Excel displays them, except dates, which always come out as <code>yyyy-mm-dd</code> (plus the time when there is one); every JSON value from a workbook is text. Going the other way, CSV and JSON can be downloaded as an <code>.xlsx</code> workbook; text such as <code>=1+1</code> stays text and is never turned into a formula. The spreadsheet library (SheetJS) is fetched only when you open an Excel file or download an .xlsx, from a public CDN with an integrity check; your data is never uploaded. CSV output can escape cells that start with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code>, so a spreadsheet opening the file cannot run them as formulas.</p>
 </section>
 
   <div class="card" data-tabs style="padding:.75rem">
     <div class="tabs">
       <button class="tab-btn active" data-tab="csvToJson">CSV → JSON</button>
       <button class="tab-btn" data-tab="jsonToCsv">JSON → CSV</button>
+      <button class="tab-btn" data-tab="excelTab">Excel → CSV / JSON</button>
     </div>
 
     <!-- CSV → JSON -->
@@ -118,13 +139,13 @@
           </select>
         </div>
         <div style="display:flex;align-items:flex-end;gap:.4rem">
-          <label class="checkbox-row" style="margin:0"><input type="checkbox" id="hasHeader" checked><label for="hasHeader">First row is header</label></label>
+          <div class="checkbox-row" style="margin:0"><input type="checkbox" id="hasHeader" checked><label for="hasHeader">First row is header</label></div>
         </div>
       </div>
 
       <div class="drop-zone" id="csvDropZone">
         📂 Drop CSV file here or <strong>click to browse</strong>
-        <input type="file" id="csvFileInput" accept=".csv,.tsv,.txt">
+        <input type="file" id="csvFileInput" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods">
       </div>
 
       <div class="io-layout mt-2">
@@ -142,7 +163,9 @@
         <button class="btn btn-primary" id="csvToJsonBtn">Convert →</button>
         <button class="btn btn-secondary btn-sm" id="csvSampleBtn">Load Sample</button>
         <button class="btn btn-secondary btn-sm" id="downloadJsonBtn" style="display:none">Download JSON</button>
+        <button class="btn btn-secondary btn-sm" id="csvToXlsxBtn" style="display:none">Download .xlsx</button>
       </div>
+      <div class="tool-msg" id="csvMsg" role="status"></div>
 
       <div id="csvPreviewWrap" class="hidden mt-2">
         <div class="flex-between" style="margin-bottom:.5rem">
@@ -165,7 +188,7 @@
             <option value="|">| Pipe</option>
           </select>
         </div>
-        <label class="checkbox-row" style="margin-bottom:1rem"><input type="checkbox" id="includeHeader" checked><label for="includeHeader">Include header row</label></label>
+        <div class="checkbox-row" style="margin-bottom:1rem"><input type="checkbox" id="includeHeader" checked><label for="includeHeader">Include header row</label></div>
       </div>
 
       <div class="io-layout">
@@ -183,7 +206,9 @@
         <button class="btn btn-primary" id="jsonToCsvBtn">Convert →</button>
         <button class="btn btn-secondary btn-sm" id="jsonSampleBtn">Load Sample</button>
         <button class="btn btn-secondary btn-sm" id="downloadCsvBtn" style="display:none">Download CSV</button>
+        <button class="btn btn-secondary btn-sm" id="jsonToXlsxBtn" style="display:none">Download .xlsx</button>
       </div>
+      <div class="tool-msg" id="jsonMsg" role="status"></div>
 
       <div id="jsonPreviewWrap" class="hidden mt-2">
         <div class="flex-between" style="margin-bottom:.5rem">
@@ -193,6 +218,52 @@
         <div class="table-wrap" id="jsonTableWrap"></div>
       </div>
     </div>
+
+    <!-- Excel → CSV / JSON -->
+    <div class="tab-pane" id="excelTab">
+      <div class="drop-zone" id="xlsxDropZone">
+        📗 Drop an Excel file (.xlsx, .xlsm, .xls, .ods) here or <strong>click to browse</strong>
+        <input type="file" id="xlsxFileInput" accept=".xlsx,.xlsm,.xls,.ods">
+      </div>
+      <div class="tool-msg" id="xlsxStatus" role="status"></div>
+
+      <div id="xlsxControls" class="hidden mt-2">
+        <div class="text-muted" style="font-size:.85rem;margin-bottom:.5rem" id="xlsxInfo"></div>
+        <div class="form-row" style="align-items:end">
+          <div class="form-group">
+            <label for="xlsxSheet">Sheet</label>
+            <select id="xlsxSheet"></select>
+          </div>
+          <div class="form-group">
+            <label for="xlsxDelim">CSV delimiter</label>
+            <select id="xlsxDelim">
+              <option value=",">,  Comma</option>
+              <option value=";">; Semicolon</option>
+              <option value="&#9;">⇥ Tab</option>
+              <option value="|">| Pipe</option>
+            </select>
+          </div>
+          <div class="checkbox-row" style="margin-bottom:1rem"><input type="checkbox" id="xlsxHeader" checked><label for="xlsxHeader">First row is header</label></div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="xlsxToCsvBtn">Download CSV</button>
+          <button class="btn btn-primary" id="xlsxToJsonBtn">Download JSON</button>
+          <button class="btn btn-secondary btn-sm" id="xlsxSendBtn">Send to CSV → JSON</button>
+        </div>
+        <div class="mt-2">
+          <div class="flex-between" style="margin-bottom:.5rem">
+            <strong style="font-size:.88rem">Table Preview</strong>
+            <span class="text-muted" style="font-size:.78rem" id="xlsxStats"></span>
+          </div>
+          <div class="table-wrap" id="xlsxTableWrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="opts-row">
+      <div class="checkbox-row"><input type="checkbox" id="guardFormulas" checked><label for="guardFormulas">Escape spreadsheet formulas (= + - @) in CSV output</label></div>
+      <div class="checkbox-row"><input type="checkbox" id="addBom"><label for="addBom">Add UTF-8 BOM to downloaded CSV (for Excel)</label></div>
+    </div>
   </div>
 
 <div class="page-tags">
@@ -201,13 +272,484 @@
   <span class="page-tag">parse CSV</span>
   <span class="page-tag">spreadsheet convert</span>
   <span class="page-tag">data format</span>
+  <span class="page-tag">Excel to CSV</span>
+  <span class="page-tag">xlsx to JSON</span>
+  <span class="page-tag">CSV to Excel</span>
 </div>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js" crossorigin="anonymous" integrity="sha384-D/t0ZMqQW31H3az8ktEiNb39wyKnS82iFY52QPACM+IjKW3jDUhyIgh2PApRqJZs"></script>
 <script src="../../js/common.js"></script>
 <script>
-// File drop zone
+/* Pure helpers (no DOM): zip pre-check, file sniffing and table building. */
+const XLSX_URL = 'https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js';
+const XLSX_SRI = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const WARN_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_SHEET_CELLS = 5000000;
+const ZIP_MAX_ENTRIES = 10000;
+const ZIP_MAX_UNCOMPRESSED = 300 * 1024 * 1024;
+const ZIP_MAX_RATIO = 100;
+const ZIP_RATIO_FLOOR = 1024 * 1024;   // below 1 MiB expanded nothing can exhaust memory, so a high ratio is not a signal
+const XLSX_MAX_ROWS = 1048576;
+const XLSX_MAX_COLS = 16384;
+const XLSX_MAX_CELL_CHARS = 32767;
+
+// Escapes every cell that opens with = @ TAB CR LF, and a + or - cell unless the rest is only a number
+// ("-5", "+3.2", "-.5", "-1e5", "-1,234.50", "-1.234,56", "-25%"): digits and separators with an exponent
+// only after a digit can name no function and no cell, so Excel reads them as numbers, never as a formula.
+// No `.*$` tail on purpose: PapaParse's default pattern cannot match a value that contains a line break.
+const FORMULA_RE = /^(?:[=@\t\r\n]|[+-](?!\.?\d(?:[\d.,]*\d)?(?:[eE][+-]?\d+)?%?$))/;
+
+// 'zip' (xlsx/xlsm/xlsb/ods), 'cfb' (xls and encrypted OOXML) or 'text'.
+function detectKind(b) {
+  if (b.length >= 4 && b[0] === 0x50 && b[1] === 0x4B && b[2] === 0x03 && b[3] === 0x04) return 'zip';
+  if (b.length >= 4 && b[0] === 0xD0 && b[1] === 0xCF && b[2] === 0x11 && b[3] === 0xE0) return 'cfb';
+  return 'text';
+}
+
+// Reads only the zip central directory, so nothing is inflated before the limits are checked.
+// Returns {ok:true, names:Set<string>, list:[{off, comp, uncomp}]} or {ok:false, reason}.
+// It finds the same end record and walks the same entries as SheetJS's zip reader (last signature from the
+// end of the file; entry count from offset 8), so the entries checked here are the entries SheetJS opens.
+function zipPrecheck(u8) {
+  const n = u8.length;
+  if (n < 22) return { ok: false, reason: 'The file is too small to be a valid workbook.' };
+  const dv = new DataView(u8.buffer, u8.byteOffset, n);
+  let eocd = -1;
+  for (let i = n - 4; i >= Math.max(0, n - 22 - 65535); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return { ok: false, reason: 'Not a valid ZIP container (no end-of-directory record).' };
+  if (eocd > n - 22) return { ok: false, reason: 'The ZIP directory is damaged.' };
+  if (eocd >= 20 && dv.getUint32(eocd - 20, true) === 0x07064b50) {
+    return { ok: false, reason: 'ZIP64 archives are not accepted.' };
+  }
+  const entries = dv.getUint16(eocd + 10, true);
+  if (dv.getUint16(eocd + 8, true) !== entries) return { ok: false, reason: 'Multi-part or damaged ZIP archives are not accepted.' };
+  const cdSize = dv.getUint32(eocd + 12, true);
+  const cdOff = dv.getUint32(eocd + 16, true);
+  if (entries === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF) {
+    return { ok: false, reason: 'ZIP64 archives are not accepted.' };
+  }
+  if (entries > ZIP_MAX_ENTRIES) return { ok: false, reason: 'The archive holds too many entries to be a workbook.' };
+  if (cdOff + cdSize > eocd) return { ok: false, reason: 'The ZIP directory is damaged.' };
+
+  const names = new Set(), list = [];
+  const dec = new TextDecoder('utf-8');
+  let total = 0, p = cdOff;
+  for (let e = 0; e < entries; e++) {
+    if (p + 46 > n || dv.getUint32(p, true) !== 0x02014b50) return { ok: false, reason: 'The ZIP directory is damaged.' };
+    const comp = dv.getUint32(p + 20, true);
+    const uncomp = dv.getUint32(p + 24, true);
+    const nameLen = dv.getUint16(p + 28, true);
+    const extraLen = dv.getUint16(p + 30, true);
+    const commentLen = dv.getUint16(p + 32, true);
+    if (comp === 0xFFFFFFFF || uncomp === 0xFFFFFFFF) return { ok: false, reason: 'ZIP64 archives are not accepted.' };
+    if (p + 46 + nameLen > n) return { ok: false, reason: 'The ZIP directory is damaged.' };
+    names.add(dec.decode(u8.subarray(p + 46, p + 46 + nameLen)));
+    list.push({ off: dv.getUint32(p + 42, true), comp, uncomp });
+    total += uncomp;
+    if (total > ZIP_MAX_UNCOMPRESSED) return { ok: false, reason: 'The archive expands to more than 300 MB; refusing to open it.' };
+    if (uncomp > ZIP_RATIO_FLOOR && uncomp / Math.max(comp, 1) > ZIP_MAX_RATIO) {
+      return { ok: false, reason: 'The archive has a suspiciously high compression ratio; refusing to open it.' };
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  if (total > ZIP_RATIO_FLOOR && total / n > ZIP_MAX_RATIO) {
+    return { ok: false, reason: 'The archive has a suspiciously high compression ratio; refusing to open it.' };
+  }
+  return { ok: true, names, list };
+}
+
+// SheetJS inflates a deflated entry to the end of its stream and never compares the result with the declared
+// size, so a directory that understates sizes would pass zipPrecheck and still expand without bound. This
+// inflates each entry once, as a stream that is counted and dropped, and stops at the declared size. The
+// method and data start come from the local header, which is what SheetJS reads. Without
+// DecompressionStream (browsers before 2023) only the directory checks apply.
+async function zipVerifySizes(u8, list) {
+  if (typeof DecompressionStream !== 'function') return { ok: true };
+  const n = u8.length, dv = new DataView(u8.buffer, u8.byteOffset, n);
+  const damaged = { ok: false, reason: 'The ZIP data is damaged or does not match its directory; refusing to open it.' };
+  for (const e of list) {
+    if (e.off + 30 > n || dv.getUint32(e.off, true) !== 0x04034b50) return damaged;
+    if (dv.getUint16(e.off + 8, true) !== 8) continue;   // stored entries are copied at their compressed size; other methods make SheetJS throw
+    const start = e.off + 30 + dv.getUint16(e.off + 26, true) + dv.getUint16(e.off + 28, true);
+    if (start + e.comp > n) return damaged;
+    const reader = new Blob([u8.subarray(start, start + e.comp)]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    let got = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        got += value.length;
+        if (got > e.uncomp) {
+          reader.cancel().catch(() => {});
+          return { ok: false, reason: 'An entry expands beyond the size its directory declares; refusing to open it.' };
+        }
+      }
+    } catch (err) {
+      return damaged;
+    }
+  }
+  return { ok: true };
+}
+
+// True when the zip looks like a spreadsheet container (OOXML workbook or OpenDocument).
+function zipIsSpreadsheet(names) {
+  return names.has('xl/workbook.xml') || names.has('xl/workbook.bin') || (names.has('content.xml') && names.has('mimetype'));
+}
+
+// Encrypted OOXML is a CFB container holding an "EncryptedPackage" stream (directory names are UTF-16LE).
+function cfbIsEncryptedPackage(u8) {
+  const pat = 'EncryptedPackage';
+  const last = u8.length - pat.length * 2;
+  for (let i = 0; i <= last; i++) {
+    if (u8[i] !== 0x45) continue;
+    let k = 1;
+    while (k < pat.length && u8[i + k * 2] === pat.charCodeAt(k) && u8[i + k * 2 + 1] === 0) k++;
+    if (k === pat.length && u8[i + 1] === 0) return true;
+  }
+  return false;
+}
+
+// Unique, non-empty header names: blank -> col3 (1-based), repeat -> name_2, name_3 ...
+function makeHeaders(row) {
+  const used = new Set();
+  return row.map((v, i) => {
+    let name = String(v == null ? '' : v).trim();
+    if (!name) name = 'col' + (i + 1);
+    if (used.has(name)) {
+      let k = 2;
+      while (used.has(name + '_' + k)) k++;
+      name = name + '_' + k;
+    }
+    used.add(name);
+    return name;
+  });
+}
+
+// Rows -> objects with a null prototype, so a header called __proto__ or constructor is just a key.
+function objectsFromRows(rows, headers) {
+  return rows.map(r => {
+    const o = Object.create(null);
+    headers.forEach((h, i) => { o[h] = i < r.length ? r[i] : ''; });
+    return o;
+  });
+}
+
+// SheetJS 0.20.3 builds cellDates values on UTC midnight whatever the browser's zone, so the UTC fields are the
+// date the sheet shows (checked in node under UTC-11 to UTC+14). Returns "yyyy-mm-dd", "yyyy-mm-dd hh:mm[:ss]",
+// or "hh:mm[:ss]" for a time-only value, which SheetJS places on day 0 (1899-12-31) of the 1900 date system;
+// null for anything that is not a valid Date.
+function isoDateText(d) {
+  if (!(d instanceof Date) || isNaN(d.getTime())) return null;
+  const t = new Date(Math.round(d.getTime() / 1000) * 1000);
+  const p = (n, w) => String(n).padStart(w || 2, '0');
+  const hh = t.getUTCHours(), mi = t.getUTCMinutes(), ss = t.getUTCSeconds();
+  const time = p(hh) + ':' + p(mi) + (ss ? ':' + p(ss) : '');
+  const y = t.getUTCFullYear();
+  if (y < 1900) return time;
+  const day = p(y, 4) + '-' + p(t.getUTCMonth() + 1) + '-' + p(t.getUTCDate());
+  return hh || mi || ss ? day + ' ' + time : day;
+}
+
+function cellOf(v) {
+  if (v === null || v === undefined) return '';
+  // PapaParse's dynamicTyping turns full ISO date-times into Date objects; keep them as ISO text, not a quoted JSON string.
+  if (v instanceof Date) return isNaN(v.getTime()) ? '' : v.toISOString();
+  if (typeof v === 'number') return Number.isFinite(v) ? v : String(v);
+  if (typeof v === 'boolean' || typeof v === 'string') return v;
+  return JSON.stringify(v);
+}
+
+function isPlainObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+
+// Array of arrays or array of objects -> array of arrays (header row first for objects).
+function toTable(data, includeHeader) {
+  if (!Array.isArray(data)) throw new Error('JSON must be an array of objects or arrays.');
+  if (!data.length) return [];
+  if (data.every(Array.isArray)) return data.map(r => r.map(cellOf));
+  if (!data.every(isPlainObj)) throw new Error('JSON must be an array of objects or an array of arrays.');
+  const keys = [], seen = new Set();
+  data.forEach(r => Object.keys(r).forEach(k => { if (!seen.has(k)) { seen.add(k); keys.push(k); } }));
+  const has = Object.prototype.hasOwnProperty;
+  const body = data.map(r => keys.map(k => cellOf(has.call(r, k) ? r[k] : '')));
+  return includeHeader === false ? body : [keys].concat(body);
+}
+
+// Enforces the .xlsx limits; returns {aoa, warnings}.
+function clampTable(aoa) {
+  const warnings = [];
+  let out = aoa;
+  if (out.length > XLSX_MAX_ROWS) { out = out.slice(0, XLSX_MAX_ROWS); warnings.push('rows cut to ' + XLSX_MAX_ROWS.toLocaleString()); }
+  let wide = false, long = false;
+  out = out.map(r => {
+    if (r.length > XLSX_MAX_COLS) { r = r.slice(0, XLSX_MAX_COLS); wide = true; }
+    return r.map(c => {
+      if (typeof c === 'string' && c.length > XLSX_MAX_CELL_CHARS) { long = true; return c.slice(0, XLSX_MAX_CELL_CHARS); }
+      return c;
+    });
+  });
+  if (wide) warnings.push('columns cut to ' + XLSX_MAX_COLS.toLocaleString());
+  if (long) warnings.push('cells longer than ' + XLSX_MAX_CELL_CHARS.toLocaleString() + ' characters were cut');
+  return { aoa: out, warnings };
+}
+
+function safeName(s) { return String(s).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() || 'data'; }
+function baseName(fileName) { return safeName(String(fileName).replace(/\.[^.]*$/, '')); }
+function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+/* End of pure helpers. */
+
+function setMsg(id, text, isErr) {
+  const el = document.getElementById(id);
+  el.textContent = text || '';
+  el.classList.toggle('err', !!isErr);
+}
+
+// Downloads go through a Blob URL: a data: URL is capped by the browser and copies the payload into the address.
+function dlBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// PapaParse 5.4.1 treats escapeFormulae:false as true (any boolean enables the default pattern), so "off" must be undefined.
+function formulaOpt() { return document.getElementById('guardFormulas').checked ? FORMULA_RE : undefined; }
+function csvBlob(csv) {
+  const bom = document.getElementById('addBom').checked ? '﻿' : '';
+  return new Blob([bom + csv], { type: 'text/csv;charset=utf-8' });
+}
+
+// SheetJS is requested only when a workbook arrives or an .xlsx download is clicked.
+let xlsxLoader = null;
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve();
+  if (xlsxLoader) return xlsxLoader;
+  xlsxLoader = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = XLSX_URL;
+    s.integrity = XLSX_SRI;
+    s.crossOrigin = 'anonymous';
+    s.onload = () => resolve();
+    s.onerror = () => {
+      xlsxLoader = null;
+      reject(new Error('Could not load the spreadsheet library (network error, or the file failed its integrity check).'));
+    };
+    document.head.appendChild(s);
+  });
+  return xlsxLoader;
+}
+
+// Builds an .xlsx Blob from an array of arrays. Strings stay strings (a leading = is text, never a formula).
+async function buildXlsxBlob(aoa) {
+  await loadXlsx();
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+  const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+  return new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+async function downloadXlsx(aoa, msgId, btn) {
+  const c = clampTable(aoa);
+  btn.disabled = true;
+  try {
+    setMsg(msgId, 'Building the .xlsx file…', false);
+    const blob = await buildXlsxBlob(c.aoa);
+    dlBlob(blob, 'data.xlsx');
+    setMsg(msgId, c.warnings.length ? 'Downloaded data.xlsx (' + c.warnings.join('; ') + ').' : 'Downloaded data.xlsx.', false);
+  } catch (e) {
+    setMsg(msgId, 'Could not build the .xlsx file: ' + ((e && e.message) || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Switches to a tab through its button so the shared tab handler keeps its own state.
+function showTab(id) {
+  const b = document.querySelector('.tab-btn[data-tab="' + id + '"]');
+  if (b) b.click();
+}
+
+// ── Excel → CSV / JSON ─────────────────────────────────────────
+let xl = null;   // {wb, fileName, rows}
+let xlOpenSeq = 0;   // the newest openWorkbook call; an older one that resumes after an await stops instead of overwriting it
+
+// Resolves after the browser has had a chance to paint, so a status line set before a long synchronous
+// parse is on screen while the page is blocked. The timer covers a background tab, where frames do not run.
+function nextPaint() {
+  return new Promise(resolve => {
+    let done = false;
+    const go = () => { if (!done) { done = true; setTimeout(resolve, 0); } };
+    requestAnimationFrame(go);
+    setTimeout(go, 100);
+  });
+}
+
+async function openWorkbook(file) {
+  const seq = ++xlOpenSeq;
+  xl = null;
+  document.getElementById('xlsxControls').classList.add('hidden');
+  const isErr = m => { if (seq === xlOpenSeq) setMsg('xlsxStatus', m, true); };
+  if (file.size > MAX_FILE_BYTES) { isErr('This file is larger than 50 MB; refusing to open it.'); return; }
+  if (!file.size) { isErr('The file is empty.'); return; }
+  setMsg('xlsxStatus', 'Reading ' + file.name + '…', false);
+  let u8;
+  try { u8 = new Uint8Array(await file.arrayBuffer()); }
+  catch (e) { isErr('Could not read the file.'); return; }
+  if (seq !== xlOpenSeq) return;
+
+  const kind = detectKind(u8);
+  if (kind === 'zip') {
+    const z = zipPrecheck(u8);
+    if (!z.ok) { isErr(z.reason); return; }
+    if (!zipIsSpreadsheet(z.names)) { isErr('This ZIP file is not a spreadsheet (.xlsx, .xlsm, .xlsb or .ods).'); return; }
+    setMsg('xlsxStatus', 'Checking ' + file.name + '…', false);
+    const v = await zipVerifySizes(u8, z.list);
+    if (seq !== xlOpenSeq) return;
+    if (!v.ok) { isErr(v.reason); return; }
+  } else if (kind === 'cfb') {
+    if (cfbIsEncryptedPackage(u8)) { isErr('This is a password-protected workbook, which is not supported. Save an unprotected copy in Excel first.'); return; }
+  } else if (!/\.xls$/i.test(file.name)) {
+    isErr('This does not look like an Excel or ODS file. For CSV, use the CSV → JSON tab.');
+    return;
+  }
+
+  try {
+    await loadXlsx();
+    if (seq !== xlOpenSeq) return;
+    // SheetJS parses on the main thread, so the page stops responding until it finishes; say so first.
+    setMsg('xlsxStatus', 'Parsing ' + file.name + '… the page may not respond for a few seconds.', false);
+    await nextPaint();
+    if (seq !== xlOpenSeq) return;
+    const wb = XLSX.read(u8, { type: 'array', dense: true, cellFormula: false, cellHTML: false, cellStyles: false, bookVBA: false, cellDates: true, WTF: false });
+    if (!wb.SheetNames || !wb.SheetNames.length) { isErr('The workbook has no sheets.'); return; }
+    xl = { wb, fileName: file.name, rows: [] };
+  } catch (e) {
+    const m = (e && e.message) || '';
+    isErr(/password|encrypt/i.test(m)
+      ? 'This is a password-protected workbook, which is not supported.'
+      : /integrity|library/i.test(m) ? m : 'Could not read this file: it is malformed or too complex.');
+    return;
+  }
+
+  const sel = document.getElementById('xlsxSheet');
+  sel.textContent = '';
+  const meta = (xl.wb.Workbook && xl.wb.Workbook.Sheets) || [];
+  xl.wb.SheetNames.forEach((name, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = name + (meta[i] && meta[i].Hidden ? ' (hidden)' : '');
+    sel.appendChild(o);
+  });
+  const n = xl.wb.SheetNames.length;
+  document.getElementById('xlsxInfo').textContent = file.name + ' · ' + fmtSize(file.size) + ' · ' + n + (n === 1 ? ' sheet' : ' sheets');
+  document.getElementById('xlsxControls').classList.remove('hidden');
+  setMsg('xlsxStatus', file.size > WARN_FILE_BYTES ? 'Large file: the preview and export may be slow.' : '', false);
+  showSheet();
+}
+
+function showSheet() {
+  if (!xl) return;
+  const name = xl.wb.SheetNames[Number(document.getElementById('xlsxSheet').value) || 0];
+  const ws = xl.wb.Sheets[name];
+  xl.rows = [];
+  xl.refused = false;
+  if (ws && ws['!ref']) {
+    const r = XLSX.utils.decode_range(ws['!ref']);
+    if ((r.e.r - r.s.r + 1) * (r.e.c - r.s.c + 1) > MAX_SHEET_CELLS) {
+      setMsg('xlsxStatus', 'This sheet spans more than 5,000,000 cells; refusing to expand it.', true);
+      xl.refused = true;   // the export buttons check this, so a refused sheet never downloads as an empty file
+      document.getElementById('xlsxTableWrap').textContent = '';
+      document.getElementById('xlsxStats').textContent = '';
+      return;
+    }
+    // A date cell's text comes from its own number format ("3/14/24", "14/03/2024"), and dateNF only covers cells
+    // with no format, so the text of every date cell is replaced with an ISO date; other cells keep Excel's text.
+    (ws['!data'] || []).forEach(row => {
+      if (row) row.forEach(c => { if (c && c.t === 'd') { const s = isoDateText(c.v); if (s !== null) c.w = s; } });
+    });
+    xl.rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: false, dateNF: 'yyyy-mm-dd' });
+  }
+  renderXlsxPreview();
+}
+
+function xlsxData() {
+  if (!xl || !xl.rows.length) return [];
+  if (!document.getElementById('xlsxHeader').checked) return xl.rows;
+  return objectsFromRows(xl.rows.slice(1), makeHeaders(xl.rows[0]));
+}
+
+function renderXlsxPreview() {
+  const hdr = document.getElementById('xlsxHeader').checked;
+  const data = xlsxData();
+  renderTable(data, hdr && xl.rows.length > 0, 'xlsxTableWrap', 'xlsxStats', 'xlsxControls');
+}
+
+function xlsxFilePart() {
+  const sel = document.getElementById('xlsxSheet');
+  const sheet = xl.wb.SheetNames[Number(sel.value) || 0];
+  return baseName(xl.fileName) + (xl.wb.SheetNames.length > 1 ? '_' + safeName(sheet) : '');
+}
+
+function xlsxCsvText(escape) {
+  return Papa.unparse(xl.rows, { delimiter: document.getElementById('xlsxDelim').value, escapeFormulae: escape });
+}
+
+document.getElementById('xlsxSheet').addEventListener('change', showSheet);
+document.getElementById('xlsxHeader').addEventListener('change', renderXlsxPreview);
+document.getElementById('xlsxToCsvBtn').addEventListener('click', () => {
+  if (!xl || xl.refused) return;
+  dlBlob(csvBlob(xlsxCsvText(formulaOpt())), xlsxFilePart() + '.csv');
+});
+document.getElementById('xlsxToJsonBtn').addEventListener('click', () => {
+  if (!xl || xl.refused) return;
+  dlBlob(new Blob([JSON.stringify(xlsxData(), null, 2)], { type: 'application/json;charset=utf-8' }), xlsxFilePart() + '.json');
+});
+document.getElementById('xlsxSendBtn').addEventListener('click', () => {
+  if (!xl || xl.refused) return;
+  const delim = document.getElementById('xlsxDelim').value;
+  document.getElementById('csvInput').value = xlsxCsvText(undefined);
+  document.getElementById('delimiter').value = delim;
+  document.getElementById('hasHeader').checked = document.getElementById('xlsxHeader').checked;
+  showTab('csvToJson');
+});
+
+const xlsxDrop = document.getElementById('xlsxDropZone');
+const xlsxInput = document.getElementById('xlsxFileInput');
+xlsxDrop.addEventListener('click', () => xlsxInput.click());
+xlsxDrop.addEventListener('dragover', e => { e.preventDefault(); xlsxDrop.classList.add('dragover'); });
+xlsxDrop.addEventListener('dragleave', () => xlsxDrop.classList.remove('dragover'));
+xlsxDrop.addEventListener('drop', e => {
+  e.preventDefault(); xlsxDrop.classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f) openWorkbook(f);
+});
+xlsxInput.addEventListener('change', () => {
+  const f = xlsxInput.files[0];
+  xlsxInput.value = '';
+  if (f) openWorkbook(f);
+});
+
+// ── CSV drop zone: text goes to the textarea, a workbook is routed to the Excel tab by its first bytes ──
+async function handleCsvFile(f) {
+  let head;
+  try { head = new Uint8Array(await f.slice(0, 8).arrayBuffer()); }
+  catch (e) { return; }
+  // A workbook extension routes too: many web apps export HTML or XML spreadsheets named .xls, which SheetJS reads.
+  if (detectKind(head) !== 'text' || /\.(xlsx|xlsm|xls|ods)$/i.test(f.name)) {
+    showTab('excelTab');
+    openWorkbook(f);
+    return;
+  }
+  const r = new FileReader();
+  r.onload = e => { document.getElementById('csvInput').value = e.target.result; };
+  r.readAsText(f);
+}
+
 const csvDrop = document.getElementById('csvDropZone');
 const csvFile = document.getElementById('csvFileInput');
 csvDrop.addEventListener('click', () => csvFile.click());
@@ -216,16 +758,12 @@ csvDrop.addEventListener('dragleave', () => csvDrop.classList.remove('dragover')
 csvDrop.addEventListener('drop', e => {
   e.preventDefault(); csvDrop.classList.remove('dragover');
   const f = e.dataTransfer.files[0];
-  if (!f) return;
-  const reader = new FileReader();
-  reader.onload = ev => { document.getElementById('csvInput').value = ev.target.result; };
-  reader.readAsText(f);
+  if (f) handleCsvFile(f);
 });
 csvFile.addEventListener('change', () => {
-  const f = csvFile.files[0]; if (!f) return;
-  const r = new FileReader();
-  r.onload = e => { document.getElementById('csvInput').value = e.target.result; };
-  r.readAsText(f);
+  const f = csvFile.files[0];
+  csvFile.value = '';
+  if (f) handleCsvFile(f);
 });
 
 // Sample CSV
@@ -277,10 +815,17 @@ document.getElementById('csvToJsonBtn').addEventListener('click', () => {
   const dlBtn = document.getElementById('downloadJsonBtn');
   dlBtn.style.display = '';
   dlBtn.textContent = isJsonl ? 'Download JSONL' : 'Download JSON';
-  dlBtn.onclick = () => {
-    const a = document.createElement('a'); a.download = downloadName;
-    a.href = `data:${mime};charset=utf-8,` + encodeURIComponent(jsonStr); a.click();
+  dlBtn.onclick = () => dlBlob(new Blob([jsonStr], { type: mime + ';charset=utf-8' }), downloadName);
+
+  const xlsxBtn = document.getElementById('csvToXlsxBtn');
+  xlsxBtn.style.display = '';
+  xlsxBtn.onclick = () => {
+    let aoa;
+    try { aoa = toTable(data, true); }
+    catch (e) { setMsg('csvMsg', e.message, true); return; }
+    downloadXlsx(aoa, 'csvMsg', xlsxBtn);
   };
+  setMsg('csvMsg', '', false);
 
   // Table preview
   renderTable(data, useHeader && format !== 'flat', 'csvTableWrap', 'csvStats', 'csvPreviewWrap');
@@ -301,29 +846,42 @@ document.getElementById('jsonSampleBtn').addEventListener('click', () => {
 });
 
 // JSON → CSV
-document.getElementById('jsonToCsvBtn').addEventListener('click', () => {
+let jsonToCsvDone = false;
+document.getElementById('jsonToCsvBtn').addEventListener('click', runJsonToCsv);
+// The CSV on screen is what gets downloaded, so a changed guard re-runs the conversion.
+document.getElementById('guardFormulas').addEventListener('change', () => { if (jsonToCsvDone) runJsonToCsv(); });
+
+function runJsonToCsv() {
   let data;
   try { data = JSON.parse(document.getElementById('jsonInput').value.trim()); }
   catch(e) { alert('Invalid JSON: ' + e.message); return; }
   if (!Array.isArray(data)) { alert('JSON must be an array of objects or arrays.'); return; }
+  jsonToCsvDone = true;
 
   const delimiter = document.getElementById('csvDelimiter').value;
   const includeHeader = document.getElementById('includeHeader').checked;
-  const csv = Papa.unparse(data, { delimiter, header: includeHeader });
+  const csv = Papa.unparse(data, { delimiter, header: includeHeader, escapeFormulae: formulaOpt() });
 
   document.getElementById('csvOut').childNodes[0].textContent = csv;
 
   const dlBtn = document.getElementById('downloadCsvBtn');
   dlBtn.style.display = '';
-  dlBtn.onclick = () => {
-    const a = document.createElement('a'); a.download = 'data.csv';
-    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv); a.click();
+  dlBtn.onclick = () => dlBlob(csvBlob(csv), 'data.csv');
+
+  const xlsxBtn = document.getElementById('jsonToXlsxBtn');
+  xlsxBtn.style.display = '';
+  xlsxBtn.onclick = () => {
+    let aoa;
+    try { aoa = toTable(data, includeHeader); }
+    catch (e) { setMsg('jsonMsg', e.message, true); return; }
+    downloadXlsx(aoa, 'jsonMsg', xlsxBtn);
   };
+  setMsg('jsonMsg', '', false);
 
   // Table preview
   const reparsed = Papa.parse(csv, { header: includeHeader, skipEmptyLines: true, dynamicTyping: true });
   renderTable(reparsed.data, includeHeader, 'jsonTableWrap', 'jsonStats', 'jsonPreviewWrap');
-});
+}
 
 document.getElementById('copyJsonCsvBtn').addEventListener('click', function() {
   copyText(document.getElementById('csvOut').childNodes[0].textContent, this);

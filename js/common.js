@@ -109,8 +109,10 @@ function initTabs(containerSelector = '.tabs') {
     tabs.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const group = btn.closest('[data-tabs]') || btn.closest('.card') || document;
-        group.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        group.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        // Only this group's own buttons/panes: a nested tab group keeps its own active pane.
+        const own = el => (el.closest('[data-tabs]') || el.closest('.card') || document) === group;
+        group.querySelectorAll('.tab-btn').forEach(b => { if (own(b)) b.classList.remove('active'); });
+        group.querySelectorAll('.tab-pane').forEach(p => { if (own(p)) p.classList.remove('active'); });
         btn.classList.add('active');
         const pane = document.getElementById(btn.dataset.tab);
         if (pane) pane.classList.add('active');
@@ -283,6 +285,7 @@ const OT_TOOLS = [
   { name: 'Fake Data Generator',     path: 'fake-data',             cat: '✨ Generators',           icon: '🃏', desc: 'Generate realistic test data — names, emails, addresses' },
   { name: 'Wheel of Names',          path: 'wheel-of-names',        cat: '✨ Generators',           icon: '🎡', desc: 'Spin a wheel to randomly pick a winner from your list' },
   { name: 'Barcode Generator',       path: 'barcode-generator',     cat: '✨ Generators',           icon: '📊', desc: 'Code 128, EAN-13, UPC-A, Code 39 and ITF — download PNG or SVG',       isNew: true },
+  { name: 'Invoice Generator',       path: 'invoice-generator',     cat: '✨ Generators',           icon: '🧾', desc: 'Invoices, quotes, estimates and receipts — live preview, tax, PDF/print, no sign-up', isNew: true },
   // 📝 Text & Content
   { name: 'Word Counter',            path: 'word-counter',          cat: '📝 Text & Content',       icon: '📊', desc: 'Count words, characters, sentences and reading time live' },
   { name: 'Markdown Editor',         path: 'markdown-editor',       cat: '📝 Text & Content',       icon: '✍️', desc: 'Live split-pane Markdown editor with HTML preview' },
@@ -326,7 +329,7 @@ const OT_TOOLS = [
   { name: 'TDEE & Calorie Calculator', path: 'tdee-calculator',     cat: '🧮 Calculators',          icon: '🔥', desc: 'BMR and daily maintenance calories with weight-goal targets',          isNew: true },
   // 💻 Development
   { name: 'JSON Editor',             path: 'json-editor',           cat: '💻 Development',          icon: '📋', desc: 'Validate, format and minify JSON with interactive tree view' },
-  { name: 'CSV ↔ JSON',              path: 'csv-json',              cat: '💻 Development',          icon: '⇄',  desc: 'Convert between CSV and JSON with table preview' },
+  { name: 'CSV ↔ JSON ↔ Excel',      path: 'csv-json',              cat: '💻 Development',          icon: '⇄',  desc: 'Convert CSV, JSON and Excel (xlsx/xls/ods) with sheet picker and table preview' },
   { name: 'Crontab Explainer',       path: 'crontab',               cat: '💻 Development',          icon: '⏰', desc: 'Parse cron expressions into plain English with next run times' },
   { name: 'Regex Tester',            path: 'regex-tester',          cat: '💻 Development',          icon: '🔍', desc: 'Test regular expressions with live match highlighting' },
   { name: 'SQL Formatter',           path: 'sql-formatter',         cat: '💻 Development',          icon: '🗄️', desc: 'Beautify and minify SQL queries with configurable indent' },
@@ -349,6 +352,7 @@ const OT_TOOLS = [
   { name: 'Video Converter',         path: 'video-converter',       cat: '🎬 Media',                icon: '🎬', desc: 'Convert MKV, MOV, AVI, WebM and more to MP4, WebM, GIF — remux or re-encode',  isNew: true },
   { name: 'Audio Converter',         path: 'audio-converter',       cat: '🎬 Media',                icon: '🎵', desc: 'MP4 to MP3, extract audio from video, convert MP3/M4A/OGG/WAV/FLAC',         isNew: true },
   { name: 'Speech & Voice',          path: 'speech-voice',          cat: '🎬 Media',                icon: '🎙️', desc: 'Transcribe mic or audio to text, or convert text to speech' },
+  { name: 'Webcam & Mic Test + Screen Recorder', path: 'webcam-mic-test', cat: '🎬 Media', icon: '📹', desc: 'Test your camera and microphone, record your screen or voice — nothing uploaded', isNew: true },
   { name: 'Photo Editor',            path: 'photo-editor',          cat: '🎬 Media',                icon: '🖼️', desc: 'Remove backgrounds, adjust colors and add text to photos' },
   { name: 'Image Converter',         path: 'image-converter',       cat: '🎬 Media',                icon: '🖼️', desc: 'Convert HEIC/HEIF to JPG/PNG, compress and resize images' },
   { name: 'Image to Text (OCR)',     path: 'ocr',                   cat: '🎬 Media',                icon: '🔎', desc: 'Extract text from photos, screenshots and scans — 17 languages incl. Vietnamese, Thai, Chinese' },
@@ -368,6 +372,7 @@ const OT_TOOLS = [
   // 🌐 Network & Web
   { name: 'Currency Converter',      path: 'currency',              cat: '🌐 Network & Web',        icon: '💱', desc: 'Convert 40+ fiat currencies and crypto with live rates' },
   { name: 'What Is My IP?',          path: 'my-ip',                 cat: '🌐 Network & Web',        icon: '🌐', desc: 'Show your public IP, ISP, country and IPv6 status' },
+  { name: 'Internet Speed Test',     path: 'speed-test',            cat: '🌐 Network & Web',        icon: '🚀', desc: 'Measure download and upload speed, ping and jitter in your browser', isNew: true },
   { name: 'VPN / IP Leak Test',      path: 'vpn-leak-test',         cat: '🌐 Network & Web',        icon: '🛡️', desc: 'WebRTC + IPv6 leak check — is your VPN hiding your real IP?',  isNew: true },
   { name: 'IP Location Lookup',      path: 'ip-location',           cat: '🌐 Network & Web',        icon: '📍', desc: 'Country, city, ISP, ASN and map for any IP or domain' },
   { name: 'Campaign URL Builder',    path: 'utm-builder',           cat: '🌐 Network & Web',        icon: '📎', desc: 'Build UTM-tagged URLs for Google Analytics tracking' },
@@ -397,7 +402,7 @@ const OT_TOOLS = [
   { name: 'Pastebin',                path: 'pastebin',              cat: '📤 Share',                icon: '📋', desc: 'Share code and text via private link with burn-after-read' },
   { name: 'File Share',              path: 'file-share',            cat: '📤 Share',                icon: '📦', desc: 'Upload archives and share a download link, auto-deleted after 7 days' },
   // 📁 PDF
-  { name: 'PDF Toolkit',             path: 'pdf-toolkit',           cat: '📁 PDF',                  icon: '📑', desc: 'Merge, split, extract and reorder PDF pages with drag-and-drop' },
+  { name: 'PDF Toolkit',             path: 'pdf-toolkit',           cat: '📁 PDF',                  icon: '📑', desc: 'Merge, split, reorder, rotate and delete pages, compress, password-protect or unlock PDFs' },
   { name: 'PDF to Text',             path: 'pdf-to-text',           cat: '📁 PDF',                  icon: '📄', desc: 'Extract text from any PDF, with OCR for scanned pages — copy or download as .txt or .docx' },
   { name: 'Image to PDF',            path: 'image-to-pdf',          cat: '📁 PDF',                  icon: '🖼️', desc: 'Combine JPG/PNG/WebP images into one PDF — reorder, A4/Letter' },
   { name: 'PDF Enhance & Clean',     path: 'pdf-enhance',           cat: '📁 PDF',                  icon: '🧼', desc: 'Deskew, sharpen and clean scanned PDFs, add a searchable OCR text layer',  isNew: true },

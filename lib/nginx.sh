@@ -57,7 +57,7 @@ add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" alway
 add_header X-Frame-Options           "SAMEORIGIN"             always;
 add_header X-Content-Type-Options    "nosniff"                always;
 add_header Referrer-Policy           "strict-origin-when-cross-origin" always;
-add_header Permissions-Policy        "camera=(), microphone=(self), geolocation=()" always;
+add_header Permissions-Policy        "camera=(self), microphone=(self), display-capture=(self), geolocation=()" always;
 HDREOF
 
     # Static-site CSP. Included only in the locations that serve the site's own files, never
@@ -609,6 +609,25 @@ server {
         proxy_request_buffering off;
         proxy_buffering         off;
     }
+    # Internet Speed Test: 32 MiB bodies, streamed both ways, never compressed, not logged
+    # (longer prefix wins over ^~ /tools-api/)
+    location ^~ /tools-api/api/speed/ {
+        proxy_pass            http://127.0.0.1:3001/api/speed/;
+        include               ${OT_NGINX_SNIPPET_DIR}/limits-tools-api.conf;
+        proxy_http_version    1.1;
+        proxy_set_header      Host              \$host;
+        proxy_set_header      X-Real-IP         \$remote_addr;
+        proxy_set_header      X-Forwarded-For   \$remote_addr;
+        proxy_set_header      CF-Connecting-IP  "";
+        proxy_set_header      X-Forwarded-Proto \$scheme;
+        client_max_body_size    40m;
+        gzip                    off;
+        access_log              off;
+        proxy_read_timeout      60s;
+        proxy_send_timeout      60s;
+        proxy_request_buffering off;
+        proxy_buffering         off;
+    }
     location ^~ /tools-api/ {
         proxy_pass            http://127.0.0.1:3001/;
         include               ${OT_NGINX_SNIPPET_DIR}/limits-tools-api.conf;
@@ -823,6 +842,25 @@ server {
         client_max_body_size    2200M;
         proxy_read_timeout      3600s;
         proxy_send_timeout      3600s;
+        proxy_request_buffering off;
+        proxy_buffering         off;
+    }
+    # Internet Speed Test: 32 MiB bodies, streamed both ways, never compressed, not logged
+    # (longer prefix wins over ^~ /tools-api/)
+    location ^~ /tools-api/api/speed/ {
+        proxy_pass            http://127.0.0.1:3001/api/speed/;
+        include               ${OT_NGINX_SNIPPET_DIR}/limits-tools-api.conf;
+        proxy_http_version    1.1;
+        proxy_set_header      Host              \$host;
+        proxy_set_header      X-Real-IP         \$remote_addr;
+        proxy_set_header      X-Forwarded-For   \$remote_addr;
+        proxy_set_header      CF-Connecting-IP  "";
+        proxy_set_header      X-Forwarded-Proto \$scheme;
+        client_max_body_size    40m;
+        gzip                    off;
+        access_log              off;
+        proxy_read_timeout      60s;
+        proxy_send_timeout      60s;
         proxy_request_buffering off;
         proxy_buffering         off;
     }

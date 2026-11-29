@@ -8,6 +8,9 @@
 //   const release = proxySlots.tryAcquire();       // null when full → answer 503
 //   try { … } finally { release(); }               // release is idempotent
 //
+//   const perIp = makeKeyedInFlight(8);           // the same, counted per key (an IP's open streams)
+//   const release = perIp.tryAcquire(key);          // null when that key is full
+//
 //   const sockets = makeSemaphore({ max: 256, maxQueue: 1024 });
 //   if (!sockets.canQueue(n)) → 503;  const release = await sockets.acquire();
 //
@@ -30,6 +33,26 @@ function makeInFlight(max) {
     return () => { if (!done) { done = true; n--; } };
   }
   return { tryAcquire, count: () => n, max };
+}
+
+// At most `maxPerKey` holders per key; tryAcquire(key) never waits. A key's entry is
+// deleted when its count returns to 0, so the map holds only keys with something open.
+function makeKeyedInFlight(maxPerKey) {
+  const map = new Map();
+  function tryAcquire(key) {
+    const k = String(key || 'unknown');
+    const n = map.get(k) || 0;
+    if (n >= maxPerKey) return null;
+    map.set(k, n + 1);
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      const left = (map.get(k) || 1) - 1;
+      if (left <= 0) map.delete(k); else map.set(k, left);
+    };
+  }
+  return { tryAcquire, count: key => map.get(String(key || 'unknown')) || 0, keys: () => map.size, maxPerKey };
 }
 
 // At most `max` holders; further acquire() calls wait in FIFO order. canQueue(k) says
@@ -146,4 +169,4 @@ function selfProbeAllowed(ports, allowed) {
   return Array.isArray(ports) && ports.length > 0 && !!allowed && allowed.size > 0 && ports.every(p => allowed.has(p));
 }
 
-module.exports = { makeInFlight, makeSemaphore, watchClientClose, makeDailyBudget, takeMany, proxySelfBase, parsePortList, selfProbeAllowed };
+module.exports = { makeInFlight, makeKeyedInFlight, makeSemaphore, watchClientClose, makeDailyBudget, takeMany, proxySelfBase, parsePortList, selfProbeAllowed };

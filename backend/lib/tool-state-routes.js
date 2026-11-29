@@ -42,10 +42,13 @@ const ROUTES = {
   'GET /api/domain/dns':                     ['dns-lookup', 'domain-checker'],
   'GET /api/domain/availability':            ['domain-checker'],
   'POST /api/domain/ai-suggest':             ['domain-checker'],
-  'GET /api/ip/geo':                         ['ip-location', 'my-ip', 'vpn-leak-test'],
+  'GET /api/ip/geo':                         ['ip-location', 'my-ip', 'vpn-leak-test', 'speed-test'],
   // The IP echo; the ip4./ip6. hostnames proxy to /ip for my-ip's "both at once" card.
-  'GET /ip':                                 ['my-ip', 'dnsbl-checker'],
-  'GET /api/ip':                             ['my-ip', 'dnsbl-checker'],
+  'GET /ip':                                 ['my-ip', 'dnsbl-checker', 'speed-test'],
+  'GET /api/ip':                             ['my-ip', 'dnsbl-checker', 'speed-test'],
+  'GET /api/speed/ping':                     ['speed-test'],
+  'GET /api/speed/down':                     ['speed-test'],
+  'POST /api/speed/up':                      ['speed-test'],
 
   // Email
   'GET /api/email/validate':                 ['email-validator'],

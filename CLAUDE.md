@@ -160,6 +160,7 @@ Four themes: `light` → `dark` → `matrix` → `anime`. Set via `data-theme` o
 | `GET /api/net/ptr?ip=` | Reverse DNS via `dns.reverse()` | JSON |
 | `GET /api/net/redirects?url=` | URL Expander: every hop of a redirect chain (3xx, `Refresh:`, meta refresh; JS detected, never followed), each hop SSRF-guarded via `lib/safe-fetch.js`. Handler in `lib/redirects-route.js`. Own limiter `redirectRL` 12/min + a global in-flight cap of 16 (→ 503 `{error:'busy'}`); aborts the trace on client disconnect; `CORS_ORIGINS`, not `publicCors`; URLs never logged | `{input, start, hops:[{n,url,host,ip,status,kind,next,ms,server}], final:{url,status,contentType,title,ip,server}\|null, stop, stopDetail, jsRedirectHint, totalMs}` — `stop` ∈ final/max-hops/loop/blocked/non-web-scheme/timeout/error. 400 `{error}` bad/over-2048-char input, 403 `{error,url}` private input |
 | `GET /ip` (alias `/api/ip`) | Public IP echo (ipify-style, **open CORS** `publicCors`, 60/min) — the caller's source IP only. Short public URL `…/tools-api/ip` (nginx strips `/tools-api/`). Echoes whichever family the connection used; `curl -4`/`-6` to pin one | `text/plain` default; `?format=json` → `{ip,family,ipv4,ipv6}` (only the connected family filled, other `null`); `?format=jsonp&callback=` (same object) |
+| `GET /api/speed/ping`, `GET /api/speed/down?bytes=`, `POST /api/speed/up` | Internet Speed Test. Handlers in `lib/speed-test.js`: random bytes from one pool (64 KiB–32 MiB, default 4 MiB; HEAD not charged), upload counted and discarded (≤ 32 MiB, 413 over it). Every answer `Cache-Control: no-store, no-transform`, never a `Content-Encoding`. Caps: 8 open streams per visitor (429), 32 box-wide (503 `busy`), hourly MiB budgets per visitor and box-wide charged up front (`SPEED_*` env, clamped), 30 s per request. Own nginx location (40m body, gzip and access log off). Nothing logged or stored | ping 204; down `application/octet-stream`; up `{bytes, ms}` |
 | `GET /api/domain/dns?domain=&type=` | DoH proxy — A/AAAA/MX/NS/TXT/CNAME/SOA/CAA | JSON |
 | `GET /api/domain/whois`, `rdap`, `availability` | Domain info | JSON |
 | `GET /api/email/validate?email=` | Syntax + MX + disposable + role-based check | JSON |
@@ -263,7 +264,7 @@ Operator and security detail (env vars, CLI, gate, bot guard, rollback) is in `b
 
 ### What needs the backend vs. what doesn't
 
-Most tools are 100% browser-local. Backend is only required for: URL Shortener, Pastebin, File Share, Port Checker, Domain Checker, Network Toolkit, URL Expander, and the five email tools (Email Validator, Email Deliverability, DNSBL Checker, Disposable Email Detector, Temp Inbox). The site works without a running backend — those tools just show an error (the Disposable Email Detector degrades to a small client-side blocklist).
+Most tools are 100% browser-local. Backend is only required for: URL Shortener, Pastebin, File Share, Port Checker, Domain Checker, Network Toolkit, URL Expander, Internet Speed Test, and the five email tools (Email Validator, Email Deliverability, DNSBL Checker, Disposable Email Detector, Temp Inbox). The site works without a running backend — those tools just show an error (the Disposable Email Detector degrades to a small client-side blocklist).
 
 ### Adding a new tool checklist
 

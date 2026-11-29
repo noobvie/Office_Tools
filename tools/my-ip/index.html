@@ -81,17 +81,6 @@
     }
     .map-placeholder .coord { font-family: monospace; font-size: .85rem; }
 
-    .speed-test-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: .75rem;
-      margin-top: .75rem;
-    }
-    @media (max-width: 480px) { .speed-test-row { grid-template-columns: 1fr; } }
-    .speed-card { background: var(--bg-secondary); border-radius: var(--radius); padding: .85rem; text-align: center; }
-    .speed-card .sv { font-size: 1.4rem; font-weight: 900; color: var(--primary); }
-    .speed-card .sl { font-size: .72rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-
     .loading-pulse {
       display: inline-block;
       width: 10px; height: 10px;
@@ -156,6 +145,8 @@
       <button class="btn btn-secondary btn-sm" id="refreshIpBtn">↺ Refresh</button>
     </div>
   </div>
+
+  <div class="card mt-2"><strong>⚡ How fast is this connection?</strong> <a class="btn btn-secondary btn-sm" href="../speed-test/">Run the Internet Speed Test →</a></div>
 
   <!-- Details -->
   <div class="card mt-2 hidden" id="detailCard">
