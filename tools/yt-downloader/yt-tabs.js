@@ -70,8 +70,15 @@
     }
   }
 
+  // The tab bar uses the shared .tabs/.tab-btn styling, so common.js initTabs() also binds a
+  // click handler to these buttons (at DOMContentLoaded, after this one). That handler looks
+  // for a pane whose id equals data-tab ("app"), finds none (ours are "pane-app") and hides
+  // every pane, leaving a blank tab. This handler is registered first, so it stops the rest.
   tablist.querySelectorAll('[role="tab"]').forEach(b =>
-    b.addEventListener('click', () => showTab(b.dataset.tab, { updateHash: true })));
+    b.addEventListener('click', e => {
+      e.stopImmediatePropagation();
+      showTab(b.dataset.tab, { updateHash: true });
+    }));
   tablist.addEventListener('keydown', e => {
     const list = Array.from(tablist.querySelectorAll('[role="tab"]'));
     const i = list.indexOf(document.activeElement);

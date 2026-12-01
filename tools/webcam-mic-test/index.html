@@ -519,7 +519,14 @@
     document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + curTab));
     if (!initial) history.replaceState(null, '', '#' + curTab);
   }
-  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  // The tab bar uses the shared .tabs/.tab-btn styling, so common.js initTabs() also binds these
+  // buttons (at DOMContentLoaded, after this handler). It looks for a pane whose id equals
+  // data-tab ("camera"), finds none (ours are "pane-camera") and hides every pane, leaving a blank
+  // tab. This handler is registered first, so it stops the rest.
+  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', e => {
+    e.stopImmediatePropagation();
+    showTab(b.dataset.tab);
+  }));
   // ARIA tabs keyboard model: only the active tab is in the Tab order; arrows, Home and End move between visible tabs.
   $('tabs').addEventListener('keydown', e => {
     const list = Array.prototype.filter.call(document.querySelectorAll('.tab-btn'), b => !b.hidden);
