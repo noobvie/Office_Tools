@@ -36,6 +36,7 @@ const { makeDashboardRoutes } = require('./routes/dashboard');
 const { makeDashboard } = require('./lib/dashboard-stats');
 const { makeHealth, turnPortFrom } = require('./lib/health-probes');
 const { makeSettingsRoutes } = require('./routes/settings');
+const { makeYtDownloadReader } = require('../lib/yt-download-switch');
 const { makeRegistrySource, findWebRoot } = require('./lib/registry-source');
 const { makeToolState, DEFAULT_STATE_DIR } = require('../lib/tool-state');
 const { purgeToolUrls, originFromEnv } = require('../lib/cf-purge');
@@ -91,17 +92,23 @@ function createAdminApp({ db, sessionSecret, now = Date.now, staticDir = null, t
   app.use(makeReviewsRoutes({ db, toolState, now }));
   app.use(makeReviewsBulkRoutes({ db, now }));
   app.use(makeBansRoutes({ db, now }));
-  app.use(makeSettingsRoutes({ db, settings, turnstileConfigured: Boolean(turnstile), now }));
+  app.use(makeSettingsRoutes({ db, settings, turnstileConfigured: Boolean(turnstile), stateDir: tools.stateDir || null, now }));
   app.use(makeFeedbackRoutes({ db, now }));
   app.use(makeSharesRoutes({ db, uploadsDir: tools.uploadsDir || null, now }));
   app.use(makeDashboardRoutes({
     dashboard: makeDashboard({ db, toolState, dbPath: tools.dbPath || null, uploadsDir: tools.uploadsDir || null, now }),
-    health: tools.probes || makeHealth({ now }),
+    health: tools.probes || makeHealth({ now, ytOff: ytOffFrom(db) }),
   }));
   app.use(mw.notFound);
   app.use(mw.errorHandler);
 
   return { app, settings, sessions, botGuard: guard, toolState };
+}
+
+/** For the dashboard: true while the YouTube Downloader's server downloads are switched off. */
+function ytOffFrom(db) {
+  const reader = makeYtDownloadReader(db);
+  return () => !reader.get().enabled;
 }
 
 /** Delete expired sessions and old login failures. */
@@ -138,7 +145,7 @@ function start() {
     purgeConfigured: Boolean(cf.token && cf.zoneId),
     purge: toolId => purgeToolUrls({ ...cf, toolId }),
     dbPath, uploadsDir,
-    probes: makeHealth({ apiPort: Number(process.env.PORT) || 3001, ytPort: Number(process.env.YT_SERVER_PORT) || 9000, turnPort: turnPortFrom(process.env.TURN_URLS), dataDir: path.dirname(dbPath) }),
+    probes: makeHealth({ apiPort: Number(process.env.PORT) || 3001, ytPort: Number(process.env.YT_SERVER_PORT) || 9000, ytOff: ytOffFrom(db), turnPort: turnPortFrom(process.env.TURN_URLS), dataDir: path.dirname(dbPath) }),
     health: makeRendererHealth({ port: Number(process.env.PORT) || 3001, secret: process.env.OT_INTERNAL_SECRET }),
   };
   if (!webRoot) console.warn('[admin] no deployed site root found (TOOLS_DIR); the tool list is empty');

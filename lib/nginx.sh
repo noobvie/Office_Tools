@@ -96,6 +96,45 @@ LIMAPIEOF
 limit_req         zone=office_tools_yt burst=40 nodelay;
 limit_req_status  429;
 LIMYTEOF
+
+    # Offline library files (lib/library.sh). Included inside a ^~ prefix location that sets
+    # the alias to the published folder: /offline-library/files/ on the main site and /files/
+    # on the download host. ^~ stops the server-level regex scan, so the server's dotfile and
+    # .json denies never run for these paths and are repeated here. The nested regex
+    # locations inherit the alias. Only allow-listed extensions are served; every other path,
+    # a folder included, is a 404, so there is no listing. disable_symlinks refuses a link
+    # planted in the folder. The extension list must match EXTS in
+    # backend/lib/library-manifest.js.
+    cat > "$OT_NGINX_SNIPPET_DIR/library-files.conf" << LIBFILESEOF \
+        || { warn "Could not write $OT_NGINX_SNIPPET_DIR/library-files.conf"; return 1; }
+# Office Tools — Offline library files (managed by deploy.sh; lib/library.sh)
+disable_symlinks on;
+autoindex        off;
+location ~ /\\.           { return 404; }
+location ~ \\.meta\\.json\$ { return 404; }
+location ~ \\.(${LIBRARY_EXTS})\$ {
+    limit_except GET HEAD { deny all; }
+    default_type      application/octet-stream;
+    # Browsers and download managers open several Range requests at once, and a family
+    # shares one address. Zone in conf.d/00-office-tools-http.conf.
+    limit_conn        office_tools_library_conn 4;
+    limit_conn_status 429;
+    max_ranges        1;
+    sendfile          on;
+    tcp_nopush        on;
+    gzip              off;
+    # This location adds headers, so it inherits none: the security headers come back here.
+    include ${OT_NGINX_SNIPPET_DIR}/security-headers.conf;
+    # attachment: a phone saves the file instead of opening a player; the file name is the
+    # URL's last segment, which the library keeps to a-z 0-9 . _ -
+    add_header Content-Disposition "attachment"            always;
+    add_header Cache-Control       "public, max-age=86400" always;
+    add_header X-Robots-Tag        "noindex"               always;
+}
+location ~ . { return 404; }
+LIBFILESEOF
+    # library.conf: the main-site /offline-library/ locations (lib/library.sh).
+    _library_write_main_snippet || return 1
     _nginx_write_admin_snippets || return 1
     # toolstate.conf + internal-secret.conf: the tool-state hooks (lib/nginx_toolstate.sh).
     _nginx_write_toolstate_snippets || return 1
@@ -304,6 +343,11 @@ limit_req_zone  $binary_remote_addr zone=office_tools_api:20m rate=40r/s;
 limit_req_zone  $binary_remote_addr zone=office_tools_yt:5m   rate=5r/s;
 limit_conn_zone $binary_remote_addr zone=office_tools_conn:20m;
 
+# Offline library downloads (library-files.conf, on the main site and the download host):
+# open connections per visitor, keyed like the reviews limit below (IPv6 cut to its /64),
+# so a client cannot rotate its interface id for more parallel downloads.
+limit_conn_zone $office_tools_addr_net zone=office_tools_library_conn:10m;
+
 # Access log without query strings: nginx's predefined "combined" format with the request
 # line rebuilt from $uri, which is the normalised and possibly internally rewritten path
 # (a directory URL is logged as the index.html it was served from). The tool APIs and
@@ -508,6 +552,11 @@ write_nginx_http() {
     _nginx_backup_take || die "Could not back up the current nginx config — nothing was changed"
     _nginx_write_snippets || _nginx_rollback_die "Could not write nginx snippets in $OT_NGINX_SNIPPET_DIR"
     _nginx_write_http_conf || _nginx_rollback_die "Could not set up $OT_NGINX_HTTP_CONF"
+    # The /yt-api/ location tests a marker in this directory; a relative or empty path would
+    # make nginx test the wrong file and the download switch would silently do nothing.
+    if [[ "${OT_TOOLSTATE_DIR:-}" != /?* ]]; then
+        _nginx_rollback_die "OT_TOOLSTATE_DIR is not an absolute path — the /yt-api/ download switch cannot be written"
+    fi
     cat > "$NGINX_CONF_PATH" << NGINXEOF || _nginx_rollback_die "Could not write $NGINX_CONF_PATH"
 # Office Tools — managed by deploy.sh (HTTP — certbot will add SSL)
 server {
@@ -558,6 +607,8 @@ server {
     # Tool states: marker check for /tools/<id>/, the renderer, the sitemap override.
     include ${OT_NGINX_SNIPPET_DIR}/toolstate.conf;
     include ${OT_NGINX_SNIPPET_DIR}/reviews.conf;
+    # Offline library: the manifest, and the files or a redirect to the download host.
+    include ${OT_NGINX_SNIPPET_DIR}/library.conf;
 
     location / {
         include ${OT_NGINX_SNIPPET_DIR}/csp-static.conf;
@@ -657,6 +708,11 @@ server {
         proxy_buffering         off;
     }
     location ^~ /yt-api/ {
+        # Server downloads switched off (admin Settings, cli.js yt-download, Option 6 → n):
+        # answered here, so it holds while yt-server is stopped, and the page reads the code.
+        # No add_header in this location: the server-level security headers stay inherited.
+        default_type            application/json;
+        if (-f ${OT_TOOLSTATE_DIR}/yt-download.off) { return 503 '{"status":"error","error":{"code":"server_off"}}'; }
         proxy_pass              http://127.0.0.1:9000/;
         include                 ${OT_NGINX_SNIPPET_DIR}/limits-yt-api.conf;
         proxy_http_version      1.1;
@@ -689,6 +745,11 @@ write_nginx_https() {
     _nginx_backup_take || die "Could not back up the current nginx config — nothing was changed"
     _nginx_write_snippets || _nginx_rollback_die "Could not write nginx snippets in $OT_NGINX_SNIPPET_DIR"
     _nginx_write_http_conf || _nginx_rollback_die "Could not set up $OT_NGINX_HTTP_CONF"
+    # The /yt-api/ location tests a marker in this directory; a relative or empty path would
+    # make nginx test the wrong file and the download switch would silently do nothing.
+    if [[ "${OT_TOOLSTATE_DIR:-}" != /?* ]]; then
+        _nginx_rollback_die "OT_TOOLSTATE_DIR is not an absolute path — the /yt-api/ download switch cannot be written"
+    fi
     cat > "$NGINX_CONF_PATH" << NGINXEOF || _nginx_rollback_die "Could not write $NGINX_CONF_PATH"
 # Office Tools — managed by deploy.sh
 
@@ -770,6 +831,8 @@ server {
     # Tool states: marker check for /tools/<id>/, the renderer, the sitemap override.
     include ${OT_NGINX_SNIPPET_DIR}/toolstate.conf;
     include ${OT_NGINX_SNIPPET_DIR}/reviews.conf;
+    # Offline library: the manifest, and the files or a redirect to the download host.
+    include ${OT_NGINX_SNIPPET_DIR}/library.conf;
 
     location / {
         include ${OT_NGINX_SNIPPET_DIR}/security-headers.conf;
@@ -907,6 +970,11 @@ server {
         proxy_buffering         off;
     }
     location ^~ /yt-api/ {
+        # Server downloads switched off (admin Settings, cli.js yt-download, Option 6 → n):
+        # answered here, so it holds while yt-server is stopped, and the page reads the code.
+        # No add_header in this location: the server-level security headers stay inherited.
+        default_type            application/json;
+        if (-f ${OT_TOOLSTATE_DIR}/yt-download.off) { return 503 '{"status":"error","error":{"code":"server_off"}}'; }
         proxy_pass              http://127.0.0.1:9000/;
         include                 ${OT_NGINX_SNIPPET_DIR}/limits-yt-api.conf;
         proxy_http_version      1.1;

@@ -4,33 +4,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <title>YouTube to MP3 / MP4 Downloader — Free, Playlists, No Login</title>
-  <meta name="description" content="Free YouTube downloader — save videos as MP4 (up to 1080p) or audio as MP3. Supports full playlists with batch download and per-item progress. No login, no ads, self-hosted.">
-  <meta name="keywords" content="youtube downloader, youtube to mp3, youtube to mp4, download youtube video, download youtube playlist, cobalt self-hosted, free youtube converter, save youtube video, batch download playlist, youtube mp3 converter online, youtube mp4 downloader free">
+  <title>YouTube Downloader — MP4/MP3, Desktop &amp; Android Apps, Offline Library</title>
+  <meta name="description" content="Save YouTube videos as MP4 or MP3, get a free downloader app for Windows, Mac, Linux or Android, or grab ready-made offline videos. No login.">
+  <meta name="keywords" content="youtube downloader, youtube to mp3, youtube to mp4, download youtube video, download youtube playlist, youtube downloader app, youtube downloader android, yt-dlp command, yt-dlp install, offline videos, free youtube converter, save youtube video, youtube mp3 converter online, youtube mp4 downloader free">
   <meta name="robots" content="index, follow">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Office Tools">
-  <meta property="og:title" content="YouTube to MP3 / MP4 Downloader — Free, Playlists, No Login">
-  <meta property="og:description" content="Download YouTube videos as MP4 or audio as MP3. Supports full playlists with batch download. No login, no ads — powered by self-hosted cobalt.">
+  <meta property="og:title" content="YouTube Downloader — MP4/MP3, Desktop &amp; Android Apps, Offline Library">
+  <meta property="og:description" content="Save YouTube videos as MP4 or MP3, get a free downloader app for Windows, Mac, Linux or Android, or grab ready-made offline videos. No login.">
   <meta property="og:url" content="https://tools.grin.money/tools/yt-downloader/">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="YouTube to MP3 / MP4 Downloader — Free, No Login">
-  <meta name="twitter:description" content="Download YouTube videos as MP4 or audio as MP3. Single videos and full playlists. No login required.">
+  <meta name="twitter:title" content="YouTube Downloader — MP4/MP3, Apps, Offline Library">
+  <meta name="twitter:description" content="Save YouTube videos as MP4 or MP3, get a free downloader app for Windows, Mac, Linux or Android, or grab ready-made offline videos. No login.">
   <link rel="canonical" href="https://tools.grin.money/tools/yt-downloader/">
 
-  <!-- Structured data: SoftwareApplication + FAQ -->
+  <!-- Structured data: SoftwareApplication + FAQ. The FAQ text must match the visible FAQ under .tool-about word for word. -->
   <script type="application/ld+json">
   [
     {
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
       "name": "YouTube to MP3/MP4 Downloader",
-      "description": "Download YouTube videos as MP4 (up to 1080p) or audio as MP3. Supports full playlists. No login required. Powered by self-hosted cobalt.",
+      "description": "Download YouTube videos as MP4 (up to 1080p) or audio as MP3, find a free downloader app for Windows, macOS, Linux or Android, build a yt-dlp command, or download ready-made videos from an offline library. No login required.",
       "applicationCategory": "WebApplication",
       "operatingSystem": "Any",
       "offers": {"@type":"Offer","price":"0","priceCurrency":"USD"},
       "url": "https://tools.grin.money/tools/yt-downloader/",
-      "featureList": ["MP4 video download up to 1080p","MP3 audio download","Full playlist batch download","No login required","Self-hosted cobalt backend — no external dependency"]
+      "featureList": ["MP4 video download up to 1080p","MP3 audio download","Full playlist batch download","No login required","Self-hosted yt-dlp backend","Desktop and Android downloader app recommendations","yt-dlp command builder","Offline video library"]
     },
     {
       "@context": "https://schema.org",
@@ -39,7 +39,7 @@
         {
           "@type": "Question",
           "name": "How do I download a YouTube video as MP3?",
-          "acceptedAnswer": {"@type":"Answer","text":"Select 'MP3 Audio', paste the YouTube URL, click Fetch, then Download. The audio file saves to your device."}
+          "acceptedAnswer": {"@type":"Answer","text":"Select 'Audio', paste the YouTube URL, click Fetch, then Download. The audio file saves to your device as an MP3."}
         },
         {
           "@type": "Question",
@@ -49,7 +49,22 @@
         {
           "@type": "Question",
           "name": "Does this work without installing anything?",
-          "acceptedAnswer": {"@type":"Answer","text":"Yes — it runs entirely in your browser. The backend is a self-hosted cobalt instance deployed on your own server via deploy.sh. No third-party services are used."}
+          "acceptedAnswer": {"@type":"Answer","text":"Yes. The Download tab runs in your browser: our own server fetches the video with yt-dlp and sends the file back. No extension, app or account is needed."}
+        },
+        {
+          "@type": "Question",
+          "name": "The download fails — what can I do?",
+          "acceptedAnswer": {"@type":"Answer","text":"YouTube sometimes blocks downloads from servers, and our server can be busy or switched off. Open the Get the app tab: a free app on your own computer or Android phone downloads over your own connection, which YouTube rarely blocks. Or pick a ready-made file from the Offline library."}
+        },
+        {
+          "@type": "Question",
+          "name": "Which app should I use on Android or iPhone?",
+          "acceptedAnswer": {"@type":"Answer","text":"On Android, YTDLnis (or Seal) from F-Droid; the Get the app tab shows how to install it step by step. Apple does not allow real YouTube downloader apps on iPhone or iPad, so use the Offline library there: its MP4 and MP3 files save to the Files app."}
+        },
+        {
+          "@type": "Question",
+          "name": "What is the Offline library?",
+          "acceptedAnswer": {"@type":"Answer","text":"A collection of videos and audio hosted on this site and grouped by topic, which you can download directly without YouTube. Each item shows its source and licence."}
         }
       ]
     }
@@ -95,21 +110,6 @@
       margin-top: .75rem;
     }
     .settings-row .form-group { margin: 0; flex: 1; min-width: 120px; }
-
-    /* ── Prereqs info box ── */
-    .prereqs-box {
-      background: var(--bg-secondary);
-      border: 1.5px solid var(--border);
-      border-left: 4px solid var(--primary);
-      border-radius: var(--radius);
-      padding: .85rem 1.1rem;
-      font-size: .83rem;
-      color: var(--text-muted);
-      margin-bottom: 1rem;
-    }
-    .prereqs-box strong { color: var(--text); display: block; margin-bottom: .4rem; }
-    .prereqs-box ul { margin: .35rem 0 0; padding-left: 1.4rem; line-height: 1.7; }
-    .prereqs-box a { color: var(--primary); }
 
     /* ── Backend info box ── */
     .backend-info {
@@ -189,13 +189,156 @@
     .cfg-row { display: flex; gap: .5rem; align-items: flex-end; }
     .cfg-row .form-group { margin: 0; flex: 1; }
 
+    /* ── Tabs (shared .tabs/.tab-btn/.tab-pane from style.css) ── */
+    #ytTabs .tab-btn:focus-visible, .yt-fb a:focus-visible, .yt-app a:focus-visible,
+    .yt-adv summary:focus-visible, .yt-faq summary:focus-visible, #libraryRoot a:focus-visible,
+    .yt-lib-retry:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .yt-pane:focus-visible { outline: 2px dashed var(--border); outline-offset: 4px; }
+    .tab-short { display: none; }
+    #ytTabs { margin-top: 1.25rem; }
+    .yt-muted { color: var(--text-muted); font-size: .85rem; }
+
+    /* ── FAQ under .tool-about ── */
+    .yt-faq { margin-top: .75rem; }
+    .yt-faq summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+    .yt-faq h3 { font-size: .95rem; margin: .9rem 0 .25rem; }
+    .yt-faq p { margin: 0; }
+
+    /* ── Fallback card: the server cannot download right now ── */
+    .yt-fb {
+      background: var(--warning-dim);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--warning);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+      color: var(--text);
+    }
+    .yt-fb[hidden] { display: none; }
+    .yt-fb-title { display: block; font-size: 1rem; margin-bottom: .3rem; }
+    .yt-fb-text { margin: 0 0 .75rem; font-size: .9rem; }
+    .yt-fb-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+    .yt-fb-actions .btn { white-space: normal; text-align: center; }
+    .yt-fb-cmd { font-size: .82rem; color: var(--text-muted); }
+    /* Read by screen readers, not shown: the fallback card's announcement line. */
+    .yt-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .yt-fb.compact { padding: .7rem .9rem; margin: .75rem 0 0; }
+    .yt-fb.compact .yt-fb-title { font-size: .9rem; }
+    .yt-fb.compact .yt-fb-text { font-size: .83rem; margin-bottom: .5rem; }
+
+    /* ── Get the app ── */
+    .yt-rec {
+      background: var(--success-dim); color: var(--text);
+      border: 1px solid var(--border); border-left: 4px solid var(--success);
+      border-radius: var(--radius); padding: .7rem .9rem; margin: 0 0 .75rem; font-size: .9rem;
+    }
+    .yt-rec[hidden], #appShowAll[hidden] { display: none; }
+    .yt-group { margin-top: 1.25rem; }
+    .yt-group > h3 { font-size: 1.05rem; margin: 0 0 .6rem; }
+    .yt-apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .75rem; }
+    .yt-app {
+      background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: .9rem 1rem; min-width: 0;
+    }
+    .yt-app-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-bottom: .35rem; }
+    .yt-app-head h4 { margin: 0; font-size: 1rem; }
+    .yt-app p { margin: .3rem 0; font-size: .87rem; }
+    .yt-app .yt-plat { font-size: .78rem; color: var(--text-muted); }
+    .yt-links { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-direction: column; gap: .15rem; }
+    .yt-links a { color: var(--primary); display: inline-block; padding: .35rem 0; font-size: .88rem; overflow-wrap: anywhere; }
+    .yt-lic { display: inline-block; font-size: .72rem; font-weight: 600; padding: .1rem .45rem; border-radius: 20px; background: var(--primary-dim); color: var(--primary); }
+    .yt-lic.free { background: var(--warning-dim); color: var(--warning); }
+    .yt-steps { list-style: none; counter-reset: ytstep; padding: 0; margin: .75rem 0 0; }
+    .yt-steps li {
+      counter-increment: ytstep; position: relative; padding: .15rem 0 .65rem 2.5rem; font-size: .88rem; min-height: 2rem;
+    }
+    .yt-steps li::before {
+      content: counter(ytstep); position: absolute; left: 0; top: 0;
+      width: 1.8rem; height: 1.8rem; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--primary); color: var(--on-primary); font-weight: 700; font-size: .85rem;
+    }
+    .yt-steps li.yt-step-warn::before { content: "!"; background: var(--danger); color: var(--on-primary); }
+    .yt-steps li.yt-step-warn { color: var(--danger); font-weight: 600; }
+    .yt-sideload { margin-top: .9rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: .9rem 1rem; }
+    .yt-sideload h4 { margin: 0; font-size: .95rem; }
+
+    /* ── Advanced: command builder + install commands ── */
+    .yt-adv { margin-top: 1.25rem; }
+    .yt-adv > summary { cursor: pointer; font-weight: 600; }
+    .yt-adv h3 { font-size: 1rem; margin: 1.1rem 0 .5rem; }
+    .yt-adv h4 { font-size: .9rem; margin: .9rem 0 .4rem; }
+    .yt-fs { border: 1px solid var(--border); border-radius: var(--radius); padding: .5rem .8rem .6rem; margin: 0 0 .75rem; min-width: 0; }
+    .yt-fs legend { font-size: .85rem; font-weight: 600; padding: 0 .3rem; }
+    .yt-radio, .yt-check { display: inline-flex; align-items: center; gap: .35rem; margin: .2rem 1rem .2rem 0; font-weight: 400; font-size: .88rem; cursor: pointer; }
+    .yt-radio input, .yt-check input { accent-color: var(--primary); }
+    .yt-opts { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-bottom: .75rem; }
+    .yt-opts input.yt-lang { width: 4.5rem; display: inline-block; }
+    .yt-cmd-err { color: var(--danger); background: var(--danger-dim); border-radius: var(--radius); padding: .5rem .75rem; font-size: .87rem; margin: 0 0 .75rem; }
+    .yt-cmd-err[hidden], #cmdOut[hidden] { display: none; }
+    .yt-pre {
+      margin: 0; padding: .6rem .75rem; background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow-x: auto; font-size: .82rem; line-height: 1.45; min-width: 0; flex: 1;
+    }
+    .yt-pre code { white-space: pre; color: var(--text); }
+    .yt-cmd-row { display: flex; gap: .5rem; align-items: stretch; margin-bottom: .45rem; min-width: 0; }
+    .yt-copy { flex-shrink: 0; }
+    .yt-notes { margin: .5rem 0 0 1.1rem; padding: 0; font-size: .82rem; color: var(--text-muted); line-height: 1.55; }
+
+    /* ── Offline library pane ── */
+    .yt-lib-status { margin: .5rem 0 0; font-weight: 600; }
+    .yt-lib-status:empty { display: none; }
+    .yt-lib-empty { margin: .5rem 0 0; }
+    .yt-lib-retry { margin-top: .75rem; }
+    .yt-lib-kiwix { margin: .75rem 0 0; font-size: .88rem; }
+    .yt-lib-kiwix a, .yt-lib-facts a { color: var(--primary); overflow-wrap: anywhere; }
+    .yt-lib-topic { margin-top: 1.5rem; }
+    .yt-lib-topic > h3 { font-size: 1.1rem; margin: 0 0 .3rem; overflow-wrap: anywhere; }
+    .yt-lib-items { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .75rem; }
+    .yt-lib-item {
+      background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: .9rem 1rem; min-width: 0; display: flex; flex-direction: column; gap: .4rem;
+    }
+    .yt-lib-title { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+    .yt-lib-meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; font-size: .8rem; color: var(--text-muted); }
+    .yt-lib-type { font-size: .72rem; font-weight: 600; padding: .1rem .45rem; border-radius: 20px; background: var(--primary-dim); color: var(--primary); }
+    .yt-lib-type-audio { background: var(--success-dim); color: var(--success); }
+    .yt-lib-type-zim, .yt-lib-type-document { background: var(--warning-dim); color: var(--warning); }
+    .yt-lib-desc { margin: 0; font-size: .87rem; overflow-wrap: anywhere; }
+    .yt-lib-facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .15rem .6rem; font-size: .82rem; }
+    .yt-lib-facts dt { color: var(--text-muted); }
+    .yt-lib-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .yt-lib-dl { margin-top: auto; align-self: flex-start; white-space: normal; text-align: center; }
+    .yt-lib-empty a, .yt-ios a, .yt-app p a { color: var(--primary); }
+
     @media (max-width: 560px) {
       .video-info { flex-direction: column; }
       .video-info img { width: 100%; }
       .settings-row { gap: .6rem; }
       .url-row { flex-direction: column; }
+      .tab-long { display: none; }
+      .tab-short { display: inline; }
+      #ytTabs .tab-btn { padding-left: .4rem; padding-right: .4rem; }
+      .yt-apps { grid-template-columns: 1fr; }
+      .yt-fb-actions .btn { flex: 1 1 100%; }
+      .yt-lib-items { grid-template-columns: 1fr; }
+      .yt-lib-dl { align-self: stretch; }
     }
+    /* Touch: tabs, buttons and links at least 44px tall; 16px inputs so iOS does not zoom on focus. */
+    @media (pointer: coarse) {
+      #ytTabs .tab-btn, .btn, .yt-adv > summary, .yt-faq summary { min-height: 44px; }
+      .yt-adv > summary, .yt-faq summary { display: flex; align-items: center; }
+      .yt-links a, .yt-radio, .yt-check { min-height: 44px; }
+      .yt-fb-cmd { display: inline-flex; align-items: center; min-height: 44px; }
+      .yt-lib-facts a { display: inline-block; min-height: 44px; padding: .6rem 0; }
+      #cmdUrl, .yt-lang { font-size: 16px; }
+    }
+    .yt-files { margin: .4rem 0 .6rem; padding-left: 1.1rem; font-size: .85rem; }
+    .yt-files code { overflow-wrap: anywhere; }
   </style>
+  <!-- Without JavaScript the tabs cannot switch, so every pane of this page is shown one after
+       another and the tab bar is hidden; the <noscript> notes inside the panes then show too. -->
+  <noscript><style>.tab-pane.yt-pane { display: block; } #ytTabs { display: none; }</style></noscript>
 </head>
 <body>
 
@@ -209,132 +352,58 @@
 
 <main class="tool-main">
   <div class="tool-header">
-    <h1>📥 YouTube to MP3 / MP4</h1>
-    <p>Download videos as MP4 or audio as MP3 — single videos and full playlists with batch download.</p>
+    <h1>📥 YouTube Downloader</h1>
+    <p>Save videos as MP4 or audio as MP3, get a free downloader app for your device, or download ready-made videos from the offline library.</p>
   </div>
 
 <section class="tool-about">
   <h2>About YouTube Downloader</h2>
   <p>Want to save a YouTube video for offline viewing, or extract just the audio as an <strong>MP3</strong> to listen on the go? Paste the video URL, choose whether you want the full <strong>MP4 video or audio-only MP3</strong>, and download it directly. <strong>Playlist support</strong> lets you queue up an entire playlist for batch download &mdash; handy for saving a full course, album, or video series at once.</p>
-  <p>This connects to a backend server that handles the download and sends the file back to you, so it works without any browser extensions or software installs. Great for <strong>saving educational content, lectures, music, and tutorials for offline access</strong>. Please only download content you have the right to use &mdash; respect copyright and the platform's terms of service.</p>
+  <p>The Download tab uses our server, which YouTube sometimes blocks. The <strong>Get the app</strong> tab recommends a free downloader app for Windows, macOS, Linux or Android (with an optional yt-dlp command builder), and the <strong>Offline library</strong> tab holds ready-made videos you can download without YouTube. Please only download content you have the right to use &mdash; respect copyright and the platform's terms of service.</p>
+  <details class="yt-faq">
+    <summary>Questions and answers</summary>
+    <h3>How do I download a YouTube video as MP3?</h3>
+    <p>Select 'Audio', paste the YouTube URL, click Fetch, then Download. The audio file saves to your device as an MP3.</p>
+    <h3>Can I download a full YouTube playlist?</h3>
+    <p>Yes. Paste the playlist URL (youtube.com/playlist?list=…). Enter a free YouTube Data API v3 key to load the track list, select which videos to download, then click Download Selected.</p>
+    <h3>Does this work without installing anything?</h3>
+    <p>Yes. The Download tab runs in your browser: our own server fetches the video with yt-dlp and sends the file back. No extension, app or account is needed.</p>
+    <h3>The download fails — what can I do?</h3>
+    <p>YouTube sometimes blocks downloads from servers, and our server can be busy or switched off. Open the Get the app tab: a free app on your own computer or Android phone downloads over your own connection, which YouTube rarely blocks. Or pick a ready-made file from the Offline library.</p>
+    <h3>Which app should I use on Android or iPhone?</h3>
+    <p>On Android, YTDLnis (or Seal) from F-Droid; the Get the app tab shows how to install it step by step. Apple does not allow real YouTube downloader apps on iPhone or iPad, so use the Offline library there: its MP4 and MP3 files save to the Files app.</p>
+    <h3>What is the Offline library?</h3>
+    <p>A collection of videos and audio hosted on this site and grouped by topic, which you can download directly without YouTube. Each item shows its source and licence.</p>
+  </details>
 </section>
 
-  <!--
-  ┌─────────────────────────────────────────────────────┐
-  │  PREREQUISITES — read before deploying              │
-  │                                                     │
-  │  Backend — Local (self-hosted cobalt):              │
-  │    Deployed automatically by deploy.sh step 1.      │
-  │    Runs as office-tools-cobalt systemd service.     │
-  │    Proxied via nginx /yt-api/ → 127.0.0.1:9000.     │
-  │    PO-token provider (office-tools-pot) bypasses    │
-  │    most bot checks, BUT a flagged VPS IP also       │
-  │    needs YTDLP_COOKIES — see the operator cookie    │
-  │    setup panel below (create/renew steps).          │
-  │    Install cookies: deploy.sh → Option 6 → j.       │
-  │    To update backend: deploy.sh → Option 6 → h.     │
-  │                                                     │
-  │  Playlist download:                                 │
-  │    Requires a FREE YouTube Data API v3 key.         │
-  │    Steps:                                           │
-  │    1. Go to https://console.cloud.google.com/       │
-  │    2. Create a project (or pick existing)           │
-  │    3. Enable "YouTube Data API v3"                  │
-  │    4. Create credentials → API key                  │
-  │    5. Restrict to "HTTP referrers" + your domain    │
-  │    6. Paste the key into the playlist API key field │
-  │    The key is stored in localStorage only.          │
-  └─────────────────────────────────────────────────────┘
-  -->
+  <!-- Server side (yt-server, PO-token provider, cookies, the downloads switch): README.md → Option 6 → j. -->
 
-  <!-- Maintenance notice + operator cookie-setup instructions.
-       Public visitors see only the collapsed summary line. The operator expands
-       <details> for the create/renew steps. Delete this whole block once cookies
-       are configured and downloads work. -->
-  <details class="prereqs-box" style="border-color:var(--warning,#f59e0b);background:color-mix(in srgb,var(--warning,#f59e0b) 10%,transparent);">
-    <summary style="cursor:pointer;font-weight:600;list-style:none;">
-      🔧 Under Maintenance — YouTube downloads need a one-time cookie setup
-      <span style="font-weight:400;opacity:.7;">(operator: click to expand)</span>
-    </summary>
+  <div class="tabs" id="ytTabs" role="tablist" aria-label="YouTube Downloader">
+    <button type="button" class="tab-btn active" data-tab="download" id="tab-download" role="tab" aria-selected="true" aria-controls="pane-download">📥 Download</button>
+    <button type="button" class="tab-btn" data-tab="app" id="tab-app" role="tab" aria-selected="false" aria-controls="pane-app" tabindex="-1">📱 <span class="tab-long">Get the app</span><span class="tab-short">App</span></button>
+    <button type="button" class="tab-btn" data-tab="library" id="tab-library" role="tab" aria-selected="false" aria-controls="pane-library" tabindex="-1">📚 <span class="tab-long">Offline library</span><span class="tab-short">Library</span></button>
+  </div>
 
-    <div style="margin-top:.8rem;font-size:.92rem;line-height:1.5;">
-      <p style="margin:.2rem 0 .8rem;">
-        YouTube blocks downloads from datacenter/VPS IPs with a
-        <em>"Sign in to confirm you're not a bot"</em> check. The PO-token provider
-        (<code>office-tools-pot</code>) is running and healthy, but on a flagged server IP
-        that alone is not enough — YouTube requires <strong>authenticated cookies</strong>.
-        There is <strong>no fully autonomous way</strong> to mint these on the server: the
-        initial Google login must be done by a human (Google's login flow blocks datacenter
-        logins with CAPTCHA/2FA). Cookies then last weeks, not forever, and must be re-exported
-        when downloads start failing again.
-      </p>
+  <!-- ═══ Tab 1: Download (the server tool) ═══ -->
+  <div class="tab-pane yt-pane active" id="pane-download" role="tabpanel" aria-labelledby="tab-download" tabindex="0">
 
-      <p style="margin:.6rem 0 .3rem;font-weight:600;">① Create cookies (one time, on your local computer)</p>
-      <ol style="margin:.2rem 0 .8rem 1.1rem;padding:0;">
-        <li><strong>Make a "burner" Google account first.</strong> A burner (throwaway)
-            account is a brand-new Google account created for this one job: any name, no
-            recovery phone or address you care about, nothing else signed in to it, and you
-            would not mind losing it tomorrow. Two reasons it must not be your real account:
-            YouTube flags and sometimes bans accounts whose session is used for server-side
-            downloading, and the exported <code>cookies.txt</code> <em>is</em> a working login
-            for that account — anyone who can read that file on the server is signed in as it.
-            Below, "the burner" means this account.</li>
-        <li><strong>Recommended — private window + extension.</strong> Install
-            <strong>"Get cookies.txt LOCALLY"</strong> (allow it to run in private windows),
-            open a <strong>private / incognito window</strong>, log into
-            <code>youtube.com</code> with the burner account, open a normal video, then click
-            the extension → <em>Export</em> → save <code>cookies.txt</code> (Netscape format).
-            Any ordinary video will do, e.g.
-            <code>https://www.youtube.com/watch?v=J6VMJLSNAHk</code>.
-            <br>Private is the right choice because <em>nothing touches that session
-            afterwards</em> — a session you keep browsing with has its cookies rotated, and the
-            exported copy goes stale within hours.</li>
-        <li><strong>Alternative — let yt-dlp export it</strong>, no extension needed:
-            <pre style="overflow-x:auto;padding:.6rem .7rem;border-radius:8px;background:rgba(0,0,0,.35);color:#e5e7eb;font-size:.8rem;margin:.35rem 0;">yt-dlp --cookies-from-browser firefox --cookies cookies.txt \
-       --skip-download "https://www.youtube.com/watch?v=J6VMJLSNAHk"</pre>
-            This reads the profile's <strong>on-disk</strong> cookie DB, so it cannot see a
-            private window — those cookies are memory-only. Use a <strong>normal</strong>
-            window, ideally a Firefox profile kept only for the burner account, and close
-            Firefox before running it. Firefox, not Chrome: app-bound cookie encryption
-            commonly breaks <code>--cookies-from-browser chrome</code>.</li>
-        <li><strong>Close the window WITHOUT logging out.</strong> Logging out
-            invalidates the session server-side — this is the #1 reason server cookies
-            "work for an hour then die."</li>
-      </ol>
-
-      <p style="margin:.6rem 0 .3rem;font-weight:600;">② Install on the server</p>
-      <p style="margin:.2rem 0 .4rem;">Run <code>deploy.sh</code> → <strong>Option 6 → j) YouTube cookies</strong>
-        → <em>1) Set up cookies</em>. That is a three-screen walkthrough of everything in
-        step ① above and ends at the paste prompt (paste, then a line containing only
-        <code>EOF</code>). It validates the file, installs it as <code>www-data</code> 600,
-        adds <code>YTDLP_COOKIES</code> to <code>.env</code>, installs the keep-alive cron,
-        restarts yt-server and prints the probe result — no manual commands.</p>
-      <p style="margin:.4rem 0 .3rem;opacity:.8;font-size:.85rem;">Equivalent by hand, if you prefer:</p>
-      <pre style="overflow-x:auto;padding:.7rem .8rem;border-radius:8px;background:rgba(0,0,0,.35);color:#e5e7eb;font-size:.82rem;margin:.2rem 0 .5rem;"># after copying cookies.txt to the VPS (scp):
-install -o www-data -g www-data -m 600 cookies.txt /opt/office-tools/yt-server/cookies.txt
-grep -q '^YTDLP_COOKIES=' /opt/office-tools/yt-server/.env \
-  || echo 'YTDLP_COOKIES=/opt/office-tools/yt-server/cookies.txt' >> /opt/office-tools/yt-server/.env
-systemctl restart office-tools-cobalt
-curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to "file:ok"/"file:unchecked"</pre>
-
-      <p style="margin:.6rem 0 .3rem;font-weight:600;">③ Renew (when the bot-check returns weeks later)</p>
-      <p style="margin:.2rem 0 .3rem;">A cron probe (<code>ytcookie-keepalive.sh</code>, every 6&nbsp;hours) keeps the
-        session rotating and flips the backend line above to
-        <em>⚠ cookies expired</em> when Google finally rejects it — you no longer have to notice
-        by watching downloads fail. Re-export with the same incognito method and repeat step ②
-        (<code>deploy.sh</code> → Option 6 → j).</p>
-
-      <p style="margin:.6rem 0 0;opacity:.75;font-size:.85rem;">
-        Note: yt-dlp rewrites rotated cookies back into this file on each use, so it must stay
-        writable by <code>www-data</code> — that is why every path above installs it as
-        <code>www-data</code>, never root. Cookie upkeep is inherent to running a YouTube
-        downloader from a server IP — it is not a bug in the tool.
-      </p>
+  <!-- Shown when the server is off, unreachable or degraded (pingCobaltHealth). Per-download
+       failures show a copy of it (cloned, ids removed) under the failed download. Screen readers
+       hear the card through #ytFallbackStatus, which stays in the DOM so its changes are announced. -->
+  <p class="yt-sr" id="ytFallbackStatus" role="status"></p>
+  <div class="yt-fb" id="ytFallback" hidden>
+    <strong class="yt-fb-title" id="ytFallbackTitle"></strong>
+    <p class="yt-fb-text" id="ytFallbackText"></p>
+    <div class="yt-fb-actions">
+      <a class="btn btn-primary" href="#app">📱 Get an app for your device</a>
+      <a class="btn btn-secondary" href="#library">📚 Browse the offline library</a>
+      <a class="yt-fb-cmd" href="#app-advanced">or copy a yt-dlp command</a>
     </div>
-  </details>
+  </div>
 
   <!-- ── Main card ── -->
-  <div class="card">
+  <div class="card" id="dlMainCard">
 
     <!-- Format row -->
     <div style="margin-bottom:.9rem">
@@ -349,7 +418,7 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
 
     <!-- Backend status -->
     <div class="backend-info" id="backendInfo">
-      <b>⚡ cobalt</b> — self-hosted cobalt server. MP4 up to 1080p + MP3.
+      <b>⚡ yt-dlp server</b> — this site's own download server. MP4 up to 1080p + MP3.
     </div>
 
     <!-- URL input -->
@@ -407,7 +476,7 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
   </div>
 
   <!-- ── Advanced config (collapsed) ── -->
-  <details class="card" style="padding:.75rem 1rem">
+  <details class="card" id="dlAdvCard" style="padding:.75rem 1rem">
     <summary style="cursor:pointer;font-size:.85rem;font-weight:600;color:var(--text-muted);list-style:none">
       ⚙️ Advanced — server URL
     </summary>
@@ -416,7 +485,7 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
       <!-- Local cobalt URL -->
       <div>
         <div class="form-group" style="margin-bottom:.3rem">
-          <label for="localUrl">⚡ cobalt server URL</label>
+          <label for="localUrl">⚡ yt-dlp server URL</label>
           <div class="cfg-row">
             <div class="form-group">
               <input type="url" id="localUrl" placeholder="/yt-api/" autocomplete="off">
@@ -426,8 +495,8 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
           </div>
         </div>
         <p class="api-key-note">
-          Default: <code>/yt-api/</code> — your self-hosted <strong>cobalt</strong> instance (deployed by <code>deploy.sh</code> step 1, proxied via nginx).
-          Change only if running cobalt on a custom port or path.
+          Default: <code>/yt-api/</code> — this site's own <strong>yt-dlp server</strong>.
+          Change only if running the server on a custom port or path.
         </p>
       </div>
 
@@ -436,6 +505,161 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
 
   <!-- ── Results area ── -->
   <div id="resultsArea"></div>
+  </div>
+
+  <!-- ═══ Tab 2: Get the app ═══
+       Links go ONLY to each project's official pages. Every card is in the markup, and without
+       JS the <noscript> style in <head> shows this pane; yt-tabs.js moves the visitor's platform
+       group first and adds the badge. -->
+  <div class="tab-pane yt-pane" id="pane-app" role="tabpanel" aria-labelledby="tab-app" tabindex="0">
+    <div class="card">
+      <h2 style="margin-top:0">Get a downloader app</h2>
+      <p class="yt-muted">An app on your own device downloads over your own connection, so it keeps working when YouTube blocks our server. All of these are free.</p>
+      <p class="yt-rec" id="appRec" hidden></p>
+      <button type="button" class="btn btn-secondary" id="appShowAll" aria-pressed="false" hidden>See all platforms in order</button>
+
+      <div id="appGroups">
+        <section class="yt-group" data-group="desktop" aria-labelledby="grp-desktop">
+          <h3 id="grp-desktop">🖥️ Windows, macOS and Linux</h3>
+          <div class="yt-apps">
+            <article class="yt-app" data-app="parabolic">
+              <div class="yt-app-head"><h4>Parabolic</h4><span class="yt-lic">Open source (GPL)</span></div>
+              <p class="yt-plat">Windows · macOS · Linux</p>
+              <p>Installs like any app and includes yt-dlp and ffmpeg: paste a link, pick MP4 or MP3, download.</p>
+              <p class="yt-muted">Which file to pick on the releases page:</p>
+              <ul class="yt-files">
+                <li>Windows: <code>NickvisionParabolicSetup.exe</code> (on an ARM PC, <code>NickvisionParabolicSetup-arm64.exe</code>).</li>
+                <li>Mac: <code>Parabolic-macOS-arm64.zip</code> (Apple chip) or <code>Parabolic-macOS-x64.zip</code> (Intel). Unzip it and drag Parabolic to Applications.</li>
+                <li>Linux: use Flathub below.</li>
+              </ul>
+              <ul class="yt-links">
+                <li><a href="https://github.com/NickvisionApps/Parabolic/releases/latest" target="_blank" rel="noopener noreferrer">Download for Windows or macOS (GitHub releases)</a></li>
+                <li><a href="https://flathub.org/apps/org.nickvision.tubeconverter" target="_blank" rel="noopener noreferrer">Linux: install from Flathub</a></li>
+              </ul>
+            </article>
+            <article class="yt-app" data-app="stacher">
+              <div class="yt-app-head"><h4>Stacher</h4><span class="yt-lic free">Freeware</span></div>
+              <p class="yt-plat">Windows</p>
+              <p>A free Windows app built on yt-dlp, with a simple download queue. Closed source, under its own licence terms.</p>
+              <ul class="yt-links">
+                <li><a href="https://stacher.io/" target="_blank" rel="noopener noreferrer">stacher.io (official site)</a></li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section class="yt-group" data-group="android" aria-labelledby="grp-android">
+          <h3 id="grp-android">🤖 Android</h3>
+          <div class="yt-apps">
+            <article class="yt-app" data-app="ytdlnis">
+              <div class="yt-app-head"><h4>YTDLnis</h4><span class="yt-lic">Open source</span></div>
+              <p class="yt-plat">Android</p>
+              <p>Video, audio and playlists, with a download queue. Actively maintained.</p>
+              <ul class="yt-links">
+                <li><a href="https://f-droid.org/packages/com.deniscerri.ytdl/" target="_blank" rel="noopener noreferrer">F-Droid</a></li>
+                <li><a href="https://apt.izzysoft.de/fdroid/index/apk/com.deniscerri.ytdl" target="_blank" rel="noopener noreferrer">IzzyOnDroid</a></li>
+                <li><a href="https://github.com/deniscerri/ytdlnis/releases/latest" target="_blank" rel="noopener noreferrer">GitHub releases (.apk)</a></li>
+                <li><a href="https://ytdlnis.org/" target="_blank" rel="noopener noreferrer">ytdlnis.org</a></li>
+              </ul>
+            </article>
+            <article class="yt-app" data-app="seal">
+              <div class="yt-app-head"><h4>Seal</h4><span class="yt-lic">Open source</span></div>
+              <p class="yt-plat">Android</p>
+              <p>Simple and clean. Its last stable release is from October 2024, but it updates its yt-dlp engine itself, so it still works.</p>
+              <ul class="yt-links">
+                <li><a href="https://f-droid.org/packages/com.junkfood.seal/" target="_blank" rel="noopener noreferrer">F-Droid</a></li>
+                <li><a href="https://github.com/JunkFood02/Seal/releases/latest" target="_blank" rel="noopener noreferrer">GitHub releases (.apk)</a></li>
+              </ul>
+            </article>
+          </div>
+          <p class="yt-muted">F-Droid marks both apps with "Non-Free Network Services" because they fetch yt-dlp updates from GitHub.</p>
+          <div class="yt-sideload">
+            <h4>How to install an app from outside the Play Store</h4>
+            <ol class="yt-steps">
+              <li>Open the F-Droid page above (or IzzyOnDroid, or GitHub releases and pick the <code>.apk</code> for your phone — most phones need <code>arm64-v8a</code>).</li>
+              <li>When Android asks, allow your browser to "install unknown apps" (Settings → Apps → Special access).</li>
+              <li>Open the downloaded file and tap Install.</li>
+              <li>Optional: switch that permission off again afterwards.</li>
+              <li class="yt-step-warn">Only install from the links on this page. Copies on other sites can be altered.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="yt-group yt-ios" data-group="ios" aria-labelledby="grp-ios">
+          <h3 id="grp-ios">📱 iPhone and iPad</h3>
+          <p>Apple doesn't allow real YouTube downloader apps, so there is no good on-device option. The <a href="#download">Download tab</a> on this page works in Safari while our server is up. Otherwise use the <a href="#library">Offline library</a>: its MP4 and MP3 files save to the Files app and play in the built-in players.</p>
+        </section>
+
+        <section class="yt-group" data-group="kiwix" aria-labelledby="grp-kiwix">
+          <h3 id="grp-kiwix">📦 Offline packs (.zim)</h3>
+          <div class="yt-apps">
+            <article class="yt-app" data-app="kiwix">
+              <div class="yt-app-head"><h4>Kiwix</h4><span class="yt-lic">Open source</span></div>
+              <p class="yt-plat">Windows · macOS · Linux · Android · iPhone and iPad</p>
+              <p>Opens <code>.zim</code> packs (whole websites or video collections) without an internet connection. Use it for any <code>.zim</code> file in the Offline library.</p>
+              <ul class="yt-links">
+                <li><a href="https://get.kiwix.org/en/solutions/applications/" target="_blank" rel="noopener noreferrer">Get Kiwix for your device</a></li>
+              </ul>
+            </article>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <details class="card yt-adv" id="app-advanced">
+      <summary>⚙️ Advanced — yt-dlp command builder and install commands</summary>
+      <p class="yt-muted">yt-dlp is the free command-line program the apps above are built on. Build a command here and run it in a terminal on your own computer. Nothing you type leaves this page.</p>
+
+      <h3>Build a command</h3>
+      <form id="cmdForm" novalidate>
+        <div class="form-group">
+          <label for="cmdUrl">YouTube link</label>
+          <input type="url" id="cmdUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
+        </div>
+        <fieldset class="yt-fs">
+          <legend>Format</legend>
+          <div id="cmdFormats"></div>
+        </fieldset>
+        <div class="yt-opts">
+          <label class="yt-check"><input type="checkbox" id="cmdPlaylist" disabled> Whole playlist</label>
+          <label class="yt-check"><input type="checkbox" id="cmdSubs"> Subtitles</label>
+          <label class="yt-check" for="cmdSubLang">language <input type="text" id="cmdSubLang" class="yt-lang" maxlength="3" autocomplete="off" spellcheck="false" aria-describedby="cmdLangHint"></label>
+          <span class="yt-muted" id="cmdLangHint">2–3 letter code, e.g. en</span>
+        </div>
+        <fieldset class="yt-fs">
+          <legend>Terminal</legend>
+          <label class="yt-radio"><input type="radio" name="cmdShell" value="pwsh"> PowerShell (Windows)</label>
+          <label class="yt-radio"><input type="radio" name="cmdShell" value="bash" checked> bash / zsh (macOS, Linux)</label>
+        </fieldset>
+      </form>
+      <p class="yt-cmd-err" id="cmdError" role="alert" hidden></p>
+      <div id="cmdOut" hidden>
+        <div class="yt-cmd-row">
+          <pre class="yt-pre"><code id="cmdText"></code></pre>
+          <button type="button" class="btn btn-primary yt-copy" id="cmdCopy">Copy</button>
+        </div>
+        <p class="yt-muted" id="cmdShellHint" hidden>Paste into PowerShell, not Command Prompt.</p>
+        <ul class="yt-notes" id="cmdNotes"></ul>
+      </div>
+
+      <h3>Install yt-dlp</h3>
+      <p class="yt-muted">Package-manager commands only: each installs from the official package for your system.</p>
+      <div id="installBlocks"></div>
+      <noscript><p class="yt-muted">The command builder and install commands need JavaScript. The yt-dlp project's own instructions are in its <a href="https://github.com/yt-dlp/yt-dlp" target="_blank" rel="noopener noreferrer">README on GitHub</a>.</p></noscript>
+    </details>
+  </div>
+
+  <!-- ═══ Tab 3: Offline library ═══ -->
+  <div class="tab-pane yt-pane" id="pane-library" role="tabpanel" aria-labelledby="tab-library" tabindex="0">
+    <div class="card" id="libraryRoot">
+      <h2 style="margin-top:0">Offline library</h2>
+      <p class="yt-muted">Ready-made videos and audio hosted on this site, grouped by topic. Each item shows its source and licence. Downloads save straight to your device — no YouTube needed.</p>
+      <p id="libraryStatus" class="yt-lib-status" role="status"></p>
+      <div id="libraryContent">
+        <noscript><p class="yt-lib-empty">The library list needs JavaScript. Without it, <a href="#pane-app">get a downloader app for your device</a> instead.</p></noscript>
+      </div>
+    </div>
+  </div>
 
 
 <div class="page-tags">
@@ -444,11 +668,17 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
   <span class="page-tag">save video</span>
   <span class="page-tag">video downloader</span>
   <span class="page-tag">playlist download</span>
+  <span class="page-tag">YouTube downloader app</span>
+  <span class="page-tag">yt-dlp command</span>
+  <span class="page-tag">offline videos</span>
 </div>
 </main>
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
+<script src="yt-command.js?v=20261130"></script>
+<script src="yt-tabs.js?v=20261130"></script>
+<script src="yt-library.js?v=20261130"></script>
 <script>
   initThemeToggle('themeToggle');
 
@@ -462,7 +692,7 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
   const LS_LOCAL      = 'yt-local-url';
   const LS_API_KEY    = 'yt-api-key';
 
-  const LOCAL_INFO = '<b>⚡ cobalt</b> — self-hosted cobalt server. MP4 up to 1080p + MP3.';
+  const LOCAL_INFO = "<b>⚡ yt-dlp server</b> — this site's own download server. MP4 up to 1080p + MP3.";
 
   /* ══════════════════════════════════════════
      STATE
@@ -508,8 +738,63 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
   });
 
   /* ══════════════════════════════════════════
-     COBALT HEALTH CHECK
-     cobalt GET / returns { cobalt: { version, ... }, git: { ... } }
+     FALLBACK CARD — the server cannot download right now
+     serverState: 'ok' | 'degraded' | 'off' | 'down'. 'off' hides the download form (the operator
+     switched server downloads off; nginx answers every /yt-api/ request with 503 server_off).
+     'down' and 'degraded' keep the form and show the card in compact form above it. The tab is
+     never switched automatically: a jumping tab confuses keyboard and screen-reader users.
+  ══════════════════════════════════════════ */
+  const FALLBACK_TEXT = {
+    off:      ['Server downloads are switched off right now.',
+               'You can still save videos: get a free app for your device, or download ready-made videos from the offline library.'],
+    down:     ['The download server isn\'t answering.',
+               'Downloads here may not work right now. An app on your own device or the offline library works without our server.'],
+    degraded: ['Downloads from our server may fail right now.',
+               'YouTube sometimes blocks servers. An app on your own device downloads over your own connection, or try the offline library.'],
+    failed:   ['This download didn\'t work from our server.',
+               'An app on your own device downloads over your own connection, which YouTube rarely blocks. Or try the offline library.'],
+  };
+  const fallbackEl = document.getElementById('ytFallback');
+  const fallbackStatus = document.getElementById('ytFallbackStatus');
+
+  function setServerState(state) {
+    const t = FALLBACK_TEXT[state];
+    document.getElementById('dlMainCard').hidden = state === 'off';
+    document.getElementById('dlAdvCard').hidden = state === 'off';
+    if (state === 'off') apiKeyCard.style.display = 'none';
+    if (!t) { fallbackEl.hidden = true; fallbackStatus.textContent = ''; return; }
+    fallbackEl.classList.toggle('compact', state !== 'off');
+    document.getElementById('ytFallbackTitle').textContent = t[0];
+    document.getElementById('ytFallbackText').textContent = t[1];
+    fallbackEl.hidden = false;
+    fallbackStatus.textContent = t[0] + ' ' + t[1];
+  }
+
+  /* A compact copy of the card placed after `anchor` (a failed download). Ids are removed so the
+     page keeps one element per id; a previous copy in the same spot is replaced. */
+  function showFailureFallback(anchor) {
+    if (!anchor) return;
+    const next = anchor.nextElementSibling;
+    if (next && next.classList.contains('yt-fb')) next.remove();
+    const card = fallbackEl.cloneNode(true);
+    card.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    card.removeAttribute('id');
+    card.classList.add('compact');
+    card.querySelector('.yt-fb-title').textContent = FALLBACK_TEXT.failed[0];
+    card.querySelector('.yt-fb-text').textContent = FALLBACK_TEXT.failed[1];
+    card.hidden = false;
+    anchor.after(card);
+    fallbackStatus.textContent = FALLBACK_TEXT.failed[0] + ' ' + FALLBACK_TEXT.failed[1];
+  }
+
+  // Failures an app or the library can route around: the server is off, full or rate-limited,
+  // a gateway error, or YouTube's bot check / block reported by yt-dlp.
+  const FALLBACK_CODES = new Set(['rate_limit', 'server_busy', 'server_off']);
+  const YT_BLOCK_RE = /sign in to confirm|not a bot|HTTP Error 403|HTTP Error 429|cookies/i;
+
+  /* ══════════════════════════════════════════
+     SERVER HEALTH CHECK
+     yt-server GET / returns { cobalt: { version }, ok, ytdlp, ffmpeg, pot, cookies }
   ══════════════════════════════════════════ */
   function pingCobaltHealth() {
     let _lsLocal = DEFAULT_LOCAL; try { _lsLocal = localStorage.getItem(LS_LOCAL) || DEFAULT_LOCAL; } catch(e) {}
@@ -518,35 +803,37 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
       headers: { 'Accept': 'application/json' },
       signal: AbortSignal.timeout(4000),
     })
-      .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+      .then(async r => {
+        if (r.ok) return r.json();
+        const err = new Error('HTTP ' + r.status);
+        try { err.code = ((await r.json()).error || {}).code || ''; } catch (_) { err.code = ''; }
+        throw err;
+      })
       .then(d => {
         const version = d.cobalt?.version || d.ytdlp || 'unknown';
-        // yt-server reports the bgutil PO-token provider state; without it YouTube
-        // is likely to answer server IPs with bot-check 403s.
-        const potWarnHtml = d.pot === false
-          ? ` <span style="color:var(--warning,#f59e0b)">⚠ PO-token provider down — check <code>office-tools-pot</code></span>`
-          : '';
-        // Cookie state (/health "cookies"). On a flagged VPS IP the PO-token provider
-        // alone is not enough, so a missing/expired cookie file is the usual reason
-        // downloads fail — show it here instead of making the operator SSH in.
-        const COOKIE_WARN = {
-          'none':          'no cookies configured — YouTube may answer with a bot check',
-          'file:missing':  'YTDLP_COOKIES points at a file that is not there',
-          'file:expired':  'cookies expired — re-export them (see the panel above)',
-        };
-        const cookieMsg  = COOKIE_WARN[d.cookies];
-        const cookieWarnHtml = cookieMsg
-          ? ` <span style="color:var(--warning,#f59e0b)">⚠ ${escHtml(cookieMsg)}</span>`
+        // A down PO-token provider or a missing/expired cookie file is the usual reason YouTube
+        // answers this server with a bot check. Visitors get one plain line; the cause is the
+        // operator's to read (/health on the server, README Option 6 → j), not shown here.
+        const degraded = d.ok === false || d.pot === false || d.cookies === 'file:expired' || d.cookies === 'file:missing';
+        const troubleHtml = degraded
+          ? ' <span style="color:var(--warning)">⚠ The download server is having trouble — try the App or Library tab.</span>'
           : '';
         backendInfoEl.innerHTML = LOCAL_INFO +
-          ` <span style="color:var(--success)">✓ running (v${escHtml(version)})</span>` + potWarnHtml + cookieWarnHtml;
+          ` <span style="color:var(--success)">✓ running (v${escHtml(version)})</span>` + troubleHtml;
+        setServerState(degraded ? 'degraded' : 'ok');
       })
-      .catch(() => {
+      .catch(e => {
+        if (e && e.code === 'server_off') {
+          backendInfoEl.innerHTML = LOCAL_INFO + ' <span style="color:var(--warning)">⏸ switched off by the operator</span>';
+          setServerState('off');
+          return;
+        }
         const hintHtml = IS_LOCAL_DEV
-          ? 'Start cobalt on port 9000 — see deploy docs.'
-          : 'Check: <code>systemctl status office-tools-cobalt</code> · or run <code>deploy.sh → Option 5</code>.';
+          ? 'Start yt-server on port 9000 — see deploy docs.'
+          : 'try the App or Library tab.';
         backendInfoEl.innerHTML = LOCAL_INFO +
           ` <span style="color:var(--danger)">✗ not reachable — ${hintHtml}</span>`;
+        setServerState('down');
       });
   }
 
@@ -676,6 +963,7 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
       } catch (e) {
         status.innerHTML = `<span class="status-badge error">❌ ${escHtml(e.message)}</span>`;
         btn.disabled = false;
+        if (e.fallback) showFailureFallback(status.parentElement);
       }
     });
   }
@@ -786,7 +1074,7 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
     dlBtn.disabled = true;
     progWrap.style.display = '';
 
-    let done = 0, failed = 0;
+    let done = 0, failed = 0, offerFallback = false;
     for (const idx of indices) {
       const item     = playlistItems[idx];
       const statusEl = document.getElementById(`plStatus_${idx}`);
@@ -807,6 +1095,7 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
         statusEl.className   = 'pl-status err';
         statusEl.textContent = '❌';
         failed++;
+        if (e.fallback) offerFallback = true;
       }
 
       // Polite pause between requests
@@ -818,6 +1107,7 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
     progCount.textContent = '';
     dlBtn.disabled = false;
     isDownloading  = false;
+    if (failed > 0 && offerFallback) showFailureFallback(dlBtn.parentElement);
   }
 
   /* Short error codes from yt-server → something a visitor can act on. */
@@ -829,7 +1119,15 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
     unsupported_url:  'Only single YouTube video links are supported (not playlists, channels or searches).',
     invalid_option:   'That quality or format option is not supported — reload the page and try again.',
     missing_url:      'Please enter a YouTube URL.',
+    server_off:       'Downloads from our server are switched off right now — use the App or Library tab instead.',
   };
+
+  /* An Error whose .fallback flag makes the caller offer the App / Library card. */
+  function dlError(message, fallback) {
+    const e = new Error(message);
+    e.fallback = !!fallback;
+    return e;
+  }
 
   /* ══════════════════════════════════════════
      LOCAL FETCH (cobalt protocol)
@@ -853,28 +1151,35 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
       body.filenameStyle = 'pretty';
     }
 
-    const res = await fetch(base + '/', {
-      method: 'POST',
-      headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    let res;
+    try {
+      res = await fetch(base + '/', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    } catch (e) {
+      // Network failure: the server could not be reached at all.
+      throw dlError(e.message || 'The download server could not be reached.', true);
+    }
 
     if (!res.ok) {
       const txt = await res.text().catch(() => res.statusText);
       // The abuse guards answer 429/503 with a JSON error code from a server that is
-      // perfectly healthy. Check for that FIRST — otherwise "server busy" falls into
-      // the 503 branch below and is reported as "cobalt not reachable", and 429 shows
-      // the raw JSON body.
+      // perfectly healthy, and nginx answers 503 server_off while the operator has
+      // switched downloads off. Check for those FIRST — otherwise they fall into the
+      // 503 branch below and are reported as "Download server not reachable", and 429 shows the
+      // raw JSON body.
       let guardCode = '';
       try { guardCode = (JSON.parse(txt).error || {}).code || ''; } catch (_) {}
-      if (ERR_TEXT[guardCode]) throw new Error(ERR_TEXT[guardCode]);
+      if (ERR_TEXT[guardCode]) throw dlError(ERR_TEXT[guardCode], FALLBACK_CODES.has(guardCode) || res.status >= 500);
       if (res.status === 404 || res.status === 502 || res.status === 503) {
-        throw new Error(
-          `cobalt not reachable (HTTP ${res.status}). ` +
-          `Check: systemctl status office-tools-cobalt`
+        throw dlError(
+          `The download server is having trouble (HTTP ${res.status}) — try the App or Library tab.`,
+          true
         );
       }
-      throw new Error(`Server error ${res.status}: ${txt.slice(0, 120)}`);
+      throw dlError(`Server error ${res.status}: ${txt.slice(0, 120)}`, res.status >= 500);
     }
 
     const data = await res.json();
@@ -882,7 +1187,7 @@ curl -s http://127.0.0.1:9000/health   # "cookies" should change from "none" to 
       const code = data.error?.code || data.error || 'unknown';
       // yt-server returns short codes; anything unmapped (a raw yt-dlp line, e.g. the
       // bot-check message) is shown as-is, which is usually the most useful text there is.
-      throw new Error(ERR_TEXT[code] || code);
+      throw dlError(ERR_TEXT[code] || code, FALLBACK_CODES.has(code) || YT_BLOCK_RE.test(String(code)));
     }
 
     if (data.status === 'picker') {

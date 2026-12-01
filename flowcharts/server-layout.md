@@ -17,6 +17,10 @@
 │   │       └── tools/
 │   │           └── <tool-name>/index.html
 │   │
+│   ├── lib/
+│   │   └── office-tools/toolstate/    ← read by nginx: tool-state markers, sitemap override,
+│   │                                    and yt-download.off (YouTube server downloads switched off)
+│   │
 │   └── log/
 │       └── office-tools/
 │           └── deploy_YYYYMMDD_HHMMSS.log
@@ -39,11 +43,21 @@
 │       │   ├── tools.db              ← SQLite: short_urls, pastes, file_shares
 │       │   └── uploads/              ← file share uploads
 │       │
-│       └── yt-server/               ← yt-dlp Node.js proxy
-│           ├── server.js
-│           ├── node_modules/
-│           ├── package.json
-│           └── .env                  ← PORT, HOST=127.0.0.1, operator keys (never rewritten)
+│       ├── yt-server/               ← yt-dlp Node.js proxy
+│       │   ├── server.js
+│       │   ├── node_modules/
+│       │   ├── package.json
+│       │   └── .env                  ← PORT, HOST=127.0.0.1, operator keys (never rewritten)
+│       │
+│       └── library/                 ← Offline library (Option 6 → m), root:root, outside the
+│           │                           web root: sync_frontend's rsync --delete would wipe it there
+│           ├── incoming/<topic>/      ← uploads (scp) waiting to be published, never served
+│           ├── files/<topic>/         ← published files, served read-only; *.meta.json sidecars
+│           │                           and topic.meta.json are never served
+│           ├── removed/               ← taken-down items, not served
+│           ├── library.conf           ← LIBRARY_HOST (the DNS-only download hostname)
+│           └── manifest.json          ← built by backend/lib/library-manifest.js on every
+│                                         deploy and publish; the page reads it
 │
 ├── etc/
 │   ├── nginx/
@@ -53,12 +67,19 @@
 │   │   ├── conf.d/00-office-tools-http.conf ← http level: limit zones, Referer map,
 │   │   │                                      office_tools_noquery log_format (sorts
 │   │   │                                      before the vhosts that use them)
+│   │   ├── sites-available/office-tools-library ← download host vhost (only when LIBRARY_HOST is
+│   │   │                                         set; RHEL: conf.d/office-tools-library.conf)
 │   │   └── office-tools/                  ← snippets included inside each server block
 │   │       ├── realip.conf                ← Cloudflare ranges → real visitor $remote_addr
 │   │       ├── security-headers.conf      ← HSTS, nosniff, X-Frame-Options, …
 │   │       ├── csp-static.conf            ← CSP for static-file locations only (not the APIs)
 │   │       ├── limits-tools-api.conf      ← limit_req/limit_conn in the /tools-api/ locations
-│   │       └── limits-yt-api.conf         ← limit_req in the /yt-api/ location
+│   │       ├── limits-yt-api.conf         ← limit_req in the /yt-api/ location
+│   │       ├── library.conf               ← main-site /offline-library/ locations: the manifest,
+│   │       │                                and the files or a 302 to the download host
+│   │       └── library-files.conf         ← file rules shared by the main site and the download
+│   │                                        host: GET/HEAD, attachment, no symlinks, no listing,
+│   │                                        allow-listed extensions, 4 connections per visitor
 │   │
 │   ├── letsencrypt/live/<domain>/
 │   │   ├── fullchain.pem              ← SSL cert (auto-renewed by certbot)
@@ -88,6 +109,7 @@
 | `*.json` | Schema, package files |
 | `*.md` | Documentation |
 | `/.*` | Hidden files, `.git`, etc. |
+| `/offline-library/files/**/*.meta.json`, `topic.meta.json`, any extension outside the allow-list | Library sidecars and stray files (404 from `library-files.conf`) |
 
 The web root sync (`sync_frontend` in `lib/repo.sh`) excludes everything that is not part of
 the site — `backend/`, `yt-server/`, `scripts/`, `flowcharts/`, `admin/`, `lib/`, `*.sh`,

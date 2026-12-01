@@ -229,7 +229,14 @@ it with `deploy.sh` → Option 6 → j (validates, installs 600 `www-data`, sets
 restarts, probes). `yt-server/.env` holds operator settings and is **never rewritten** by the
 installer — use `env_ensure`, never `cat > .env`, or a re-run silently drops the cookie path.
 `ytcookie-keepalive.sh` (cron, 6-hourly, as `www-data`) rotates the session and writes
-`cookies.status`, which is the only source for `/health`'s `file:ok` / `file:expired`.
+`cookies.status`, which is the only source for `/health`'s `file:ok` / `file:expired`. The
+operator's export/install/renew steps are in `README.md` (Option 6 → j), not on the public page.
+
+**YouTube Downloader page** (tabs Download / Get the app / Offline library; detail in README
+Option 6 → h, j, m, n and `backend/README.md`):
+- Stop server downloads with the switch (Settings, `cli.js yt-download`, Option 6 → n), never
+  Pause/Hidden; off = nginx answers every `/yt-api/` path with 503 `{"status":"error","error":{"code":"server_off"}}`.
+- `check-tools` scans every `tools/<id>/*.js`; the three `yt-*.js` share one `?v=YYYYMMDD`, bumped together.
 
 **yt-dlp stack** — the pip commands live in ONE generated script, `/opt/office-tools/yt-update.sh`
 (written by `install_ytdlp` in `lib/youtube.sh`); deploy runs it and so does

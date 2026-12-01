@@ -16,7 +16,15 @@
 //                                      (a Turnstile outage or a difficulty nobody can solve)
 //   node admin/cli.js sync-tool-state  rebuild the tool-state markers and sitemap from the
 //                                      database and the deployed registry (every deploy runs
-//                                      it, so a draft tool is hidden before anyone sees it)
+//                                      it, so a draft tool is hidden before anyone sees it);
+//                                      it also writes or removes the yt-download.off marker
+//                                      to match its row, before the tool states and even when
+//                                      no registry is found, so a wiped tool-state directory
+//                                      heals on deploy; exit 1 if either part failed
+//   node admin/cli.js yt-download <on|off|status>
+//                                      the YouTube Downloader's server-download switch (the
+//                                      same row as the admin Settings page, audited as the
+//                                      CLI), then the marker nginx tests on /yt-api/
 //   node admin/cli.js set-state <tool id> live
 //                                      put one tool back to live (audited as the CLI), rebuild the
 //                                      markers and sitemap; the way out when the admin is down.
@@ -51,6 +59,7 @@ const { withTx } = require('./lib/middleware');
 const toolRegistry = require('../lib/tool-registry');
 const { makeToolState, DEFAULT_STATE_DIR } = require('../lib/tool-state');
 const toolFiles = require('../lib/tool-state-files');
+const ytSwitch = require('../lib/yt-download-switch');
 
 const AUDIT_IP = 'cli';
 const out = s => process.stdout.write(`${s}\n`);
@@ -205,7 +214,46 @@ function setStateLive(db, id, state) {
   return 0;
 }
 
+const toolStateDir = () => (process.env.OT_TOOLSTATE_DIR || '').trim() || DEFAULT_STATE_DIR;
+
+/** Make the yt-download.off marker match the stored switch; false (and a message) on an I/O error. */
+function syncYtMarker(db) {
+  const { enabled } = ytSwitch.makeYtDownloadReader(db).get();
+  const dir = toolStateDir();
+  try {
+    const action = ytSwitch.syncMarker(dir, enabled);
+    out(`YouTube server downloads: ${enabled ? 'on' : 'off'} (marker ${action}).`);
+    return true;
+  } catch (e) {
+    err(`YouTube server downloads: ${enabled ? 'on' : 'off'} is stored, but the marker in ${dir} could not be ${enabled ? 'removed' : 'written'}: ${e.code || e.message}`);
+    return false;
+  }
+}
+
+function ytDownload(db, arg) {
+  const settings = makeSettings(db);
+  const reader = ytSwitch.makeYtDownloadReader(db);
+  if (arg === 'status') {
+    const { enabled } = reader.get();
+    let marker;
+    try { marker = ytSwitch.markerPresent(toolStateDir()) ? 'present' : 'absent'; } catch (e) { marker = `unreadable (${e.code || e.message})`; }
+    const agrees = marker === (enabled ? 'absent' : 'present');
+    out(`YouTube server downloads: ${enabled ? 'on' : 'off'}; marker ${marker}${agrees ? '' : ' — does not match, run "yt-download ' + (enabled ? 'on' : 'off') + '" to apply it'}.`);
+    return 0;
+  }
+  if (arg !== 'on' && arg !== 'off') { err('usage: cli.js yt-download <on|off|status>'); return 2; }
+  const before = reader.get();
+  const after = { enabled: arg === 'on' };
+  withTx(db, () => {
+    settings.write(ytSwitch.KEY, after);
+    audit.record(db, { action: 'settings.yt_download', target: 'yt-download', before, after, ip: AUDIT_IP });
+  });
+  return syncYtMarker(db) ? 0 : 1;
+}
+
 function syncToolState(db) {
+  // The yt marker needs no registry, so it is synced even when the tool states cannot be.
+  const ytOk = syncYtMarker(db);
   const t = openToolState(db);
   if (!t) return 1;
   const { list, stateDir } = t;
@@ -213,7 +261,7 @@ function syncToolState(db) {
   if (!r.ok) { err(`Tool-state files not written to ${stateDir}: ${r.detail}`); return 1; }
   const drafts = list.filter(t => t.release === 'draft').length;
   out(`Tool states: ${r.markers.count} tool(s) not live (${drafts} draft); markers written ${r.markers.written.length}, removed ${r.markers.removed.length}; sitemap ${r.sitemap.action}.`);
-  return 0;
+  return ytOk ? 0 : 1;
 }
 
 function markDrafts(file) {
@@ -238,7 +286,7 @@ function markDrafts(file) {
 async function main(argv) {
   const force = argv.includes('--force');
   const [cmd, arg, arg2] = argv.filter(a => a !== '--force');
-  const commands = ['set-password', 'has-password', 'has-gate', 'unlock', 'allow-ip', 'show-gate', 'reset-bot', 'sync-tool-state', 'set-state', 'mark-drafts'];
+  const commands = ['set-password', 'has-password', 'has-gate', 'unlock', 'allow-ip', 'show-gate', 'reset-bot', 'sync-tool-state', 'set-state', 'mark-drafts', 'yt-download'];
   if (!commands.includes(cmd)) { err(`usage: cli.js <${commands.join('|')}> [arg]`); return 2; }
   if (cmd === 'mark-drafts') return markDrafts(arg);
   const db = openDb();
@@ -251,6 +299,7 @@ async function main(argv) {
     if (cmd === 'reset-bot') return resetBot(db);
     if (cmd === 'sync-tool-state') return syncToolState(db);
     if (cmd === 'set-state') return setStateLive(db, arg, arg2);
+    if (cmd === 'yt-download') return ytDownload(db, arg);
     return showGate(db);
   } finally {
     db.close();

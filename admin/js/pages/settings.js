@@ -6,6 +6,9 @@
 //               or /32 (IPv6) can only be added from the server (deploy menu or the CLI's --force).
 //   Donate      a list of saved Grin wallets; the one marked "show" is what pages/donate.html
 //               displays under "Send Grin" (public GET /api/donate, cached 60 s).
+//   YouTube     the YouTube Downloader's server downloads on or off. Off = nginx answers /yt-api/
+//               with 503 server_off and the page points visitors to its app and library tabs;
+//               the tool itself stays live (pausing it would take those tabs down too).
 
 import { api, errorText } from '../api.js';
 import { h, fill } from '../ui.js';
@@ -158,6 +161,37 @@ export async function render(root) {
     paintDonate();
   }
 
+  // ---- YouTube Downloader: server downloads ----
+  const ytOut = h('div');
+  const ytState = h('div', { class: 'ota-msg' });
+  const ytBox = h('input', { type: 'checkbox' });
+  const ytSave = h('button', { type: 'button', class: 'btn btn-primary', onclick: saveYt }, 'Save YouTube downloads');
+
+  function paintYt() {
+    const y = data.ytDownload || { enabled: true, markerOk: false };
+    ytBox.checked = y.enabled;
+    fill(ytState, 'Server downloads are ', h('b', null, y.enabled ? 'on' : 'off'), '.',
+      y.markerOk ? '' : ' The nginx marker file does not match yet, so this may not be in force: run deploy.sh → Option 6 → n, or save again.');
+  }
+
+  async function saveYt() {
+    ytSave.disabled = true;
+    const r = await api('/settings/yt-download', { method: 'PUT', body: { enabled: ytBox.checked } });
+    ytSave.disabled = false;
+    if (!r.ok) {
+      const errs = Array.isArray(r.data.errors) && r.data.errors.length ? r.data.errors : [errorText(r)];
+      fill(ytOut, messages('err', errs));
+      return;
+    }
+    data.ytDownload = r.data.ytDownload;
+    paintYt();
+    const warned = (r.data.warnings || []).length > 0;
+    fill(ytOut, warned ? null : h('div', { class: 'ota-msg ok' }, r.data.ytDownload.enabled
+      ? 'Saved. The YouTube Downloader page downloads from the server again.'
+      : 'Saved. The YouTube Downloader page now offers its app and offline-library tabs instead.'),
+    messages('warn', r.data.warnings));
+  }
+
   root.append(h('h1', null, 'Settings'),
     h('section', { class: 'ota-card' },
       h('h2', null, 'Bot check'),
@@ -183,7 +217,13 @@ export async function render(root) {
       h('p', { class: 'hint ota-pad' }, 'The Grin address shown under "Send Grin" on the donate page. Keep several here and pick the one to show; mainnet addresses only (grin1…, 63 characters).'),
       walletRows,
       h('div', { class: 'ota-chips' }, addWallet),
-      donateOut, h('div', { class: 'foot' }, donateSave)));
+      donateOut, h('div', { class: 'foot' }, donateSave)),
+    h('section', { class: 'ota-card' },
+      h('h2', null, 'YouTube Downloader — server downloads'),
+      h('p', { class: 'hint ota-pad' }, 'Off: the Download tab tells visitors the server is switched off and points them to Get the app / Offline library. yt-server keeps running; stop it from Option 6 if you want the memory back. Use this, not Pause: pausing the tool would also take the app and library tabs down.'),
+      ytState,
+      h('div', { class: 'row' }, h('label', { class: 'ota-check' }, ytBox, 'Allow downloads from this server')),
+      ytOut, h('div', { class: 'foot' }, ytSave)));
 
   const r = await api('/settings');
   if (!r.ok) { fill(root, h('h1', null, 'Settings'), h('div', { class: 'ota-msg err' }, errorText(r))); return; }
@@ -191,6 +231,7 @@ export async function render(root) {
   paintBot();
   paintGate();
   loadDonate(data.donate || { wallets: [], active: 0, maxWallets: 10 });
+  paintYt();
   fill(root.querySelector('#turnstile-state'), h('label', null, 'Cloudflare Turnstile keys'),
     h('div', { class: 'hint' }, data.bot.turnstile.configured
       ? 'Set (TURNSTILE_SITE_KEY and TURNSTILE_SECRET in the backend .env). The keys are never shown here.'

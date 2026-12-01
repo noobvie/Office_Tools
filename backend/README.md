@@ -181,6 +181,8 @@ API_SERVER_URL: 'https://yourdomain.com/tools-api',
 | `safe-fetch.js` | SSRF-safe outbound HTTP — **every** request to a user-influenced address |
 | `proxy-rewrite.js` | HTML/CSS rewriting for `/api/net/proxy` (linear-time patterns only) |
 | `redirects-route.js` | `makeRedirectsHandler({ fetcher, maxInFlight, traceOpts })` for `/api/net/redirects` |
+| `yt-download-switch.js` | The YouTube server-downloads switch: validator, reader, `syncMarker(stateDir, enabled)` (see [YouTube server downloads](#youtube-server-downloads)) |
+| `library-manifest.js` | Offline library engine, node built-ins only: sidecar validation, `publish`, `build` → `manifest.json`. Also a CLI (`publish` / `build` / `list --root <dir>`), run by deploy from the repo copy, so it works without the backend installed; `scripts/library-fetch.js` uses the same validator |
 
 ### `safe-fetch.js`
 
@@ -244,7 +246,8 @@ Run as the service user (the deploy menu uses `runuser`; a root-created `-wal` f
 | `show-gate` | Allowed lists, lock state, session count | 5 |
 | `reset-bot` | Login bot check back to PoW at the default difficulty | 7 |
 | `set-state <tool> live` | One tool back to live, audited as `cli`; rebuilds markers and sitemap. Purge Cloudflare by hand afterwards | 8 |
-| `sync-tool-state` | Rebuilds every marker and the sitemap from the database and the deployed registry | 9 |
+| `sync-tool-state` | Rebuilds every marker and the sitemap from the database and the deployed registry, and the `yt-download.off` marker from its setting; every deploy runs it | 9 |
+| `yt-download <on\|off\|status>` | YouTube server downloads switch (below), audited as `cli`; `status` also says whether the marker matches | Option 6 → n |
 | `mark-drafts <common.js>` | Writes the `hidden` marker of every draft tool; no database; deploy runs it before the site is copied | - |
 
 Menu entry 6 restarts the admin server.
@@ -272,6 +275,14 @@ States and their effect: see the table in `CLAUDE.md`. Mechanism:
 - If the renderer is unreachable, nginx answers 503 + `Retry-After: 120`, never a 404 and never a hidden page.
 - The tool list is `OT_TOOLS` in the deployed `js/common.js` (`lib/tool-registry.js` is its one parser; re-read every 10 minutes). A draft tool is hidden; maintenance is capped at 48 h per stretch.
 - The tool API gate (`lib/tool-state-gate.js`) is built from `lib/tool-state-routes.js`. An endpoint shared by several tools is blocked only when every one of them is non-live. `GET /api/tools/s/:code` is shared infrastructure on purpose: existing short links keep working in every state.
+
+### YouTube server downloads
+
+A per-feature switch, separate from the tool's state: it stops only the server path of the YouTube Downloader, while the page's "Get the app" and "Offline library" tabs stay live (pausing the tool would take those down too).
+- Stored as the `admin_settings` row `yt_download` = `{ enabled: boolean }` (`lib/yt-download-switch.js`); a missing or broken row reads as on. Changed on the Settings page (card "YouTube Downloader — server downloads"), by `PUT /settings/yt-download {enabled}`, or by `cli.js yt-download on|off`. Each change is one transaction with an audit row `settings.yt_download` (before/after).
+- Enforced by nginx, because yt-server has no database: while off, the marker `yt-download.off` exists in `OT_TOOLSTATE_DIR`, and the `/yt-api/` location answers every request (the page's health probe included) with 503, `application/json`, body `{"status":"error","error":{"code":"server_off"}}`, without reaching yt-server. The page reads that code and shows its fallback card.
+- The marker is synced after the commit. If that write fails, the change is stored and the answer is still 200 with a warning (`GET /settings` reports `ytDownload.markerOk: false`); Option 6 → n, saving again, or the next deploy (`sync-tool-state`) applies it. The dot in the name keeps the tool-state sync, which deletes any tool-id-shaped name it does not own, from ever removing it.
+- The dashboard shows yt-server as "Off" while the switch is off, not as down.
 
 ### Bot guard
 

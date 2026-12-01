@@ -18,6 +18,14 @@ test('spark scales to the series maximum and keeps zero on the lowest block', as
   assert.equal(spark([1, 1]).length, 2);
 });
 
+test('health pill: "Off" only for the switched yt item, "Not set up" for any other off item', async () => {
+  const { stateWord } = await import(adminJs('pages/dashboard.js'));
+  assert.equal(stateWord({ key: 'yt', state: 'off' }), 'Off');
+  assert.equal(stateWord({ key: 'turn', state: 'off' }), 'Not set up');
+  assert.equal(stateWord({ key: 'yt', state: 'ok' }), 'OK');
+  assert.equal(stateWord({ key: 'x', state: 'odd' }), 'odd');
+});
+
 test('fmtBytes uses decimal units', async () => {
   const { fmtBytes } = await import(adminJs('ui.js'));
   assert.deepEqual([0, 999, 1000, 1500, 1_234_567, 98_000_000_000].map(fmtBytes), ['0 B', '999 B', '1.0 KB', '1.5 KB', '1.2 MB', '98.0 GB']);

@@ -63,6 +63,10 @@ opt_1_install_update() {
             # The vhost and its snippets are rewritten here too (as Option 5 does), so an
             # update from this option never leaves the old nginx config in front of new code.
             refresh_nginx_config
+        else
+            # No vhost to refresh yet; the offline library's folders and manifest still are
+            # (refresh_nginx_config does this itself in the branch above).
+            library_refresh || true
         fi
     ) || warn "Some steps had errors — check $logf"
     _warn_if_deploy_code_changed "$_code_before"

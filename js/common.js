@@ -348,7 +348,7 @@ const OT_TOOLS = [
   { name: 'URL Slug Generator',      path: 'slug-generator',        cat: '💻 Development',          icon: '🔗', desc: 'Turn titles into clean SEO-friendly URL slugs, single or bulk',       isNew: true },
   { name: 'Favicon Generator',       path: 'favicon-generator',     cat: '💻 Development',          icon: '⭐', desc: 'Favicons from image, emoji or initials — multi-size PNG + HTML',       isNew: true },
   // 🎬 Media
-  { name: 'YouTube Downloader',      path: 'yt-downloader',         cat: '🎬 Media',                icon: '📥', desc: 'Download YouTube videos as MP4 or audio as MP3' },
+  { name: 'YouTube Downloader',      path: 'yt-downloader',         cat: '🎬 Media',                icon: '📥', desc: 'Download YouTube as MP4/MP3, get a downloader app, or browse the offline library' },
   { name: 'Video Converter',         path: 'video-converter',       cat: '🎬 Media',                icon: '🎬', desc: 'Convert MKV, MOV, AVI, WebM and more to MP4, WebM, GIF — remux or re-encode',  isNew: true },
   { name: 'Audio Converter',         path: 'audio-converter',       cat: '🎬 Media',                icon: '🎵', desc: 'MP4 to MP3, extract audio from video, convert MP3/M4A/OGG/WAV/FLAC',         isNew: true },
   { name: 'Speech & Voice',          path: 'speech-voice',          cat: '🎬 Media',                icon: '🎙️', desc: 'Transcribe mic or audio to text, or convert text to speech' },

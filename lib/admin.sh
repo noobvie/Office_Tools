@@ -23,10 +23,12 @@ opt_6_admin_tasks() {
         echo -e "    ${BOLD}j)${RESET}  YouTube cookies      ${DIM}install / test / remove cookies.txt for yt-server${RESET}"
         echo -e "    ${BOLD}k)${RESET}  Web admin            ${DIM}break-glass: password · unlock · allow my IP · gate status${RESET}"
         echo -e "    ${BOLD}l)${RESET}  Cloudflare origin lock ${DIM}Authenticated Origin Pulls: upload · verify · enforce · break-glass${RESET}"
+        echo -e "    ${BOLD}m)${RESET}  Offline library      ${DIM}publish uploads · list · remove · download host${RESET}"
+        echo -e "    ${BOLD}n)${RESET}  YouTube downloads    ${DIM}server downloads on/off (the page keeps its app + offline-library tabs)${RESET}"
         echo -e "  ${DIM}  ──────────────────────────────────────────────${RESET}"
         echo -e "    ${BOLD}0)${RESET}  Back"
         echo ""
-        echo -ne "  Choose [a-l / 0]: "; read -r _sub
+        echo -ne "  Choose [a-n / 0]: "; read -r _sub
         echo ""
 
         case "${_sub,,}" in
@@ -42,6 +44,8 @@ opt_6_admin_tasks() {
             j)  _admin_configure_cookies ;;
             k)  admin_service_menu       ;;
             l)  origin_pull_menu         ;;
+            m)  library_menu || true     ;;
+            n)  _admin_yt_download_switch || true ;;
             0)  return 0                ;;
             *)  warn "Invalid: $_sub"   ;;
         esac
@@ -482,3 +486,36 @@ _admin_update_yt_server() {
 }
 
 
+
+# ─── Option 6 → n: YouTube server downloads on/off ──────────────────────────────
+# The same switch as the admin Settings page (cli.js yt-download, audited as the CLI). Off =
+# nginx answers /yt-api/ with 503 server_off from a marker file, and the page sends visitors
+# to its app and offline-library tabs. Use this rather than pausing the tool: a paused tool
+# takes those tabs down too. yt-server keeps running either way.
+_admin_yt_download_switch() {
+    local _ans
+    section "YouTube server downloads"
+    if ! _admin_cli yt-download status; then
+        warn "Could not read the switch (the web admin is installed by Option 5)."
+        press_enter; return 0
+    fi
+    if [[ -n "${NGINX_CONF_PATH:-}" && -f "$NGINX_CONF_PATH" ]] \
+        && ! grep -q 'yt-download\.off' "$NGINX_CONF_PATH" 2>/dev/null; then
+        warn "The nginx config predates the switch — run Option 5 once so it takes effect."
+    fi
+    echo ""
+    echo -ne "  Turn server downloads [on / off / 0 to cancel]: "; read -r _ans
+    _ans="${_ans,,}"
+    case "$_ans" in
+        on|off)
+            if _admin_cli yt-download "$_ans"; then
+                success "Server downloads are ${_ans}."
+            else
+                warn "The switch did not apply — see the message above."
+            fi ;;
+        ""|0) info "Nothing changed." ;;
+        *)    warn "Answer on or off." ;;
+    esac
+    press_enter
+    return 0
+}

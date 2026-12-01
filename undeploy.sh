@@ -51,6 +51,12 @@ NGINX_RHEL="/etc/nginx/conf.d/office-tools.conf"
 NGINX_IPECHO_AVAIL="/etc/nginx/sites-available/office-tools-ipecho"
 NGINX_IPECHO_ENABLED="/etc/nginx/sites-enabled/office-tools-ipecho"
 NGINX_IPECHO_RHEL="/etc/nginx/conf.d/office-tools-ipecho.conf"
+# Offline library download host (lib/library.sh); its hostname is in LIBRARY_CONF.
+NGINX_LIBRARY_AVAIL="/etc/nginx/sites-available/office-tools-library"
+NGINX_LIBRARY_ENABLED="/etc/nginx/sites-enabled/office-tools-library"
+NGINX_LIBRARY_RHEL="/etc/nginx/conf.d/office-tools-library.conf"
+LIBRARY_DIR="/opt/office-tools/library"
+LIBRARY_CONF="${LIBRARY_DIR}/library.conf"
 NGINX_SNIPPET_DIR="/etc/nginx/office-tools"   # OT_NGINX_SNIPPET_DIR in lib/nginx.sh
 # http-level zones, map and log_format the vhosts refer to (OT_NGINX_HTTP_CONF in lib/nginx.sh)
 NGINX_HTTP_CONF="/etc/nginx/conf.d/00-office-tools-http.conf"
@@ -119,8 +125,15 @@ LETSENCRYPT_RENEWAL="/etc/letsencrypt/renewal/${DOMAIN:?}.conf"
 IPECHO_APEX="$(echo "$DOMAIN" | awk -F. '{ if (NF>=2) print $(NF-1)"."$NF; else print $0 }')"
 IPECHO_CERTS=("ip4.${IPECHO_APEX}" "ip6.${IPECHO_APEX}")
 
+# The download host's name, parsed (never sourced) and checked like the domain, since it
+# names a certificate that is deleted below.
+LIBRARY_HOST=$(grep -E '^LIBRARY_HOST=' "$LIBRARY_CONF" 2>/dev/null | tail -n1 | cut -d'"' -f2 || true)
+LIBRARY_HOST="${LIBRARY_HOST,,}"
+valid_domain "$LIBRARY_HOST" || LIBRARY_HOST=""
+
 NGINX_FILES=("$NGINX_AVAIL" "$NGINX_ENABLED" "$NGINX_RHEL"
-             "$NGINX_IPECHO_AVAIL" "$NGINX_IPECHO_ENABLED" "$NGINX_IPECHO_RHEL")
+             "$NGINX_IPECHO_AVAIL" "$NGINX_IPECHO_ENABLED" "$NGINX_IPECHO_RHEL"
+             "$NGINX_LIBRARY_AVAIL" "$NGINX_LIBRARY_ENABLED" "$NGINX_LIBRARY_RHEL")
 EXTRA_FILES=("$CRON_YTDLP_WEEKLY" "$CRON_YTCOOKIE" "$LOGROTATE_YTCOOKIE")
 
 # ─── Build removal checklist ──────────────────────────────────────────────────
@@ -182,6 +195,9 @@ for c in "${IPECHO_CERTS[@]}"; do
         echo -e "    ${RED}✗${RESET}  /etc/letsencrypt/live/${c}  ${DIM}(ip-echo host)${RESET}"
     fi
 done
+if [[ -n "$LIBRARY_HOST" && -d "/etc/letsencrypt/live/${LIBRARY_HOST}" ]]; then
+    echo -e "    ${RED}✗${RESET}  /etc/letsencrypt/live/${LIBRARY_HOST}  ${DIM}(offline library download host)${RESET}"
+fi
 
 # Directories
 echo ""
@@ -194,6 +210,10 @@ for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR" "$STATE_DIR" "$ETC_DIR"; do
         echo -e "    ${DIM}–  $d  (not found — will skip)${RESET}"
     fi
 done
+if [[ -d "$LIBRARY_DIR" ]]; then
+    SIZE=$(du -sh "$LIBRARY_DIR" 2>/dev/null | cut -f1 || echo "?")
+    echo -e "    ${RED}✗${RESET}  ${LIBRARY_DIR}  ${DIM}(offline library files, inside ${OPT_DIR}: ${SIZE})${RESET}"
+fi
 
 echo ""
 echo -e "${BOLD}  What is ${GREEN}NOT${RESET}${BOLD} removed by this script:${RESET}"
@@ -321,6 +341,13 @@ for c in "${IPECHO_CERTS[@]}"; do
         fi
     fi
 done
+if [[ -n "$LIBRARY_HOST" && -d "/etc/letsencrypt/live/${LIBRARY_HOST}" ]]; then
+    if certbot delete --cert-name "$LIBRARY_HOST" --non-interactive 2>/dev/null; then
+        success "SSL certificate removed for $LIBRARY_HOST"
+    else
+        warn "certbot delete failed for $LIBRARY_HOST — remove it with: certbot delete --cert-name $LIBRARY_HOST"
+    fi
+fi
 
 # ─── 5. Remove directories ───────────────────────────────────────────────────
 for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR" "$STATE_DIR" "$ETC_DIR"; do

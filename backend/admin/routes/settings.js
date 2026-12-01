@@ -1,13 +1,16 @@
 'use strict';
 
-// Admin routes for the bot-check and network-gate settings (behind the session).
+// Admin routes for the bot-check, network-gate, donate-wallet and YouTube-download settings
+// (behind the session).
 //
-//   GET /settings        → { bot, gate, donate, you }
+//   GET /settings        → { bot, gate, donate, ytDownload, you }
 //          bot  = { surfaces: [{name, label, provider, providers, fixed?, note?}],
 //                   powBits: {value, min, max, default}, turnstile: {configured} }
 //          gate = { allowCidrs, allowCountries, minPrefix: {ipv4, ipv6} }
 //          donate = { wallets: [{label, address}], active, maxWallets }   the wallet list of pages/donate.html
-//          you  = { ip, country, via }   how THIS request was admitted
+//          ytDownload = { enabled, markerOk }   the YouTube Downloader's server-download switch;
+//                 markerOk = the nginx marker file agrees with the stored value
+//          you  ={ ip, country, via }   how THIS request was admitted
 //   PUT /settings/bot    {providers: {login?, reviews?, feedback?}, powBits?}
 //          → { ok, bot, warnings }. A provider must be one this surface really runs (`providers`
 //          below), Turnstile only while its keys are set, powBits a whole number inside min..max.
@@ -17,11 +20,16 @@
 //          break-glass CLI's --force only. Applies to the next request.
 //   PUT /settings/donate {wallets, active} → { ok, donate }. Every address must be a mainnet
 //          grin1… address; `active` picks the one the page shows (public GET /api/donate).
+//   PUT /settings/yt-download {enabled} → { ok, ytDownload, warnings }. Stored, then the marker
+//          file in the tool-state directory is written (off) or removed (on), see
+//          lib/yt-download-switch.js. A marker I/O failure still answers 200: the value is stored
+//          and a warning says it is not applied yet (Option 6 → n or the next deploy applies it).
 //
 // The Turnstile keys live in the backend .env and are never shown: the page learns only whether
 // they are set. The public API process reads the provider and difficulty rows on every request
 // (lib/bot-guard/settings-read.js), so a saved change reaches the public forms at once.
-// Each save is one transaction with its audit row ('settings.bot', 'settings.gate', 'settings.donate').
+// Each save is one transaction with its audit row ('settings.bot', 'settings.gate', 'settings.donate',
+// 'settings.yt_download').
 
 const express = require('express');
 const audit = require('../lib/audit');
@@ -30,6 +38,7 @@ const { requireSession, withTx } = require('../lib/middleware');
 const { POW_BITS_MAX } = require('../../lib/bot-guard/settings-read');
 const { MIN_BITS, DEFAULT_BITS } = require('../../lib/bot-guard/pow');
 const donate = require('../../lib/donate-settings');
+const ytSwitch = require('../../lib/yt-download-switch');
 
 // What each surface really runs. Neither guard has a captcha provider (the a+b challenge carries
 // its own answer, so offering it would remove the only per-post cost): every surface offers pow
@@ -43,10 +52,21 @@ const SURFACES = [
 const bad = (res, error, detail, extra) => res.status(400).json({ error, detail, ...extra });
 const plain = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
 
-function makeSettingsRoutes({ db, settings, turnstileConfigured = false, now = Date.now }) {
+function makeSettingsRoutes({ db, settings, turnstileConfigured = false, stateDir = null, now = Date.now }) {
   const router = express.Router({ caseSensitive: true, strict: true });
   const donateReader = donate.makeDonateReader(db);
   const donateView = () => ({ ...donateReader.get(), maxWallets: donate.MAX_WALLETS });
+  const ytReader = ytSwitch.makeYtDownloadReader(db);
+  // markerOk is false whenever the marker cannot be checked (no directory, unreadable): the page
+  // then says the value is stored but maybe not in force.
+  const ytView = () => {
+    const { enabled } = ytReader.get();
+    let markerOk = false;
+    if (stateDir) {
+      try { markerOk = ytSwitch.markerPresent(stateDir) === !enabled; } catch { /* unreadable: stays false */ }
+    }
+    return { enabled, markerOk };
+  };
 
   // A stored value the surface cannot run (a 'captcha' saved before it was withdrawn) is what the guard runs: pow.
   const providerOf = s => { const p = settings.botProvider(s.name); return s.providers.includes(p) ? p : 'pow'; };
@@ -63,7 +83,7 @@ function makeSettingsRoutes({ db, settings, turnstileConfigured = false, now = D
   const botState = () => ({ providers: Object.fromEntries(SURFACES.filter(s => !s.fixed).map(s => [s.name, providerOf(s)])), powBits: settings.powBits() });
 
   router.get('/settings', requireSession, (req, res) => {
-    res.json({ bot: botView(), gate: gateView(), donate: donateView(), you: you(req) });
+    res.json({ bot: botView(), gate: gateView(), donate: donateView(), ytDownload: ytView(), you: you(req) });
   });
 
   router.put('/settings/bot', requireSession, (req, res) => {
@@ -145,6 +165,24 @@ function makeSettingsRoutes({ db, settings, turnstileConfigured = false, now = D
       audit.record(db, { action: 'settings.donate', target: 'donate', before, after: v.value, ip: req.ot.ip }, now());
     });
     res.json({ ok: true, donate: donateView() });
+  });
+
+  router.put('/settings/yt-download', requireSession, (req, res) => {
+    const v = ytSwitch.validateYtDownload(plain(req.body));
+    if (!v.ok) return bad(res, 'invalid', v.errors.join(' '), { errors: v.errors });
+    const before = ytReader.get();
+    withTx(db, () => {
+      settings.write(ytSwitch.KEY, v.value);
+      audit.record(db, { action: 'settings.yt_download', target: 'yt-download', before, after: v.value, ip: req.ot.ip }, now());
+    });
+    // After the commit, so the marker always follows a stored row and never runs ahead of one.
+    const warnings = [];
+    try {
+      ytSwitch.syncMarker(stateDir, v.value.enabled);
+    } catch (e) {
+      warnings.push(`Stored but not applied: the marker file could not be ${v.value.enabled ? 'removed' : 'written'} (${e.code || e.message}). Run deploy.sh → Option 6 → n, or the next deploy applies it.`);
+    }
+    res.json({ ok: true, ytDownload: ytView(), warnings });
   });
 
   return router;

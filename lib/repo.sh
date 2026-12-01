@@ -92,6 +92,8 @@ refresh_nginx_config() {
         systemctl reload nginx
         success "nginx reloaded"
     fi
+    # Offline library: folders, download host, main-site snippet, manifest (never fails).
+    library_refresh || true
     return 0
 }
 

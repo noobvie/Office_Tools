@@ -2,15 +2,17 @@
 
 // The dashboard's health card: is each part of the box answering? READ-ONLY, nothing is restarted.
 //
-//   const health = makeHealth({ apiPort, ytPort, turnPort, dataDir, now });
+//   const health = makeHealth({ apiPort, ytPort, turnPort, dataDir, ytOff, now });
 //   await health.check({ fresh }) → { checkedAt, items: [{ key, label, state, detail }] }
-//   state: 'ok' | 'warn' | 'down' | 'off'   ('off' = not configured here, not a fault)
+//   state: 'ok' | 'warn' | 'down' | 'off'   ('off' = not configured or switched off here, not a fault)
 //
 // Fixed targets only: every probe goes to 127.0.0.1 on a port taken from this host's own
 // configuration (never from a request), so there is nothing for an operator-supplied address to
 // steer (no SSRF). The systemd unit of the admin server restricts no network access.
 //   backend    GET http://127.0.0.1:<PORT>/api/health            → {status:'ok'}
 //   yt-server  GET http://127.0.0.1:<YT_PORT>/health             → {ok, ytdlp, ffmpeg, pot, cookies}
+//              not probed while ytOff() is true (server downloads switched off in Settings): the
+//              item reads 'off', since a stopped yt-server is then expected, not a fault
 //   coturn     TCP connect 127.0.0.1:<TURN port>  (the port in TURN_URLS; 'off' while TURN_URLS is empty)
 //   disk       statfs of the data directory (the database and the uploads live there)
 // Results are cached for 15 s so a refreshing dashboard cannot make the box probe itself in a loop;
@@ -74,7 +76,10 @@ async function probeBackend(port, ms) {
   } catch (e) { return item('api', 'Backend API', 'down', `No answer on 127.0.0.1:${port} (${e.message}). Check: systemctl status office-tools-api`); }
 }
 
-async function probeYt(port, ms) {
+async function probeYt(port, ms, ytOff) {
+  let off = false;
+  try { off = Boolean(ytOff && ytOff()); } catch { /* unreadable switch: probe as usual */ }
+  if (off) return item('yt', 'yt-server', 'off', 'Server downloads are switched off in Settings: the YouTube Downloader page points visitors to its app and offline-library tabs.');
   try {
     const r = await getJson(port, '/health', ms);
     if (r.code !== 200 || !r.json) return item('yt', 'yt-server', 'down', `/health answered ${r.code}.`);
@@ -105,13 +110,13 @@ function probeDisk(dir) {
   } catch (e) { return item('disk', 'Disk free', 'warn', `Could not read the file system (${e.code || e.message}).`); }
 }
 
-function makeHealth({ apiPort = 3001, ytPort = 9000, turnPort = null, dataDir = '/opt/office-tools/data', now = Date.now, timeoutMs = TIMEOUT_MS, ttlMs = CACHE_MS } = {}) {
+function makeHealth({ apiPort = 3001, ytPort = 9000, turnPort = null, dataDir = '/opt/office-tools/data', ytOff = null, now = Date.now, timeoutMs = TIMEOUT_MS, ttlMs = CACHE_MS } = {}) {
   let cached = null;
   let at = -Infinity;
   async function check({ fresh = false } = {}) {
     const t = now();
     if (!fresh && cached && t >= at && t - at < ttlMs) return cached;
-    const [api, yt, turn] = await Promise.all([probeBackend(apiPort, timeoutMs), probeYt(ytPort, timeoutMs), probeTurn(turnPort, timeoutMs)]);
+    const [api, yt, turn] = await Promise.all([probeBackend(apiPort, timeoutMs), probeYt(ytPort, timeoutMs, ytOff), probeTurn(turnPort, timeoutMs)]);
     cached = { checkedAt: t, items: [api, yt, turn, probeDisk(dataDir)] };
     at = t;
     return cached;

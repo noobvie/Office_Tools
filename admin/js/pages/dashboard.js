@@ -10,7 +10,15 @@ const HEALTH_POLL_MS = 60_000;
 const BLOCKS = '▁▂▃▄▅▆▇█';
 const STATE_PILL = { ok: 'pill pill-live', warn: 'pill pill-maintenance', down: 'pill pill-retired', off: 'pill pill-hidden' };
 const STATE_WORD = { ok: 'OK', warn: 'Check', down: 'Down', off: 'Not set up' };
+// Items whose 'off' is a switch the operator flipped, not a missing setup.
+const SWITCHED_OFF = new Set(['yt']);
 const STAR = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+
+/** The pill word for one health item: 'off' reads "Off" for a switched item, else "Not set up". */
+export function stateWord(item) {
+  if (item.state === 'off' && SWITCHED_OFF.has(item.key)) return 'Off';
+  return STATE_WORD[item.state] || item.state;
+}
 
 /** A text sparkline: one block per day, scaled to the series' own maximum (0 stays the lowest block). */
 export function spark(values) {
@@ -46,7 +54,7 @@ export async function render(root) {
     if (!r.ok) { fill(healthBody, h('div', { class: 'ota-msg err' }, errorText(r))); return; }
     healthStamp.textContent = `checked ${fmtTime(r.data.checkedAt)}`;
     fill(healthBody, r.data.items.map(i => h('div', { class: 'ota-health' },
-      h('span', { class: STATE_PILL[i.state] || 'pill' }, STATE_WORD[i.state] || i.state),
+      h('span', { class: STATE_PILL[i.state] || 'pill' }, stateWord(i)),
       h('strong', null, i.label), h('span', { class: 'ota-sub' }, i.detail))));
   }
 

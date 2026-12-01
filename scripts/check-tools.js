@@ -24,7 +24,7 @@
  *   innerhtml  HEURISTIC: an innerHTML/outerHTML/insertAdjacentHTML/document.write whose value
  *              interpolates or concatenates data must pass that data through an escape helper.
  *              The page's helper is learned from its body (`&lt;`, `replace(/</g`), not its name.
- *   console    no console.log in shipped code (tool pages, js/, backend/, yt-server/). scripts/
+ *   console    no console.log in shipped code (tool pages, tools/<id>/*.js, js/, backend/, yt-server/). scripts/
  *              are CLIs whose output IS console.log, so they are out of scope.
  *   colours    no #hex colour in a page's <style> block or style="" attribute — those bypass the
  *              four-theme variable system — and no var(--x) whose --x is defined neither in
@@ -36,7 +36,7 @@
  *              Plain <a href> links are content, not loads, and are not checked. Known tracker
  *              hosts and GA measurement-ID literals are flagged wherever they appear except the
  *              one sanctioned analytics loader (js/common.js).
- *   syntax     node --check on backend/ (+ lib/, db/, admin/), js/, yt-server/, scripts/; every inline
+ *   syntax     node --check on backend/ (+ lib/, db/, admin/), js/, tools/<id>/*.js, yt-server/, scripts/; every inline
  *              <script> compiled with vm.Script; every ld+json block JSON-parsed.
  *   sitemap    lastmod is a real date and not in the future; the hub, donate and privacy pages
  *              are present.
@@ -215,6 +215,10 @@ function glob(pattern) {
 /** The admin UI's scripts and pages (see ADMIN_JS_GLOBS). */
 const adminJs = () => ADMIN_JS_GLOBS.flatMap(g => glob(g));
 const adminHtml = () => glob('admin/*.html');
+/** Tool-local scripts (tools/<id>/*.js: screen-share's modules, file-drop's service worker, the
+ *  yt-downloader helpers). They ship to the browser beside their page, so they get the same rules as
+ *  js/ (syntax, innerhtml, console, hosts). glob() reads one fixed directory, hence the loop. */
+const toolJs = () => toolDirs.flatMap(n => glob(`tools/${n}/*.js`));
 
 /* ──────────────────────────────── findings ──────────────────────────────── */
 
@@ -502,7 +506,7 @@ function isSafeExpr(expr, escapers) {
 
 RULES.innerhtml = () => {
   const targets = Object.fromEntries(Object.entries(pages).map(([n, h]) => [`tools/${n}/index.html`, h]));
-  for (const f of [...glob('js/*.js'), ...adminJs(), ...adminHtml()]) targets[rel(f)] = read(f);
+  for (const f of [...glob('js/*.js'), ...toolJs(), ...adminJs(), ...adminHtml()]) targets[rel(f)] = read(f);
   targets['index.html'] = hubHtml;
   const sinkRe = /(?:\.(?:innerHTML|outerHTML)\s*(\+?=)(?!=)|\.insertAdjacentHTML\s*\(\s*['"][^'"]*['"]\s*,|document\.write(?:ln)?\s*\()/g;
 
@@ -537,6 +541,7 @@ RULES.innerhtml = () => {
 RULES.console = () => {
   const files = [...Object.keys(pages).map(n => path.join(ROOT, 'tools', n, 'index.html')), path.join(ROOT, 'index.html')];
   for (const g of SYNTAX_JS_GLOBS) if (!g.startsWith('scripts/')) files.push(...glob(g));   // scripts/ are CLIs: console.log IS their output
+  files.push(...toolJs());
   for (const f of files) {
     const src = read(f);
     const re = /\bconsole\.log\s*\(/g;
@@ -612,8 +617,7 @@ RULES.hosts = () => {
   const targets = Object.fromEntries(Object.entries(pages).map(([n, h]) => [`tools/${n}/index.html`, h]));
   targets['index.html'] = hubHtml;
   for (const f of ['pages/donate.html', 'pages/privacy.html']) if (exists(path.join(ROOT, f))) targets[f] = read(path.join(ROOT, f));
-  for (const f of [...glob('js/*.js'), ...adminJs(), ...adminHtml()]) targets[rel(f)] = read(f);
-  for (const n of Object.keys(pages)) { const sw = path.join(ROOT, 'tools', n, 'sw.js'); if (exists(sw)) targets[rel(sw)] = read(sw); }
+  for (const f of [...glob('js/*.js'), ...toolJs(), ...adminJs(), ...adminHtml()]) targets[rel(f)] = read(f);
 
   // resource LOADS only — an <a href> is content
   const loadRe = /(?:<(?:script|img|iframe|video|audio|source|embed|object|track)\b[^>]*\bsrc\s*=\s*["']|<link\b[^>]*\bhref\s*=\s*["']|\bfetch\s*\(\s*["'`]|new\s+(?:WebSocket|Worker|SharedWorker|EventSource|Image|Audio|XMLHttpRequest)\s*\(\s*["'`]|sendBeacon\s*\(\s*["'`]|importScripts\s*\(\s*["'`]|\bimport\s*\(\s*["'`]|\.(?:src|href|action)\s*=\s*["'`]|\.open\s*\(\s*["'](?:GET|POST|PUT|DELETE|HEAD)["']\s*,\s*["'`]|\burl\(\s*["']?|@import\s+(?:url\(\s*)?["'])\s*((?:https?:|wss?:)?\/\/[a-zA-Z0-9.-]+)/g;
@@ -641,10 +645,11 @@ RULES.hosts = () => {
 
 RULES.syntax = () => {
   // node --check on real JS files
-  for (const g of SYNTAX_JS_GLOBS) for (const f of glob(g)) {
+  const jsFiles = [...SYNTAX_JS_GLOBS.flatMap(g => glob(g).map(f => [f, ADMIN_JS_GLOBS.includes(g)])), ...toolJs().map(f => [f, false])];
+  for (const [f, isModule] of jsFiles) {
     // `node --check file.js` passes an ES module with a syntax error (the file is read as a module and
     // the check is skipped), so the admin's modules are checked as module source on stdin instead.
-    const r = ADMIN_JS_GLOBS.includes(g)
+    const r = isModule
       ? spawnSync(process.execPath, ['--input-type=module', '--check'], { input: read(f), encoding: 'utf8' })
       : spawnSync(process.execPath, ['--check', f], { encoding: 'utf8' });
     if (r.status !== 0) add('syntax', rel(f), 0, `node --check failed: ${(r.stderr || '').split('\n').find(l => /Error/.test(l)) || r.stderr.trim().slice(0, 120)}`);
