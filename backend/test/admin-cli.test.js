@@ -247,4 +247,36 @@ describe('admin break-glass CLI', () => {
     assert.equal(mark(path.join(dir, 'empty.js'), state).status, 1, 'an empty registry is refused');
     assert.equal(spawnSync(process.execPath, [CLI, 'mark-drafts'], { encoding: 'utf8', timeout: 30_000 }).status, 2);
   });
+
+  test('yt-engine status|home|vps reads and switches the download engine, audited as the CLI', () => {
+    const st = run(['yt-engine', 'status']);
+    assert.equal(st.status, 0, st.stderr);
+    assert.match(st.stdout, /Download engine\s+: home/);
+    assert.match(st.stdout, /Download codes\s+: required/);
+    assert.match(st.stdout, /Home worker\s+: no key yet/);
+    assert.match(st.stdout, /Queue\s+: 0 queued, 0 running/);
+
+    const vps = run(['yt-engine', 'vps']);
+    assert.equal(vps.status, 0, vps.stderr);
+    assert.match(vps.stdout, /Download engine: home -> vps\./);
+    assert.match(run(['yt-engine', 'status']).stdout, /Download engine\s+: vps/);
+    assert.match(run(['yt-engine', 'vps']).stdout, /vps \(unchanged\)/);
+
+    const home = run(['yt-engine', 'home']);
+    assert.equal(home.status, 0, home.stderr);
+    assert.match(home.stdout, /vps -> home/);
+    assert.match(home.stdout, /no worker key exists yet/);
+    withDb(db => {
+      const rows = db.prepare("SELECT * FROM admin_audit WHERE action = 'youtube.settings' ORDER BY id").all();
+      assert.equal(rows.length, 3);
+      assert.ok(rows.every(r => r.ip === 'cli' && r.target === 'yt-engine'));
+      assert.deepEqual([JSON.parse(rows[0].before_json).engine, JSON.parse(rows[0].after_json).engine], ['home', 'vps']);
+      db.prepare('INSERT INTO yt_worker (id, key_hash, rotated, last_seen, info_json) VALUES (1, ?, ?, ?, ?)')
+        .run('0'.repeat(64), Date.now(), Date.now() - 5000, JSON.stringify({ version: '1.2.3', ytdlp: '2026.11.20' }));
+    });
+    assert.match(run(['yt-engine', 'status']).stdout, /Home worker\s+: online, last seen \d+ s ago \(worker 1\.2\.3, yt-dlp 2026\.11\.20\)/);
+
+    assert.equal(run(['yt-engine']).status, 2);
+    assert.equal(run(['yt-engine', 'cloud']).status, 2);
+  });
 });

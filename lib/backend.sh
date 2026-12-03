@@ -200,17 +200,71 @@ _provision_turn() {
 # The database directory: owned by the service user and closed to every other local account.
 # tools.db holds the admin's password hash, the security log and full feedback addresses, and
 # SQLite gives -wal/-shm the mode of the main file, so the directory is the one control that
-# covers all three; nginx never reads anything here. Idempotent, called by every install and
-# update.
+# covers all three. nginx reads nothing here except finished YouTube files, through an
+# internal-only location (lib/nginx.sh). Idempotent, called by every install and update.
 _backend_ensure_data_dir() {
     local d=/opt/office-tools/data f rc=0
+    local yd
+    yd="$(backend_yt_data_dir)"
     mkdir -p "$d/uploads" || { warn "Could not create $d/uploads"; return 1; }
+    # YouTube download cache (YT_DATA_DIR): finished files in files/, uploads in progress in
+    # staging/. Written by the backend only; nginx reads files/ through the internal
+    # /_ot_yt_files/ location when it runs as the same user (see _backend_yt_env).
+    mkdir -p "$yd/files" "$yd/staging" || { warn "Could not create $yd/{files,staging}"; return 1; }
     chown -R www-data:www-data "$d" || { warn "Could not chown $d to www-data"; rc=1; }
+    chown -R www-data:www-data "$yd" || { warn "Could not chown $yd to www-data"; rc=1; }
     chmod 750 "$d" || { warn "Could not chmod 750 $d — tools.db may be readable by other local users"; rc=1; }
+    chmod 750 "$yd" "$yd/files" "$yd/staging" || { warn "Could not chmod 750 $yd"; rc=1; }
     for f in "$d"/tools.db "$d"/tools.db-wal "$d"/tools.db-shm; do
         if [[ -e "$f" ]]; then chmod 640 "$f" || { warn "Could not chmod 640 $f"; rc=1; }; fi
     done
     return "$rc"
+}
+
+# ─── YouTube downloads: backend settings ───────────────────────────────────────
+# The default cache location. An operator value of YT_DATA_DIR in the backend .env wins.
+OT_YT_DATA_DIR="/opt/office-tools/data/yt-cache"
+
+# The cache directory in effect: YT_DATA_DIR from the backend .env, else the default. Also
+# read by the nginx writer for the /_ot_yt_files/ alias, so only a plain absolute path is
+# accepted (it lands in nginx config and in mkdir/chown).
+backend_yt_data_dir() {
+    local v
+    v="$(_admin_env_value "$BACKEND_DIR/.env" YT_DATA_DIR)"
+    if [[ -n "$v" && "$v" =~ ^/[A-Za-z0-9._/-]+$ && "$v" != *..* ]]; then
+        printf '%s' "${v%/}"
+    else
+        if [[ -n "$v" ]]; then
+            warn "YT_DATA_DIR='$v' in $BACKEND_DIR/.env is not a plain absolute path — using $OT_YT_DATA_DIR" >&2
+        fi
+        printf '%s' "$OT_YT_DATA_DIR"
+    fi
+}
+
+# The user nginx's workers run as ('' when unknown), from the `user` directive.
+_nginx_worker_user() {
+    local u
+    u=$(awk '$1 == "user" { gsub(/;/, "", $2); print $2; exit }' /etc/nginx/nginx.conf 2>/dev/null) || u=""
+    printf '%s' "$u"
+}
+
+# Keys the YouTube queue needs in the backend .env, added only when absent. Finished files
+# are handed to nginx with X-Accel-Redirect (sendfile, Range requests) only when nginx runs
+# as www-data, the owner of the 0750 data directory; otherwise (RHEL's `nginx` user, which
+# SELinux would block there as well) the prefix is left empty and the backend streams the
+# file itself. Then mirrors YT_ENGINE_SECRET into yt-server's .env.
+_backend_yt_env() {
+    local envf="$BACKEND_DIR/.env" accel="/_ot_yt_files/"
+    [[ -f "$envf" ]] || return 0
+    if [[ "$(_nginx_worker_user)" != "www-data" ]]; then
+        accel=""
+    fi
+    env_ensure "$envf" YT_DATA_DIR "$OT_YT_DATA_DIR" || warn "Could not add YT_DATA_DIR to $envf"
+    env_ensure "$envf" YT_ACCEL_PREFIX "$accel"      || warn "Could not add YT_ACCEL_PREFIX to $envf"
+    env_ensure "$envf" YT_SERVER_PORT 9000           || warn "Could not add YT_SERVER_PORT to $envf"
+    chmod 600 "$envf" || warn "Could not chmod 600 $envf"
+    yt_engine_secret_apply || warn "yt-server does not have the engine secret — run Option 6 → h"
+    return 0
 }
 
 setup_backend_first() {
@@ -250,6 +304,8 @@ ENVEOF
     # Admin server (lib/admin_service.sh): secrets in .env, state dir, UI, unit. The same
     # call runs on every sync_backend, so an update provisions what a fresh install does.
     admin_service_provision || warn "Admin server setup incomplete — re-run Option 5, or see the warnings above"
+    # After the secrets exist: the YouTube keys, and the engine secret copied to yt-server.
+    _backend_yt_env
 
     # Systemd service
     section "Creating systemd service"
@@ -304,6 +360,7 @@ sync_backend() {
     _provision_turn "${DOMAIN:-}"
     # Before the API restart, so the API also starts with the admin-generated secrets.
     admin_service_provision || warn "Admin server setup incomplete — re-run Option 5, or see the warnings above"
+    _backend_yt_env
     svc_write_hardening office-tools-api
     systemctl restart office-tools-api 2>/dev/null || true
     svc_verify_hardening office-tools-api

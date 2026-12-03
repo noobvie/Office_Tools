@@ -55,7 +55,8 @@ Office_Tools/
 │   ├── admin/                  ← Admin server (127.0.0.1:3002) and break-glass CLI
 │   ├── package.json
 │   └── .env.example
-├── yt-server/                  ← Node.js yt-dlp proxy (YouTube download backend)
+├── yt-server/                  ← yt-dlp engine on the VPS (internal, 127.0.0.1:9000; "vps" engine)
+├── home-worker/                ← YouTube home download computer (Windows; never published on the site)
 ├── scripts/                    ← check-tools.js gate, generators, library-fetch.js (run on the operator's PC)
 ├── lib/                        ← deploy.sh modules (library.sh = offline library + download host)
 └── tools/<tool-name>/index.html  (a few tools add local scripts, e.g. yt-downloader/yt-*.js)
@@ -67,7 +68,7 @@ Office_Tools/
 
 - **Frontend:** HTML / CSS / Vanilla JS — no framework, no build step
 - **Backend (optional):** Node.js + Express — URL shortener, Pastebin, File Share (SQLite), network tools
-- **YouTube backend:** Node.js + yt-dlp + ffmpeg (systemd service, port 9000)
+- **YouTube downloads:** the API server queues jobs; yt-dlp + ffmpeg run on the operator's home download computer (`home-worker/`) or on the VPS (yt-server, systemd, 127.0.0.1:9000)
 - **AI (browser-only):** `@xenova/transformers` Whisper-tiny (Speech→Text) · `@imgly/background-removal` (Photo Editor)
 
 The frontend works fully without the backend. The backend is only needed for URL Shortener, Pastebin, File Share, Port Checker, Domain Checker, and Network Toolkit.
@@ -100,43 +101,14 @@ Supports **Debian · Ubuntu · AlmaLinux · Rocky Linux · CentOS Stream**.
 | e | Restore the DB from a backup. Stops **both** the API and the admin service, replaces the file, starts them again |
 | f | Clean old deploy logs (older than 30 days) |
 | g | Purge temp files (file-share uploads) |
-| h | Update yt-server |
+| h | Update yt-server: yt-dlp, the PO-token provider and yt-server, plus the page, backend (secrets, env) and nginx config it depends on, from the repo copy on the box (no git pull) |
 | i | Feedback notification e-mail addresses |
-| j | YouTube cookies |
 | k | Web admin break-glass (below) |
 | l | Cloudflare origin lock (below) |
 | m | Offline library: publish uploads, list, remove, download host (below) |
-| n | YouTube server downloads on/off (below) |
+| n | YouTube downloads: on / off, engine home / vps (below) |
 
-**h — yt-server.** The YouTube Downloader's Download tab talks to yt-server (systemd `office-tools-cobalt`, 127.0.0.1:9000), which nginx proxies at `/yt-api/`; the PO-token provider runs as `office-tools-pot`. Option 1 installs both, h updates them. The page tells visitors only that the server is having trouble; the cause (PO-token provider down, cookies missing or expired) is in `curl -s http://127.0.0.1:9000/health` on the server. Playlist downloads need each visitor's own free YouTube Data API v3 key, kept in their browser only; the page's playlist card says how to get one.
-
-**j — YouTube cookies.** YouTube blocks downloads from datacenter IPs with a "Sign in to confirm you're not a bot" check. The PO-token provider (`office-tools-pot`) is not enough on a flagged server IP: yt-server then needs authenticated cookies from a Google account. The first Google login cannot be done on the server (Google answers datacenter logins with CAPTCHA/2FA), and the cookies last weeks, not forever.
-
-| Key | Entry |
-|---|---|
-| 1 | Set up cookies: a guided walkthrough of the export steps below, ending at the paste prompt |
-| 2 | Paste a `cookies.txt` you already exported |
-| 3 | Import from a path on this server |
-| 4 | Test now (runs the probe and shows the result) |
-| 5 | Remove cookies (back to PO-token only) |
-| 6 | Quick reference (renewing and troubleshooting) |
-
-1. **Use a burner Google account**, created for this job only: no recovery phone or address you care about, nothing else signed in to it. YouTube flags, and sometimes bans, accounts whose session is used for server-side downloading, and the exported `cookies.txt` *is* a working login for that account: anyone who can read the file is signed in as it.
-2. **Export the cookies on your own PC.** Either:
-   - **Private window + extension (recommended):** install "Get cookies.txt LOCALLY" and allow it in private windows, open a private window, log into `youtube.com` with the burner, open any normal video, then the extension → Export → `cookies.txt` (Netscape format). Nothing touches that session afterwards; a session you keep browsing with rotates its cookies and the exported copy goes stale within hours.
-   - **yt-dlp, no extension:** `yt-dlp --cookies-from-browser firefox --cookies cookies.txt --skip-download "https://www.youtube.com/watch?v=J6VMJLSNAHk"`. It reads the profile's on-disk cookie store, so it cannot see a private window: use a normal window in a Firefox profile kept for the burner, and close Firefox first. Firefox, not Chrome: Chrome's app-bound cookie encryption commonly breaks `--cookies-from-browser chrome`.
-3. **Close the window without logging out.** Logging out ends the session on Google's side, the usual reason server cookies "work for an hour, then die".
-4. **Install:** j → 1 (or 2 to paste directly; finish with a line containing only `EOF`). It validates the file, installs it as `www-data` mode 600, adds `YTDLP_COOKIES` to `yt-server/.env`, installs the keep-alive cron, restarts yt-server and prints the probe result. By hand instead:
-   ```bash
-   install -o www-data -g www-data -m 600 cookies.txt /opt/office-tools/yt-server/cookies.txt
-   grep -q '^YTDLP_COOKIES=' /opt/office-tools/yt-server/.env \
-     || echo 'YTDLP_COOKIES=/opt/office-tools/yt-server/cookies.txt' >> /opt/office-tools/yt-server/.env
-   systemctl restart office-tools-cobalt
-   curl -s http://127.0.0.1:9000/health   # "cookies" changes from "none" to "file:ok" / "file:unchecked"
-   ```
-5. **Renew** when the bot check returns: `ytcookie-keepalive.sh` (cron, every 6 hours) keeps the session rotating and reports `file:expired` once Google rejects it; the page's server line then says the server is having trouble and the Download tab points visitors to its app and library tabs. Export again (steps 2–3) and repeat step 4.
-
-yt-dlp writes rotated cookies back into the file on each use, so it must stay writable by `www-data`; every path above installs it as `www-data`, never root.
+**h — yt-server.** yt-server (systemd `office-tools-cobalt`, 127.0.0.1:9000) is the **vps** download engine: the API server hands it jobs over loopback with the `YT_ENGINE_SECRET` header; nginx never proxies to it. The PO-token provider runs as `office-tools-pot`. Option 1 installs both, h updates them. `curl -s http://127.0.0.1:9000/health` on the server shows `{ok, ytdlp, ffmpeg, pot}`. How the Download tab reaches either engine: [YouTube downloads](#youtube-downloads-queue-codes-and-the-home-download-computer) below.
 
 **k — Web admin** (the admin itself is at `/admin/`; backend detail in `backend/README.md`):
 
@@ -196,7 +168,75 @@ Sidecar rules: `title`, `source_url` (https) and `licence` are required. Licence
 
 Files are download-only: `GET`/`HEAD`, `Content-Disposition: attachment`, Range (resume) on, no directory listing, `.meta.json` and dotfiles never served, at most 4 parallel connections per visitor. Bandwidth is the server's own; watch it, and the disk with m → 3.
 
-**n — YouTube server downloads on/off.** The same switch as the web admin's Settings page and `cli.js yt-download` (see `backend/README.md`). Off: nginx answers every `/yt-api/` request with 503 `server_off`, and the page's Download tab tells visitors so and points them to its "Get the app" and "Offline library" tabs. yt-server keeps running; stop it separately if you want the memory back. **Use this, not a tool state, to stop server downloads**: pausing or hiding the tool takes the app and library tabs down too.
+**n — YouTube downloads: on / off, engine.** Shows the switch, the engine and the home worker's state, then takes `on`, `off`, `home` or `vps`. The same switches as the web admin (Settings → YouTube Downloader, and the **YouTube** page) and `cli.js yt-download` / `cli.js yt-engine status|home|vps` (see `backend/README.md`).
+- **off:** nginx answers the page's `/yt-api/` requests with 503 `server_off`, and the Download tab tells visitors so and points them to its "Get the app" and "Offline library" tabs. The worker routes stay open so an upload in flight can finish; the worker is simply handed no new jobs. **Use this, not a tool state, to stop server downloads**: pausing or hiding the tool takes the app and library tabs down too.
+- **home / vps:** which engine downloads (below). Switching moves the waiting queue to the new engine.
+
+Download codes, the worker key, limits, the proxy and the cache are managed in the web admin only.
+
+### YouTube downloads: queue, codes and the home download computer
+
+**How a download runs.** The page posts the request to `/yt-api/jobs`; nginx passes `/yt-api/*` to the API server (`/api/yt/*`), which checks the download code, charges one download and queues a job. The page then polls the job and, once it is ready, downloads the finished file from `/yt-api/file?id=…`. No request is held open while yt-dlp works, so a slow video never runs into Cloudflare's 100-second limit. One of two engines does the work:
+
+| Engine | Where yt-dlp runs | Notes |
+|---|---|---|
+| **home** (default) | The operator's own Windows PC ("home download computer", `home-worker/`) | A residential IP, which YouTube blocks far less than a datacenter. The PC pulls jobs over HTTPS (it never accepts connections) and uploads the file in chunks. |
+| **vps** | yt-server on this server (Option 6 → h) | Uses the PO-token provider and, if set, the proxy. Fallback when the home PC is off for a while. |
+
+The engine is chosen in the web admin (**YouTube → Engine & worker**, "Home download computer" or "yt-server on this box (vps)", **Save engine**) or with Option 6 → n.
+
+**Download codes.** With "Require a download code" on (default), visitors need a code from you. **YouTube → Download codes → Create code** (number of downloads, optional label and expiry) shows the new code **once** in the **New download code** dialog; copy it then — only a hint (`…WXYZ`) is kept. Row actions: Disable/Enable, Add downloads, Edit, Delete. Charging: one download per accepted request, a cache hit included; it is refunded when the job fails (any cause) or is cancelled while still queued, never once the file is ready. Re-downloading a ready file within its link time is free. After ten wrong codes an hour from one visitor (50 from one network), further wrong guesses are refused for the rest of the hour; a real code always works, and retrying a used-up, disabled or expired code never counts as a wrong guess. The counters are in memory, so an API restart clears them. A visitor with a valid code is not held to the 20-requests-in-10-minutes limit, so a long playlist runs through (the code's own count and "jobs per code" still apply).
+
+**Limits & cache.** **YouTube → Limits & cache** holds the highest quality, longest video, largest file, queue timeout, longest job, link validity, cache size and age, upload chunk size, yt-server jobs at once, queue length and jobs per code / per visitor (**Save limits**). The queue timeout counts only while no engine is working: a job waiting behind others, while the home worker is online or any job is running, never times out; it fails (refunded) once that many minutes pass with no worker calling in and nothing running. The highest quality is the only height cap: yt-server has none of its own unless `MAX_QUALITY` is set in its `.env`. Finished files are cached by video and format in `/opt/office-tools/data/yt-cache/files/`, so a second request for the same video is ready at once; **Purge cache** deletes every file whose download link has expired.
+
+**Proxy (yt-server only).** **Set proxy** / **Clear proxy** store an `http`, `https`, `socks5` or `socks5h` proxy, encrypted, for the vps engine. It is write-only: the page shows only whether one is set. It is never sent to the home download computer — its home IP is the point.
+
+**Cloudflare note.** Finished files reach visitors through the main domain, so the video bytes pass Cloudflare's CDN. Cloudflare's terms reserve serving video and other large files for paid plans (the offline library uses a DNS-only download host for this reason, see m above); keep the cache small and the link time short, or plan the same split for these files.
+
+#### Installing the home download computer
+
+Needs: Windows 10/11 with `winget` ("App Installer" from the Microsoft Store), administrator rights, and a copy of this repository on that PC.
+
+1. In the web admin open **YouTube → Engine & worker**, press **Rotate worker key** and copy the key from the **Worker key** dialog. It is shown once; rotating again makes the old key useless at once.
+2. On the PC, open **PowerShell as administrator** in the repository folder and run:
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File home-worker\install.ps1
+   ```
+3. It installs Node.js LTS, yt-dlp, FFmpeg and Deno with winget (machine-wide where the package allows) and copies every tool into `C:\Program Files\OfficeToolsWorker\bin\`. The worker and the daily update run only those copies, never a tool found in a user profile or another folder ordinary users can write. It also takes both install folders over (owner Administrators, permissions reset), so a folder someone created there before the install cannot be used to plant code.
+4. It asks for the **VPS URL** — `https://<your-domain>/yt-api/` — and the **worker key** (typing is hidden; `-KeyFile <file>` reads it from a file, delete that file afterwards). The key is stored in `C:\ProgramData\OfficeToolsWorker\worker.json`, readable only by SYSTEM, Administrators and the worker account.
+5. It runs a **self-test as the worker account** (config, write access, every tool, the key against the VPS) and lists each check. Fix any failed check and run the installer again.
+6. It registers two scheduled tasks and starts the worker: **OfficeToolsWorker** (runs as LOCAL SERVICE at startup and is re-checked every 5 minutes, so it needs nobody logged on and comes back after a crash) and **OfficeToolsWorker-Update** (daily 04:30 as SYSTEM: `yt-dlp -U` and `deno upgrade` on the copies in `bin\`; it refuses any other path).
+7. It offers to stop the PC from sleeping on AC power. Say yes: a sleeping PC takes no jobs. Also check that Windows Update's active hours or a power plan do not put it to sleep.
+8. In the web admin, **YouTube → Engine & worker** should now show the home worker online with its yt-dlp/ffmpeg/Deno versions, and the dashboard's **Home downloader** item turns green.
+
+Installer options: `-VpsUrl <url>`, `-KeyFile <file>`, `-Reconfigure` (ask for URL and key again), `-AtLogon` (see below), `-SkipWinget` (use tools already installed).
+
+**Files on the PC:** `C:\Program Files\OfficeToolsWorker\` (written only by administrators): `app\` the worker, `bin\` the tools, `logs\update-YYYYMMDD.log`. `C:\ProgramData\OfficeToolsWorker\`: `worker.json` the config, `data\jobs\` work folder (emptied as jobs finish), `data\logs\worker-YYYYMMDD.log` (14 days kept). An install made before this layout had `app\` and `bin\` under ProgramData; re-running `install.ps1` removes them.
+
+**Local ceilings.** `worker.json` may hold `maxFileGB` (1–50), `maxRuntimeMin` (1–240) and `maxDurationMin` (1–1440). The worker uses the smaller of the server's limit and its own, and a server limit of 0 counts as the ceiling, so a compromised server cannot make the PC download without bound. The defaults are the largest values the admin allows.
+
+**Status and logs:**
+```powershell
+Get-ScheduledTask OfficeToolsWorker | Get-ScheduledTaskInfo
+Get-Content (Get-ChildItem 'C:\ProgramData\OfficeToolsWorker\data\logs\worker-*.log' | Sort-Object Name | Select-Object -Last 1).FullName -Tail 50
+Start-ScheduledTask OfficeToolsWorker      # or Stop-ScheduledTask
+```
+The log names jobs by the first 8 characters of their id and never holds the key or video URLs.
+
+**Update:** run `install.ps1` again from an updated copy of the repository. It replaces the worker files and re-registers the tasks; the VPS URL and key are kept (`-Reconfigure` to change them). yt-dlp and Deno update themselves daily.
+
+**Uninstall:** `powershell -NoProfile -ExecutionPolicy Bypass -File home-worker\uninstall.ps1` removes the tasks, `C:\Program Files\OfficeToolsWorker\` and the work files and keeps `worker.json` and the worker logs; `-RemoveConfig` deletes the ProgramData folder too. Node.js, yt-dlp, FFmpeg and Deno stay installed (`winget uninstall --id <id>`). Rotate the worker key afterwards if the PC will not be used again.
+
+**Troubleshooting:**
+- **Page says the downloader is offline / admin shows the worker offline.** The worker has not called in for 90 s. Check the PC is on and awake, then the task (`Get-ScheduledTaskInfo` above; `LastTaskResult` 0 or 267009 = running) and the newest log. "the VPS refused the worker key (401)" means the key was rotated: run `install.ps1 -Reconfigure`. "needs a newer worker (426)": run the latest `install.ps1`. Network errors back off up to 60 s and recover on their own. Requests are still accepted for up to 90 s after the PC goes away; those jobs wait in the queue and fail (refunded) after the queue timeout. To keep serving while the PC is off for long, switch the engine to vps.
+- **Self-test fails for a tool, or a tool works when you run it but not in the task.** The worker runs as LOCAL SERVICE, which cannot read other users' profiles. Re-run `install.ps1` (it copies profile-installed tools to `bin\`); if a tool still fails, `install.ps1 -AtLogon` runs the worker as your own account at logon instead — it then works only while you are logged on.
+- **Jobs fail with "YouTube refused the download computer".** YouTube's bot check reached the home IP too; wait, or switch to vps for a while. yt-dlp updates daily; `update-*.log` shows the last update.
+- **A job dies when the PC restarts.** An upload in progress resumes after the restart (only the missing chunks are sent) if the PC is back within about 90 s; otherwise the job is queued once more, then fails and is refunded.
+- **"the server lost the partial upload (it restarted)" in the log.** The API was restarted (Option 5, Option 6 → h) during an upload and emptied its staging folder; the worker starts that upload over by itself (up to three times).
+- **Uploads time out on a slow line.** Each chunk may take as long as it needs at about 0.5 Mbit/s (at least 2 minutes). On a slower line lower **Upload chunk size** in **Limits & cache**.
+- **The admin shows a "Last address" that is not your home connection.** Someone else holds the worker key. Rotate it (**Rotate worker key**), put the new key into the PC (`install.ps1 -Reconfigure`) and **Purge cache**: a key holder can take queued jobs and upload any file that passes the type check as the cached copy of a video.
+
+**Security notes for the PC.** The worker runs as LOCAL SERVICE, an account Windows gives the impersonation privilege; a bug in yt-dlp, ffmpeg or the JavaScript runtime that YouTube's data could exploit would run there, and from that account escalation to SYSTEM is a known path. Keep the tools current (the daily task does) and keep the PC for this job and ordinary use, not for secrets. Deno is the runtime yt-dlp uses for YouTube's challenge scripts, and it runs them without file or network permissions; without Deno, yt-dlp falls back to Node, which may not sandbox them, so make sure the self-test lists Deno.
 
 **Security:** HSTS · TLS 1.2/1.3 · security headers · `microphone=(self)` for Speech & Voice · gzip · `client_max_body_size 1100M`
 
@@ -206,10 +246,13 @@ Files are download-only: `GET`/`HEAD`, `Content-Disposition: attachment`, Range 
 /opt/office-tools/repo/       ← git repo
 /opt/office-tools/backend/    ← Node.js server + .env
 /opt/office-tools/data/       ← SQLite DB (tools.db) + file uploads
+    yt-cache/files/           ←   finished YouTube downloads (cache), served by nginx via X-Accel
+    yt-cache/staging/         ←   uploads in progress (emptied at API start)
 /opt/office-tools/admin-ui/   ← admin UI (copy of repo admin/, root-owned)
 /var/lib/office-tools/toolstate/ ← tool-state markers + sitemap override (read by nginx)
 /etc/office-tools/origin-pull/ ← origin-lock CA + client certificate (root only)
-/opt/office-tools/yt-server/  ← yt-dlp Node.js server
+/opt/office-tools/yt-server/  ← yt-dlp engine "vps" (127.0.0.1:9000, internal only)
+/etc/nginx/office-tools/yt-api.conf ← /yt-api/ → API server /api/yt/ (+ the internal file location)
 /opt/office-tools/library/    ← offline library (Option 6 → m), root-owned, outside the web root
     incoming/                 ←   uploads (scp), never served
     files/<topic>/            ←   published files + .meta.json sidecars (sidecars never served)

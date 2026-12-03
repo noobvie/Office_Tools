@@ -2,7 +2,7 @@
 
 // The dashboard's health card: is each part of the box answering? READ-ONLY, nothing is restarted.
 //
-//   const health = makeHealth({ apiPort, ytPort, turnPort, dataDir, ytOff, now });
+//   const health = makeHealth({ apiPort, ytPort, turnPort, dataDir, ytOff, ytWorker, now });
 //   await health.check({ fresh }) → { checkedAt, items: [{ key, label, state, detail }] }
 //   state: 'ok' | 'warn' | 'down' | 'off'   ('off' = not configured or switched off here, not a fault)
 //
@@ -10,9 +10,13 @@
 // configuration (never from a request), so there is nothing for an operator-supplied address to
 // steer (no SSRF). The systemd unit of the admin server restricts no network access.
 //   backend    GET http://127.0.0.1:<PORT>/api/health            → {status:'ok'}
-//   yt-server  GET http://127.0.0.1:<YT_PORT>/health             → {ok, ytdlp, ffmpeg, pot, cookies}
+//   yt-server  GET http://127.0.0.1:<YT_PORT>/health             → {ok, ytdlp, ffmpeg, pot}
 //              not probed while ytOff() is true (server downloads switched off in Settings): the
 //              item reads 'off', since a stopped yt-server is then expected, not a fault
+//   ytworker   the home downloader, read from the database through the injected ytWorker()
+//              ({ engine, online, lastSeen, keySet, info }): no network probe, the worker calls in
+//              itself. 'off' while downloads are switched off, the engine is yt-server ('vps') or
+//              no worker key exists yet; 'down' when it has not called in for 90 s
 //   coturn     TCP connect 127.0.0.1:<TURN port>  (the port in TURN_URLS; 'off' while TURN_URLS is empty)
 //   disk       statfs of the data directory (the database and the uploads live there)
 // Results are cached for 15 s so a refreshing dashboard cannot make the box probe itself in a loop;
@@ -84,12 +88,34 @@ async function probeYt(port, ms, ytOff) {
     const r = await getJson(port, '/health', ms);
     if (r.code !== 200 || !r.json) return item('yt', 'yt-server', 'down', `/health answered ${r.code}.`);
     const j = r.json;
-    const bits = [`yt-dlp ${j.ytdlp || '?'}`, `ffmpeg ${j.ffmpeg ? 'yes' : 'NO'}`, `PO-token ${j.pot ? 'yes' : 'no'}`, `cookies ${j.cookies || '?'}`];
-    const warn = !j.ok || !j.ffmpeg || String(j.cookies || '').endsWith('expired');
+    const bits = [`yt-dlp ${j.ytdlp || '?'}`, `ffmpeg ${j.ffmpeg ? 'yes' : 'NO'}`, `PO-token ${j.pot ? 'yes' : 'no'}`];
+    const warn = !j.ok || !j.ffmpeg;
     return item('yt', 'yt-server', warn ? 'warn' : 'ok', bits.join(' · '));
   } catch (e) {
     return item('yt', 'yt-server', 'down', `No answer on 127.0.0.1:${port} (${e.message}). YouTube downloads are unavailable if it is installed. Check: systemctl status office-tools-cobalt`);
   }
+}
+
+const ago = ms => (ms < 120_000 ? `${Math.max(0, Math.round(ms / 1000))} s` : ms < 7_200_000 ? `${Math.round(ms / 60_000)} min` : `${Math.round(ms / 3_600_000)} h`);
+
+function probeWorker(ytWorker, ytOff, t) {
+  const label = 'Home downloader';
+  if (!ytWorker) return item('ytworker', label, 'off', 'Not wired into this admin.');
+  let w, off = false;
+  try {
+    off = Boolean(ytOff && ytOff());
+    w = ytWorker();
+    if (!w || typeof w !== 'object') throw new Error('no state');
+  } catch (e) { return item('ytworker', label, 'warn', `Could not read the worker state (${e.message}).`); }
+  if (off) return item('ytworker', label, 'off', 'Server downloads are switched off in Settings.');
+  if (w.engine === 'vps') return item('ytworker', label, 'off', 'The engine is yt-server on this box (YouTube page → Engine); the home downloader is not used.');
+  if (!w.keySet) return item('ytworker', label, 'off', 'No worker key yet: create one on the YouTube page (Rotate worker key) and put it in the worker.');
+  const seen = w.lastSeen ? `last seen ${ago(t - w.lastSeen)} ago` : 'never seen';
+  const info = w.info || {};
+  const versions = [info.version && `worker ${info.version}`, info.ytdlp && `yt-dlp ${info.ytdlp}`].filter(Boolean).join(' · ');
+  return w.online
+    ? item('ytworker', label, 'ok', `Online, ${seen}${versions ? ` · ${versions}` : ''}.`)
+    : item('ytworker', label, 'down', `Offline, ${seen}. Visitors are told the downloader is offline; check the computer is on and its OfficeToolsWorker task is running.`);
 }
 
 async function probeTurn(port, ms) {
@@ -110,14 +136,14 @@ function probeDisk(dir) {
   } catch (e) { return item('disk', 'Disk free', 'warn', `Could not read the file system (${e.code || e.message}).`); }
 }
 
-function makeHealth({ apiPort = 3001, ytPort = 9000, turnPort = null, dataDir = '/opt/office-tools/data', ytOff = null, now = Date.now, timeoutMs = TIMEOUT_MS, ttlMs = CACHE_MS } = {}) {
+function makeHealth({ apiPort = 3001, ytPort = 9000, turnPort = null, dataDir = '/opt/office-tools/data', ytOff = null, ytWorker = null, now = Date.now, timeoutMs = TIMEOUT_MS, ttlMs = CACHE_MS } = {}) {
   let cached = null;
   let at = -Infinity;
   async function check({ fresh = false } = {}) {
     const t = now();
     if (!fresh && cached && t >= at && t - at < ttlMs) return cached;
     const [api, yt, turn] = await Promise.all([probeBackend(apiPort, timeoutMs), probeYt(ytPort, timeoutMs, ytOff), probeTurn(turnPort, timeoutMs)]);
-    cached = { checkedAt: t, items: [api, yt, turn, probeDisk(dataDir)] };
+    cached = { checkedAt: t, items: [api, yt, probeWorker(ytWorker, ytOff, t), turn, probeDisk(dataDir)] };
     at = t;
     return cached;
   }

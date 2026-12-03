@@ -14,9 +14,10 @@ npm test           # node:test suite (backend/test/), zero dependencies
 HOST=127.0.0.1 PORT=3999 npm start   # local smoke test: bind loopback only (HOST unset = all interfaces in the code; `deploy.sh` writes `HOST=127.0.0.1` into both services' `.env`)
 ```
 
-**YT server (port 9000):**
+**YT server (127.0.0.1:9000, internal "vps" engine) and home worker:**
 ```bash
-cd yt-server && npm install && npm start
+cd yt-server && npm install && npm test
+cd home-worker && npm test     # no dependencies; includes an end-to-end test against the real backend
 ```
 
 **Frontend:** No build step. Open `index.html` or any `tools/<name>/index.html` directly in a browser, or serve statically. Point `js/config.js` → `localhost:3001` for backend features.
@@ -219,24 +220,32 @@ Consumed by the Grin Node Toolkit solo-mining setup page (`web/07_mining_pool_so
 |---|---|---|
 | `backend/office-tools-server.js` | 3001 | systemd `office-tools-api.service` |
 | `backend/admin/server.js` | 127.0.0.1:3002 | systemd `office-tools-admin.service` |
-| `yt-server/server.js` | 9000 | systemd `office-tools-cobalt.service` |
+| `yt-server/server.js` | 127.0.0.1:9000 | systemd `office-tools-cobalt.service` |
 
-nginx proxies `/tools-api/*` → 3001 and `/yt-api/*` → 9000. The `backend/` directory is excluded from the public web root (`rsync --exclude=backend/`).
+nginx proxies `/tools-api/*` → 3001 and `/yt-api/*` → 3001 `/api/yt/*` (snippet
+`/etc/nginx/office-tools/yt-api.conf`); nothing proxies to yt-server. The `backend/` and
+`home-worker/` directories are excluded from the public web root.
 
-**yt-server cookies** — YouTube blocks datacenter IPs, so beyond the PO-token provider
-(`office-tools-pot`) the server usually needs a `cookies.txt` from a burner account. Install
-it with `deploy.sh` → Option 6 → j (validates, installs 600 `www-data`, sets `YTDLP_COOKIES`,
-restarts, probes). `yt-server/.env` holds operator settings and is **never rewritten** by the
-installer — use `env_ensure`, never `cat > .env`, or a re-run silently drops the cookie path.
-`ytcookie-keepalive.sh` (cron, 6-hourly, as `www-data`) rotates the session and writes
-`cookies.status`, which is the only source for `/health`'s `file:ok` / `file:expired`. The
-operator's export/install/renew steps are in `README.md` (Option 6 → j), not on the public page.
+**YouTube downloads** — the backend owns the queue, download codes, worker key, cache and
+settings (`backend/lib/yt-*.js`, `routes/yt-*.js`, schema v8). Two engines behind one job state
+machine: `home` = `home-worker/` on the operator's Windows PC pulls jobs over HTTPS (long-poll
+claim, chunked upload; it never listens) from a residential IP; `vps` = the backend pushes jobs
+to yt-server over loopback with `X-OT-Engine: $YT_ENGINE_SECRET`. Every answer stays under
+Cloudflare's 100 s (long-poll 25 s, chunks ≤ 64 MiB, `complete` answers 202 pending after
+~20 s). The backend's `maxHeight` is the only height cap (it is part of the cache key; yt-server
+caps only if `MAX_QUALITY` is set). Worker test helpers live in `home-worker/fixtures/`, not
+`test/` (a bare `node --test` must pass). No YouTube cookies anywhere — deploy's
+`yt_cookie_cleanup` deletes old leftovers. yt-dlp argv is built only by `yt-server/ytdlp-core.js`
+(the worker loads the same file; the URL is re-checked with `url-guard.js` in backend, yt-server
+and worker). `yt-server/.env` holds operator settings: use `env_ensure`/`env_set_key`, never
+`cat > .env`. Operator steps (install, codes, troubleshooting): README "YouTube downloads";
+API and env: `backend/README.md`.
 
 **YouTube Downloader page** (tabs Download / Get the app / Offline library; detail in README
-Option 6 → h, j, m, n and `backend/README.md`):
+Option 6 → h, m, n and `backend/README.md`):
 - Stop server downloads with the switch (Settings, `cli.js yt-download`, Option 6 → n), never
-  Pause/Hidden; off = nginx answers every `/yt-api/` path with 503 `{"status":"error","error":{"code":"server_off"}}`.
-- `check-tools` scans every `tools/<id>/*.js`; the three `yt-*.js` share one `?v=YYYYMMDD`, bumped together.
+  Pause/Hidden; off = nginx answers the page's `/yt-api/` paths with 503 `{"status":"error","error":{"code":"server_off"}}` (the worker routes stay open).
+- `check-tools` scans every `tools/<id>/*.js`; the four `yt-*.js` share one `?v=YYYYMMDD`, bumped together.
 
 **yt-dlp stack** — the pip commands live in ONE generated script, `/opt/office-tools/yt-update.sh`
 (written by `install_ytdlp` in `lib/youtube.sh`); deploy runs it and so does
@@ -245,7 +254,7 @@ Option 6 → h, j, m, n and `backend/README.md`):
 then the PO-token plugin, then `pot-update.sh`, which rebuilds the provider only when the plugin
 version differs from `pot-server/.ot-built-version`. Never go back to a bare `pip install yt-dlp`:
 it still runs, with formats missing, and `--no-warnings` hides the only message that says so.
-`ytdlpArgs()` in `server.js` adds `--js-runtimes node:<its own binary>` to every call as the
+`jsRuntimeArgs()` in `ytdlp-core.js` adds `--js-runtimes node:<its own binary>` to every call as the
 fallback for a host without Deno (`YTDLP_JS_RUNTIMES` overrides it, `none` drops it). git inside
 `pot-server/` runs as `www-data` (`_pot_git`), the tree's owner.
 

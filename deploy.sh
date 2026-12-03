@@ -30,7 +30,7 @@ NGINX_ENABLED_PATH=""   # empty = not used (RHEL writes directly to conf.d)
 # Every function lives in lib/. All modules are sourced up-front, before any of
 # them runs, so definition order never matters (bash resolves globals at call
 # time). Add a new module by appending its basename to this list.
-for _lib in ui config os repo nginx nginx_toolstate nginx_reviews library systemd backend youtube cookies options admin admin_service origin_pull; do
+for _lib in ui config os repo nginx nginx_toolstate nginx_reviews library systemd backend youtube options admin admin_service origin_pull; do
     _libf="$SCRIPT_DIR/lib/${_lib}.sh"
     [[ -r "$_libf" ]] || { echo "[FATAL] missing library: $_libf" >&2; exit 1; }
     # shellcheck source=/dev/null
@@ -48,7 +48,7 @@ print_summary() {
     echo ""
     echo -e "  ${BOLD}Site:${RESET}           https://${domain}/"
     echo -e "  ${BOLD}YT Downloader:${RESET}  https://${domain}/tools/yt-downloader/"
-    echo -e "  ${BOLD}YT API:${RESET}         https://${domain}/yt-api/   ${DIM}(yt-server, port 9000)${RESET}"
+    echo -e "  ${BOLD}YT API:${RESET}         https://${domain}/yt-api/   ${DIM}(backend queue → home worker or yt-server)${RESET}"
     admin_summary_lines "$domain"
     echo -e "  ${BOLD}Web root:${RESET}       ${WEB_ROOT}"
     echo -e "  ${BOLD}nginx config:${RESET}   ${NGINX_CONF_PATH}"
@@ -62,7 +62,7 @@ show_banner() {
     clear
     echo ""
     echo -e "${BOLD}${CYAN}╔═══════════════════════════════════════════════════════╗${RESET}"
-    echo -e "${BOLD}${CYAN}║       Office Tools — Deploy Manager  v2026.11.29      ║${RESET}"
+    echo -e "${BOLD}${CYAN}║       Office Tools — Deploy Manager  v2026.12.06      ║${RESET}"
     echo -e "${BOLD}${CYAN}║       github.com/noobvie/Office_Tools                 ║${RESET}"
     echo -e "${BOLD}${CYAN}╚═══════════════════════════════════════════════════════╝${RESET}"
     echo ""

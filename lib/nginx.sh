@@ -87,11 +87,12 @@ limit_req_status  429;
 limit_conn_status 429;
 LIMAPIEOF
 
-    # /yt-api/ sees a handful of requests per download; no connection limit, because a
-    # playlist download keeps one /yt-api/stream/:id open per item for its whole length.
+    # /yt-api/ sees a handful of requests per download (submit, a status poll every few
+    # seconds, the file) and the home worker's claim/heartbeat/chunk calls; no connection
+    # limit, because a file download is one long connection per item.
     cat > "$OT_NGINX_SNIPPET_DIR/limits-yt-api.conf" << 'LIMYTEOF' \
         || { warn "Could not write $OT_NGINX_SNIPPET_DIR/limits-yt-api.conf"; return 1; }
-# Office Tools — request limit for the /yt-api/ location (managed by deploy.sh)
+# Office Tools — request limit for the /yt-api/ locations (managed by deploy.sh)
 # Zone: office_tools_yt (defined in conf.d/00-office-tools-http.conf).
 limit_req         zone=office_tools_yt burst=40 nodelay;
 limit_req_status  429;
@@ -142,6 +143,105 @@ LIBFILESEOF
     _nginx_write_reviews_snippet || return 1
     # origin-pull.conf: Cloudflare Authenticated Origin Pulls, by mode (lib/origin_pull.sh).
     _nginx_write_origin_pull_snippet || return 1
+    # yt-api.conf: the YouTube Downloader's /yt-api/ locations.
+    _nginx_write_yt_snippet || return 1
+    return 0
+}
+
+# ─── YouTube Downloader: /yt-api/ ──────────────────────────────────────────────
+# Written to yt-api.conf and included by BOTH server writers (HTTP-only and HTTPS), so the
+# two can never disagree. Every /yt-api/ path goes to the backend's /api/yt/ routes, which
+# own the codes, the queue and the cache; yt-server is not proxied at all (the backend
+# reaches it over loopback with a shared secret). Every answer stays far under Cloudflare's
+# 100 s origin timeout: the worker's long-poll is 25 s and files are sent by nginx itself.
+#   /yt-api/worker/chunk  the home worker's upload chunks — the only large bodies (chunks
+#                         are at most 64 MiB, under Cloudflare's 100 MB body limit)
+#   /yt-api/worker/       the worker's other calls. NOT behind the off switch: a job in
+#                         flight may still finish; the backend's claim hands out no new
+#                         job while downloads are off.
+#   /yt-api/              the page: status, codes, jobs, the file. The off switch (admin
+#                         Settings, cli.js yt-download, Option 6 → n) answers here from a
+#                         marker file, so it holds whatever the backend does.
+#   /_ot_yt_files/        internal only: the backend's X-Accel-Redirect target for a
+#                         finished file (sendfile, Range requests). Never reachable by URL.
+#   /tools-api/api/yt/    404: the generic API prefix must not bypass the locations above.
+# The worker's complete answers within ~20 s (202 pending while a large file is still being
+# verified; the worker asks again), so the 60 s read timeout never cuts it.
+# Bearer job ids travel in query strings, which the office_tools_noquery log format drops.
+_nginx_write_yt_snippet() {
+    local yd
+    # The location tests a marker in this directory; a relative or empty path would make
+    # nginx test the wrong file and the download switch would silently do nothing.
+    if [[ "${OT_TOOLSTATE_DIR:-}" != /?* ]]; then
+        warn "OT_TOOLSTATE_DIR is not an absolute path — the /yt-api/ download switch cannot be written"
+        return 1
+    fi
+    yd="$(backend_yt_data_dir)"
+    cat > "$OT_NGINX_SNIPPET_DIR/yt-api.conf" << YTAPIEOF \
+        || { warn "Could not write $OT_NGINX_SNIPPET_DIR/yt-api.conf"; return 1; }
+# Office Tools — YouTube Downloader /yt-api/ locations (managed by deploy.sh; lib/nginx.sh)
+# Included in the HTTP-only and the HTTPS server block. No add_header in these locations:
+# the server-level security headers stay inherited.
+# The same routes under the generic /tools-api/ prefix would skip the off switch, the body
+# limits and the rate zone below: the YouTube API is reachable only as /yt-api/.
+location ^~ /tools-api/api/yt/ {
+    return 404;
+}
+location ^~ /yt-api/worker/chunk {
+    proxy_pass              http://127.0.0.1:3001/api/yt/worker/chunk;
+    include                 ${OT_NGINX_SNIPPET_DIR}/limits-yt-api.conf;
+    proxy_http_version      1.1;
+    proxy_set_header        Host              \$host;
+    proxy_set_header        X-Real-IP         \$remote_addr;
+    proxy_set_header        X-Forwarded-For   \$remote_addr;
+    proxy_set_header        CF-Connecting-IP  "";
+    proxy_set_header        X-Forwarded-Proto \$scheme;
+    client_max_body_size    72m;
+    proxy_request_buffering off;
+    proxy_read_timeout      120s;
+    proxy_send_timeout      120s;
+}
+location ^~ /yt-api/worker/ {
+    default_type            application/json;
+    proxy_pass              http://127.0.0.1:3001/api/yt/worker/;
+    include                 ${OT_NGINX_SNIPPET_DIR}/limits-yt-api.conf;
+    proxy_http_version      1.1;
+    proxy_set_header        Host              \$host;
+    proxy_set_header        X-Real-IP         \$remote_addr;
+    proxy_set_header        X-Forwarded-For   \$remote_addr;
+    proxy_set_header        CF-Connecting-IP  "";
+    proxy_set_header        X-Forwarded-Proto \$scheme;
+    client_max_body_size    64k;
+    proxy_read_timeout      60s;
+    proxy_send_timeout      60s;
+}
+location ^~ /yt-api/ {
+    default_type            application/json;
+    if (-f ${OT_TOOLSTATE_DIR}/yt-download.off) { return 503 '{"status":"error","error":{"code":"server_off"}}'; }
+    proxy_pass              http://127.0.0.1:3001/api/yt/;
+    include                 ${OT_NGINX_SNIPPET_DIR}/limits-yt-api.conf;
+    proxy_http_version      1.1;
+    proxy_set_header        Host              \$host;
+    proxy_set_header        X-Real-IP         \$remote_addr;
+    proxy_set_header        X-Forwarded-For   \$remote_addr;
+    proxy_set_header        CF-Connecting-IP  "";
+    proxy_set_header        X-Forwarded-Proto \$scheme;
+    client_max_body_size    16k;
+    proxy_read_timeout      60s;
+    proxy_send_timeout      60s;
+    # The file route answers with X-Accel-Redirect, or streams the file itself when the
+    # backend's YT_ACCEL_PREFIX is empty.
+    proxy_buffering         off;
+}
+location ^~ /_ot_yt_files/ {
+    internal;
+    alias                   ${yd}/files/;
+    default_type            application/octet-stream;
+    sendfile                on;
+    tcp_nopush              on;
+    gzip                    off;
+}
+YTAPIEOF
     return 0
 }
 
@@ -552,11 +652,6 @@ write_nginx_http() {
     _nginx_backup_take || die "Could not back up the current nginx config — nothing was changed"
     _nginx_write_snippets || _nginx_rollback_die "Could not write nginx snippets in $OT_NGINX_SNIPPET_DIR"
     _nginx_write_http_conf || _nginx_rollback_die "Could not set up $OT_NGINX_HTTP_CONF"
-    # The /yt-api/ location tests a marker in this directory; a relative or empty path would
-    # make nginx test the wrong file and the download switch would silently do nothing.
-    if [[ "${OT_TOOLSTATE_DIR:-}" != /?* ]]; then
-        _nginx_rollback_die "OT_TOOLSTATE_DIR is not an absolute path — the /yt-api/ download switch cannot be written"
-    fi
     cat > "$NGINX_CONF_PATH" << NGINXEOF || _nginx_rollback_die "Could not write $NGINX_CONF_PATH"
 # Office Tools — managed by deploy.sh (HTTP — certbot will add SSL)
 server {
@@ -707,27 +802,8 @@ server {
         proxy_request_buffering off;
         proxy_buffering         off;
     }
-    location ^~ /yt-api/ {
-        # Server downloads switched off (admin Settings, cli.js yt-download, Option 6 → n):
-        # answered here, so it holds while yt-server is stopped, and the page reads the code.
-        # No add_header in this location: the server-level security headers stay inherited.
-        default_type            application/json;
-        if (-f ${OT_TOOLSTATE_DIR}/yt-download.off) { return 503 '{"status":"error","error":{"code":"server_off"}}'; }
-        proxy_pass              http://127.0.0.1:9000/;
-        include                 ${OT_NGINX_SNIPPET_DIR}/limits-yt-api.conf;
-        proxy_http_version      1.1;
-        proxy_set_header        Host              \$host;
-        proxy_set_header        X-Real-IP         \$remote_addr;
-        proxy_set_header        X-Forwarded-For   \$remote_addr;
-        proxy_set_header        CF-Connecting-IP  "";
-        proxy_set_header        X-Forwarded-Proto \$scheme;
-        # Must stay above yt-server's per-download limit (YTDLP_MAX_RUNTIME_MS, 30 min by
-        # default): the browser holds /yt-api/stream/:id open for the whole download.
-        proxy_read_timeout      1900s;
-        proxy_send_timeout      1900s;
-        proxy_request_buffering off;
-        proxy_buffering         off;
-    }
+    # YouTube Downloader: /yt-api/ → backend queue (snippet written by _nginx_write_yt_snippet).
+    include ${OT_NGINX_SNIPPET_DIR}/yt-api.conf;
 }
 NGINXEOF
     _nginx_enable
@@ -745,11 +821,6 @@ write_nginx_https() {
     _nginx_backup_take || die "Could not back up the current nginx config — nothing was changed"
     _nginx_write_snippets || _nginx_rollback_die "Could not write nginx snippets in $OT_NGINX_SNIPPET_DIR"
     _nginx_write_http_conf || _nginx_rollback_die "Could not set up $OT_NGINX_HTTP_CONF"
-    # The /yt-api/ location tests a marker in this directory; a relative or empty path would
-    # make nginx test the wrong file and the download switch would silently do nothing.
-    if [[ "${OT_TOOLSTATE_DIR:-}" != /?* ]]; then
-        _nginx_rollback_die "OT_TOOLSTATE_DIR is not an absolute path — the /yt-api/ download switch cannot be written"
-    fi
     cat > "$NGINX_CONF_PATH" << NGINXEOF || _nginx_rollback_die "Could not write $NGINX_CONF_PATH"
 # Office Tools — managed by deploy.sh
 
@@ -969,27 +1040,8 @@ server {
         proxy_request_buffering off;
         proxy_buffering         off;
     }
-    location ^~ /yt-api/ {
-        # Server downloads switched off (admin Settings, cli.js yt-download, Option 6 → n):
-        # answered here, so it holds while yt-server is stopped, and the page reads the code.
-        # No add_header in this location: the server-level security headers stay inherited.
-        default_type            application/json;
-        if (-f ${OT_TOOLSTATE_DIR}/yt-download.off) { return 503 '{"status":"error","error":{"code":"server_off"}}'; }
-        proxy_pass              http://127.0.0.1:9000/;
-        include                 ${OT_NGINX_SNIPPET_DIR}/limits-yt-api.conf;
-        proxy_http_version      1.1;
-        proxy_set_header        Host              \$host;
-        proxy_set_header        X-Real-IP         \$remote_addr;
-        proxy_set_header        X-Forwarded-For   \$remote_addr;
-        proxy_set_header        CF-Connecting-IP  "";
-        proxy_set_header        X-Forwarded-Proto \$scheme;
-        # Must stay above yt-server's per-download limit (YTDLP_MAX_RUNTIME_MS, 30 min by
-        # default): the browser holds /yt-api/stream/:id open for the whole download.
-        proxy_read_timeout      1900s;
-        proxy_send_timeout      1900s;
-        proxy_request_buffering off;
-        proxy_buffering         off;
-    }
+    # YouTube Downloader: /yt-api/ → backend queue (snippet written by _nginx_write_yt_snippet).
+    include ${OT_NGINX_SNIPPET_DIR}/yt-api.conf;
 }
 NGINXEOF
     _nginx_enable

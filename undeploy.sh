@@ -40,8 +40,10 @@ SVC_DROPIN_DIRS=("/etc/systemd/system/office-tools-api.service.d"
 CRON_YTDLP="/etc/cron.daily/yt-dlp-update"                  # lib/youtube.sh install_ytdlp
 # Where the same updater lives on a server last deployed before it moved to cron.daily.
 CRON_YTDLP_WEEKLY="/etc/cron.weekly/yt-dlp-update"
-CRON_YTCOOKIE="/etc/cron.d/office-tools-ytcookie"            # lib/youtube.sh setup_cookie_keepalive
-LOGROTATE_YTCOOKIE="/etc/logrotate.d/office-tools-ytcookie"  # same
+# Left by older deploys (the YouTube cookie keep-alive, since removed); a current deploy
+# deletes them too (yt_cookie_cleanup in lib/youtube.sh), so they are usually absent.
+CRON_YTCOOKIE="/etc/cron.d/office-tools-ytcookie"
+LOGROTATE_YTCOOKIE="/etc/logrotate.d/office-tools-ytcookie"
 
 # nginx: Debian layout (sites-available + sites-enabled symlink) and RHEL layout
 # (conf.d), main site and the ip4./ip6. echo vhost (lib/os.sh detect_os, lib/nginx.sh).
@@ -350,6 +352,37 @@ if [[ -n "$LIBRARY_HOST" && -d "/etc/letsencrypt/live/${LIBRARY_HOST}" ]]; then
 fi
 
 # ─── 5. Remove directories ───────────────────────────────────────────────────
+# The YouTube download cache lives in $OPT_DIR unless the operator set YT_DATA_DIR in the
+# backend .env (lib/backend.sh backend_yt_data_dir). Read it before $OPT_DIR (and that .env)
+# is gone. Only a plain absolute path outside $OPT_DIR that looks like our cache (files/ and
+# staging/ inside it) and is not a system directory is removed; anything else is named.
+YT_DATA_CUSTOM=""
+if [[ -f "$OPT_DIR/backend/.env" ]]; then
+    YT_DATA_CUSTOM="$(grep -E '^[[:space:]]*YT_DATA_DIR=' "$OPT_DIR/backend/.env" 2>/dev/null | tail -n 1 | cut -d= -f2- \
+                      | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/")" || YT_DATA_CUSTOM=""
+    YT_DATA_CUSTOM="${YT_DATA_CUSTOM%/}"
+fi
+if [[ -n "$YT_DATA_CUSTOM" && "$YT_DATA_CUSTOM" != "$OPT_DIR"/* ]]; then
+    case "$YT_DATA_CUSTOM" in
+        /|/bin|/boot|/dev|/etc|/home|/lib|/lib64|/opt|/proc|/root|/run|/sbin|/srv|/sys|/tmp|/usr|/var|/var/lib|/var/www|/mnt|/media)
+            warn "YT_DATA_DIR=$YT_DATA_CUSTOM is a system directory — not removed; delete the YouTube cache inside it by hand" ;;
+        *)
+            if [[ ! "$YT_DATA_CUSTOM" =~ ^/[A-Za-z0-9._/-]+$ || "$YT_DATA_CUSTOM" == *..* ]]; then
+                warn "YT_DATA_DIR='$YT_DATA_CUSTOM' is not a plain absolute path — not removed"
+            elif [[ -d "$YT_DATA_CUSTOM" && ! -L "$YT_DATA_CUSTOM" && -d "$YT_DATA_CUSTOM/files" && -d "$YT_DATA_CUSTOM/staging" ]]; then
+                if rm -rf "${YT_DATA_CUSTOM:?}"; then
+                    success "Removed $YT_DATA_CUSTOM (YouTube download cache, YT_DATA_DIR)"
+                else
+                    warn "Could not remove $YT_DATA_CUSTOM — delete it by hand"
+                fi
+            elif [[ -e "$YT_DATA_CUSTOM" ]]; then
+                warn "YT_DATA_DIR=$YT_DATA_CUSTOM does not look like the YouTube cache (no files/ and staging/) — not removed"
+            else
+                skip "$YT_DATA_CUSTOM not found"
+            fi ;;
+    esac
+fi
+
 for d in "$OPT_DIR" "$WEB_ROOT" "$LOG_DIR" "$STATE_DIR" "$ETC_DIR"; do
     if [[ -d "$d" ]]; then
         rm -rf "${d:?}"

@@ -178,7 +178,7 @@ const HTML_CARRIER_RE = /^\s*(?:(?:html|rows|cards|markup|out|output|content|bod
 const PASSTHROUGH_CALL_RE = /\.(?:trim|trimStart|trimEnd|toUpperCase|toLowerCase|slice|substring|substr|replace|replaceAll|split|concat|repeat|padStart|padEnd|normalize|toString|valueOf|at|charAt|get|getItem|getAttribute|querySelector|map|filter|reverse|sort|flat|find|pop|shift|join)\s*\([^)]*\)\s*$|^\s*(?:String|decodeURIComponent|decodeURI|atob|unescape|JSON\.stringify|JSON\.parse|localStorage\.getItem|sessionStorage\.getItem)\s*\(/;
 
 /** Where node --check runs. Each entry is one directory level; a new backend subfolder needs its own entry. */
-const SYNTAX_JS_GLOBS = ['backend/*.js', 'backend/lib/*.js', 'backend/lib/bot-guard/*.js', 'backend/db/*.js', 'backend/admin/*.js', 'backend/admin/lib/*.js', 'backend/admin/routes/*.js', 'backend/routes/*.js', 'js/*.js', 'admin/js/*.js', 'admin/js/pages/*.js', 'yt-server/*.js', 'scripts/*.js', 'scripts/lib/*.js'];
+const SYNTAX_JS_GLOBS = ['backend/*.js', 'backend/lib/*.js', 'backend/lib/bot-guard/*.js', 'backend/db/*.js', 'backend/admin/*.js', 'backend/admin/lib/*.js', 'backend/admin/routes/*.js', 'backend/routes/*.js', 'js/*.js', 'admin/js/*.js', 'admin/js/pages/*.js', 'yt-server/*.js', 'home-worker/*.js', 'home-worker/lib/*.js', 'scripts/*.js', 'scripts/lib/*.js'];
 /** The admin UI (admin/) is not a tool directory: it has no hub card, no OT_TOOLS entry and no sitemap
  *  URL, and the registry rule never looks at it. Its code is still shipped to a browser, so it gets the
  *  same security rules as js/ (innerhtml, hosts, cdn, console, syntax), plus 'adminui' below. */

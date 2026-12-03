@@ -37,17 +37,23 @@
 │       │   ├── office-tools-server.js
 │       │   ├── node_modules/
 │       │   ├── package.json
-│       │   └── .env                  ← PORT, HOST=127.0.0.1, CORS_ORIGINS, TURN_*
+│       │   └── .env                  ← PORT, HOST=127.0.0.1, CORS_ORIGINS, TURN_*, YT_SECRET,
+│       │                                YT_ENGINE_SECRET, YT_DATA_DIR, YT_ACCEL_PREFIX, YT_SERVER_PORT
 │       │
 │       ├── data/
 │       │   ├── tools.db              ← SQLite: short_urls, pastes, file_shares
-│       │   └── uploads/              ← file share uploads
+│       │   ├── uploads/              ← file share uploads
+│       │   └── yt-cache/             ← YouTube downloads (0750 www-data)
+│       │       ├── files/            ← finished files <cache key>.<mp4|mp3|m4a>, served via /_ot_yt_files/
+│       │       └── staging/          ← uploads in progress (<job id>.part), emptied at API start
 │       │
-│       ├── yt-server/               ← yt-dlp Node.js proxy
+│       ├── yt-server/               ← yt-dlp engine "vps" (internal API only)
 │       │   ├── server.js
+│       │   ├── ytdlp-core.js         ← yt-dlp argv builders (also used by the home worker)
 │       │   ├── node_modules/
 │       │   ├── package.json
-│       │   └── .env                  ← PORT, HOST=127.0.0.1, operator keys (never rewritten)
+│       │   └── .env                  ← PORT, HOST=127.0.0.1, YT_ENGINE_SECRET (copied from the backend),
+│       │                                operator keys (never rewritten)
 │       │
 │       └── library/                 ← Offline library (Option 6 → m), root:root, outside the
 │           │                           web root: sync_frontend's rsync --delete would wipe it there
@@ -74,7 +80,9 @@
 │   │       ├── security-headers.conf      ← HSTS, nosniff, X-Frame-Options, …
 │   │       ├── csp-static.conf            ← CSP for static-file locations only (not the APIs)
 │   │       ├── limits-tools-api.conf      ← limit_req/limit_conn in the /tools-api/ locations
-│   │       ├── limits-yt-api.conf         ← limit_req in the /yt-api/ location
+│   │       ├── yt-api.conf                ← /yt-api/ → API /api/yt/ (marker-gated), /yt-api/worker/
+│   │       │                                (not gated; chunk 72 MB), internal /_ot_yt_files/
+│   │       ├── limits-yt-api.conf         ← limit_req in the /yt-api/ locations
 │   │       ├── library.conf               ← main-site /offline-library/ locations: the manifest,
 │   │       │                                and the files or a 302 to the download host
 │   │       └── library-files.conf         ← file rules shared by the main site and the download
@@ -112,7 +120,7 @@
 | `/offline-library/files/**/*.meta.json`, `topic.meta.json`, any extension outside the allow-list | Library sidecars and stray files (404 from `library-files.conf`) |
 
 The web root sync (`sync_frontend` in `lib/repo.sh`) excludes everything that is not part of
-the site — `backend/`, `yt-server/`, `scripts/`, `flowcharts/`, `admin/`, `lib/`, `*.sh`,
+the site — `backend/`, `yt-server/`, `home-worker/`, `scripts/`, `flowcharts/`, `admin/`, `lib/`, `*.sh`,
 `*.md`, `*.json` and the rest of its explicit list — and `--delete-excluded` removes copies
 an earlier deploy published.
 
@@ -126,7 +134,7 @@ office-tools-api.service
   Listens:   127.0.0.1:3001   (localhost only — HOST=127.0.0.1 in .env)
   Env file:  /opt/office-tools/backend/.env
 
-office-tools-cobalt.service  (YouTube download backend)
+office-tools-cobalt.service  (yt-server: the "vps" YouTube download engine; only the API calls it)
   ExecStart: node /opt/office-tools/yt-server/server.js
   Listens:   127.0.0.1:9000   (localhost only — HOST=127.0.0.1 in .env)
   Env file:  /opt/office-tools/yt-server/.env

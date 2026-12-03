@@ -21,8 +21,12 @@ OT_TOOLSTATE_DIR="${OT_STATE_ROOT}/toolstate"
 OT_SVC_USER="www-data"
 # Generated once, never rotated: REVIEW_SECRET keys the stored review/ban hashes (rotating
 # it orphans every one), OT_INTERNAL_SECRET is the header nginx sends to the backend's
-# internal renderer, ADMIN_SESSION_SECRET keys the stored session-id hashes.
-OT_ADMIN_SECRET_KEYS=(ADMIN_SESSION_SECRET REVIEW_SECRET OT_INTERNAL_SECRET)
+# internal renderer, ADMIN_SESSION_SECRET keys the stored session-id hashes, YT_SECRET keys
+# the stored YouTube download-code hashes and the saved proxy's encryption (rotating it
+# voids every code). YT_ENGINE_SECRET is the header the backend sends to yt-server; it may
+# be rotated by hand, and the next deploy copies it into yt-server's .env
+# (yt_engine_secret_sync in lib/youtube.sh).
+OT_ADMIN_SECRET_KEYS=(ADMIN_SESSION_SECRET REVIEW_SECRET OT_INTERNAL_SECRET YT_SECRET YT_ENGINE_SECRET)
 
 # Value of the last KEY= line in an env file ('' when absent).
 _admin_env_value() {

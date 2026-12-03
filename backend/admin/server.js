@@ -14,7 +14,9 @@
 // TOOLS_DIR (the deployed tools/, whose parent is the web root), OT_TOOLSTATE_DIR (nginx
 // marker files), CF_API_TOKEN + CF_ZONE_ID + CORS_ORIGINS (Cloudflare purge, optional),
 // UPLOADS_DIR (share takedown, uploads size), PORT (the API's port, for its health probe),
-// YT_SERVER_PORT (default 9000), TURN_URLS (the coturn probe; empty = not checked).
+// YT_SERVER_PORT (default 9000), TURN_URLS (the coturn probe; empty = not checked), YT_SECRET (the
+// same value as the API process: keys the download codes and the proxy encryption), YT_DATA_DIR
+// (the download cache, for its purge).
 
 const path = require('path');
 const express = require('express');
@@ -36,6 +38,8 @@ const { makeDashboardRoutes } = require('./routes/dashboard');
 const { makeDashboard } = require('./lib/dashboard-stats');
 const { makeHealth, turnPortFrom } = require('./lib/health-probes');
 const { makeSettingsRoutes } = require('./routes/settings');
+const { makeYoutubeRoutes } = require('./routes/youtube');
+const { ytWorkerFrom, DEFAULT_DATA_DIR: YT_DEFAULT_DATA_DIR } = require('./lib/yt-admin');
 const { makeYtDownloadReader } = require('../lib/yt-download-switch');
 const { makeRegistrySource, findWebRoot } = require('./lib/registry-source');
 const { makeToolState, DEFAULT_STATE_DIR } = require('../lib/tool-state');
@@ -54,7 +58,9 @@ const MIN_SECRET_BYTES = 32;
  * Build the app without listening (tests call this with an in-memory DB and a fake clock).
  * `turnstile` is a provider instance or null; `botGuard` replaces the default guard.
  * `tools` wires the tool-state routes: { webRoot, stateDir, getRegistry, toolState, purge,
- * purgeConfigured } (all optional; without a registry the tool list is empty).
+ * purgeConfigured } (all optional; without a registry the tool list is empty), and `yt`
+ * ({ secret, dataDir }) for the YouTube page: without a 32-byte secret its code and proxy writes
+ * answer 503 not_configured.
  */
 function createAdminApp({ db, sessionSecret, now = Date.now, staticDir = null, turnstile = null, botGuard, sessionOptions = {}, tools = {} }) {
   if (!db) throw new Error('admin: db is required');
@@ -95,9 +101,10 @@ function createAdminApp({ db, sessionSecret, now = Date.now, staticDir = null, t
   app.use(makeSettingsRoutes({ db, settings, turnstileConfigured: Boolean(turnstile), stateDir: tools.stateDir || null, now }));
   app.use(makeFeedbackRoutes({ db, now }));
   app.use(makeSharesRoutes({ db, uploadsDir: tools.uploadsDir || null, now }));
+  app.use(makeYoutubeRoutes({ db, secret: tools.yt?.secret || '', dataDir: tools.yt?.dataDir || YT_DEFAULT_DATA_DIR, now }));
   app.use(makeDashboardRoutes({
     dashboard: makeDashboard({ db, toolState, dbPath: tools.dbPath || null, uploadsDir: tools.uploadsDir || null, now }),
-    health: tools.probes || makeHealth({ now, ytOff: ytOffFrom(db) }),
+    health: tools.probes || makeHealth({ now, ytOff: ytOffFrom(db), ytWorker: ytWorkerFrom(db, now) }),
   }));
   app.use(mw.notFound);
   app.use(mw.errorHandler);
@@ -145,10 +152,12 @@ function start() {
     purgeConfigured: Boolean(cf.token && cf.zoneId),
     purge: toolId => purgeToolUrls({ ...cf, toolId }),
     dbPath, uploadsDir,
-    probes: makeHealth({ apiPort: Number(process.env.PORT) || 3001, ytPort: Number(process.env.YT_SERVER_PORT) || 9000, ytOff: ytOffFrom(db), turnPort: turnPortFrom(process.env.TURN_URLS), dataDir: path.dirname(dbPath) }),
+    probes: makeHealth({ apiPort: Number(process.env.PORT) || 3001, ytPort: Number(process.env.YT_SERVER_PORT) || 9000, ytOff: ytOffFrom(db), ytWorker: ytWorkerFrom(db), turnPort: turnPortFrom(process.env.TURN_URLS), dataDir: path.dirname(dbPath) }),
+    yt: { secret: process.env.YT_SECRET || '', dataDir: (process.env.YT_DATA_DIR || '').trim() || YT_DEFAULT_DATA_DIR },
     health: makeRendererHealth({ port: Number(process.env.PORT) || 3001, secret: process.env.OT_INTERNAL_SECRET }),
   };
   if (!webRoot) console.warn('[admin] no deployed site root found (TOOLS_DIR); the tool list is empty');
+  if (Buffer.byteLength(tools.yt.secret, 'utf8') < MIN_SECRET_BYTES) console.warn('[admin] YT_SECRET is missing or short: the YouTube page cannot manage download codes or the proxy');
   const { app, sessions, toolState } = createAdminApp({ db, sessionSecret: secret, staticDir, turnstile, tools });
   // The deploy already synced the markers; doing it again here repairs a drift (a marker
   // deleted by hand) and makes the sitemap match the rows after a restore. Without a

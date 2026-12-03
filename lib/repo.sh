@@ -36,6 +36,7 @@ sync_frontend() {
     # already published: plain --delete leaves excluded paths on the receiver alone.
     # No page fetches a .json from the site (nginx already 404s *.json), so *.json goes.
     # yt-server/ is synced to its own directory by setup_yt_server/sync_yt_server.
+    # home-worker/ is the Windows download worker and its installer: never part of the site.
     rsync -a --delete --delete-excluded \
         --exclude='.git' \
         --exclude='.gitignore' \
@@ -46,6 +47,7 @@ sync_frontend() {
         --exclude='undeploy.sh' \
         --exclude='lib' \
         --exclude='/yt-server/' \
+        --exclude='/home-worker/' \
         --exclude='/scripts/' \
         --exclude='/flowcharts/' \
         --exclude='/admin/' \

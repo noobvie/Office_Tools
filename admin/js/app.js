@@ -23,6 +23,7 @@ const PAGES = [
   { key: 'bans', title: 'Bans', load: () => import('./pages/bans.js') },
   { key: 'feedback', title: 'Feedback', load: () => import('./pages/feedback.js') },
   { key: 'shares', title: 'Shares', load: () => import('./pages/shares.js') },
+  { key: 'youtube', title: 'YouTube', load: () => import('./pages/youtube.js') },
   { key: 'settings', title: 'Settings', load: () => import('./pages/settings.js') },
   { key: 'audit', title: 'Audit log', load: () => import('./pages/audit.js') },
 ];

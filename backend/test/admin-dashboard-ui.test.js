@@ -23,6 +23,7 @@ test('health pill: "Off" only for the switched yt item, "Not set up" for any oth
   assert.equal(stateWord({ key: 'yt', state: 'off' }), 'Off');
   assert.equal(stateWord({ key: 'turn', state: 'off' }), 'Not set up');
   assert.equal(stateWord({ key: 'yt', state: 'ok' }), 'OK');
+  assert.equal(stateWord({ key: 'ytworker', state: 'off' }), 'Off');
   assert.equal(stateWord({ key: 'x', state: 'odd' }), 'odd');
 });
 
@@ -35,7 +36,7 @@ test('fmtBytes uses decimal units', async () => {
 test('the admin nav lists the new pages and every page module exists', async () => {
   const fs = require('fs');
   const app = fs.readFileSync(path.join(__dirname, '..', '..', 'admin', 'js', 'app.js'), 'utf8');
-  for (const k of ['dashboard', 'feedback', 'shares']) {
+  for (const k of ['dashboard', 'feedback', 'shares', 'youtube']) {
     assert.match(app, new RegExp(`key: '${k}'.*pages/${k}\\.js`));
     assert.ok(fs.existsSync(path.join(__dirname, '..', '..', 'admin', 'js', 'pages', `${k}.js`)));
   }

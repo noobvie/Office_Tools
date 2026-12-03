@@ -11,7 +11,7 @@ const BLOCKS = '▁▂▃▄▅▆▇█';
 const STATE_PILL = { ok: 'pill pill-live', warn: 'pill pill-maintenance', down: 'pill pill-retired', off: 'pill pill-hidden' };
 const STATE_WORD = { ok: 'OK', warn: 'Check', down: 'Down', off: 'Not set up' };
 // Items whose 'off' is a switch the operator flipped, not a missing setup.
-const SWITCHED_OFF = new Set(['yt']);
+const SWITCHED_OFF = new Set(['yt', 'ytworker']);
 const STAR = n => '★'.repeat(n) + '☆'.repeat(5 - n);
 
 /** The pill word for one health item: 'off' reads "Off" for a switched item, else "Not set up". */

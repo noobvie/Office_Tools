@@ -1,0 +1,15 @@
+{
+  "name": "office-tools-yt-worker",
+  "version": "1.0.0",
+  "description": "Office Tools YouTube home worker: pulls download jobs from the VPS, runs yt-dlp on this PC, uploads the file",
+  "main": "worker.js",
+  "private": true,
+  "scripts": {
+    "start": "node worker.js",
+    "self-test": "node worker.js --self-test",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -61,6 +61,15 @@ const ROUTES = {
   'DELETE /api/email/inbox/:address':        ['temp-inbox'],
   // Called by the mail server, not a page: a paused inbox refuses mail (the MTA retries).
   'POST /api/email/inbox/ingest':            ['temp-inbox'],
+
+  // Media. The page calls these through nginx's /yt-api/ prefix, which maps to /api/yt/.
+  'GET /api/yt/':                            ['yt-downloader'],
+  'GET /api/yt/status':                      ['yt-downloader'],
+  'POST /api/yt/code':                       ['yt-downloader'],
+  'POST /api/yt/jobs':                       ['yt-downloader'],
+  'GET /api/yt/job':                         ['yt-downloader'],
+  'POST /api/yt/job/cancel':                 ['yt-downloader'],
+  'GET /api/yt/file':                        ['yt-downloader'],
 };
 
 // Endpoints no single tool owns; never gated.
@@ -82,6 +91,15 @@ const SHARED_INFRA = [
   // working in every state of the url-shortener; only creating new ones (POST /api/tools/s)
   // is gated.
   'GET /api/tools/s/:code',
+  // The YouTube home worker (no page calls them). A paused tool must not strand a job that is
+  // already uploading; the requester routes above are what the tool state stops.
+  'POST /api/yt/worker/claim',
+  'POST /api/yt/worker/heartbeat',
+  'POST /api/yt/worker/upload/init',
+  'PUT /api/yt/worker/chunk',
+  'POST /api/yt/worker/complete',
+  'POST /api/yt/worker/fail',
+  'GET /api/yt/worker/ping',
 ];
 
 // Prefixes outside the public API: the internal renderer is reached only through nginx's

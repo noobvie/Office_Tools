@@ -20,13 +20,14 @@
 #
 # ProtectSystem=full makes /usr, /boot, /efi and /etc read-only. None of the services
 # writes there: data lives under /opt/office-tools (the admin server's tool-state markers
-# under /var/lib/office-tools), uploads in its data dir, yt-server's
-# downloads in its temp dir, and yt-dlp's cache under the service user's home. The daily
-# yt-dlp update and the cookie keep-alive run from cron, outside these units.
-# PrivateTmp=yes gives a unit its own /tmp and /var/tmp. yt-server writes downloads to
-# os.tmpdir() and serves them itself; nothing outside the unit reads them. The API server
-# writes no temp files that another process reads. The PO-token provider is third-party
-# code, so it is left on the shared /tmp.
+# under /var/lib/office-tools), uploads and the YouTube download cache in its data dir,
+# yt-server's downloads in its temp dir, and yt-dlp's cache under the service user's home.
+# The daily yt-dlp update runs from cron, outside these units.
+# PrivateTmp=yes gives a unit its own /tmp and /var/tmp. yt-server writes downloads (and a
+# job's 0600 proxy config file) to os.tmpdir() and hands the files to the backend over
+# loopback; nothing outside the unit reads them. The API server writes no temp files that
+# another process reads. The PO-token provider is third-party code, so it is left on the
+# shared /tmp.
 # The admin server (office-tools-admin) runs no external program at all, so it also gets
 # the seccomp-based settings and NoNewPrivileges.
 #

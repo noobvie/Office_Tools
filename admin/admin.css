@@ -129,6 +129,16 @@ a.ota-stat:hover { border-color: var(--primary); text-decoration: none; }
 .ota-dl dt { color: var(--text-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; padding-top: .15rem; }
 .ota-dl dd { margin: 0; overflow-wrap: anywhere; }
 
+/* ---------- YouTube ---------- */
+/* A form laid out as a grid of short labelled fields (engine limits, the new-code form). */
+.ota-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; align-items: start; }
+.ota-fields input { width: 100%; min-width: 0; }
+.ota-fields .ota-fields-end { align-self: end; }
+.ota-card input[type="datetime-local"] { width: 100%; padding: .6rem .85rem; border: 1.5px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font-family: var(--font); font-size: .92rem; }
+.ota-card .foot.ota-acts { gap: .5rem; }
+/* A secret shown once (download code, worker key). */
+.ota-secret { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1rem; letter-spacing: .04em; }
+
 /* ---------- Audit ---------- */
 .ota-pre { text-align: left; margin: .3rem 0 0; padding: .5rem .6rem; max-height: 14rem; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); font-size: .74rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ota-detail summary { cursor: pointer; color: var(--primary); }

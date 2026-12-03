@@ -221,6 +221,7 @@ export async function render(root) {
     h('section', { class: 'ota-card' },
       h('h2', null, 'YouTube Downloader — server downloads'),
       h('p', { class: 'hint ota-pad' }, 'Off: the Download tab tells visitors the server is switched off and points them to Get the app / Offline library. yt-server keeps running; stop it from Option 6 if you want the memory back. Use this, not Pause: pausing the tool would also take the app and library tabs down.'),
+      h('p', { class: 'hint ota-pad' }, 'Engine, home worker, download codes, limits, proxy and cache: ', h('a', { href: '#/youtube' }, 'YouTube page'), '.'),
       ytState,
       h('div', { class: 'row' }, h('label', { class: 'ota-check' }, ytBox, 'Allow downloads from this server')),
       ytOut, h('div', { class: 'foot' }, ytSave)));

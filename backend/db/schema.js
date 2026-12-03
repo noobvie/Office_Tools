@@ -220,6 +220,81 @@ const MIGRATIONS = [
       ALTER TABLE login_failures ADD COLUMN cleared INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    version: 8,
+    sql: `
+      -- YouTube download codes. Only a keyed hash of the code is stored (lib/yt-codes.js);
+      -- hint is its last 4 characters, for the operator's list.
+      CREATE TABLE IF NOT EXISTS yt_codes (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        code_hash TEXT    NOT NULL UNIQUE,
+        hint      TEXT    NOT NULL,
+        label     TEXT    NOT NULL DEFAULT '',
+        total     INTEGER NOT NULL CHECK (total BETWEEN 1 AND 10000),
+        used      INTEGER NOT NULL DEFAULT 0 CHECK (used >= 0),
+        enabled   INTEGER NOT NULL DEFAULT 1,
+        expires   INTEGER,
+        created   INTEGER NOT NULL,
+        last_used INTEGER
+      );
+      -- Download jobs (lib/yt-jobs.js). id is the requester's 128-bit bearer; who_key is a keyed
+      -- hash of the visitor's rate key, never an address. Rows are deleted 7 days after they end.
+      CREATE TABLE IF NOT EXISTS yt_jobs (
+        id           TEXT PRIMARY KEY,
+        code_id      INTEGER,
+        who_key      TEXT    NOT NULL,
+        video_id     TEXT    NOT NULL,
+        spec_json    TEXT    NOT NULL,
+        cache_key    TEXT    NOT NULL,
+        state        TEXT    NOT NULL,
+        engine       TEXT,
+        lease        TEXT,
+        attempts     INTEGER NOT NULL DEFAULT 0,
+        claimed_at   INTEGER,
+        heartbeat_at INTEGER,
+        phase        TEXT,
+        progress     INTEGER,
+        upload_json  TEXT,
+        title        TEXT,
+        ext          TEXT,
+        size         INTEGER,
+        error_code   TEXT,
+        error_msg    TEXT,
+        charged      INTEGER NOT NULL DEFAULT 0,
+        refunded     INTEGER NOT NULL DEFAULT 0,
+        created      INTEGER NOT NULL,
+        updated      INTEGER NOT NULL,
+        expires      INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS idx_yt_jobs_state ON yt_jobs(state, created);
+      CREATE INDEX IF NOT EXISTS idx_yt_jobs_who   ON yt_jobs(who_key, state);
+      CREATE INDEX IF NOT EXISTS idx_yt_jobs_code  ON yt_jobs(code_id, state);
+      -- Finished files, keyed by video id + normalised options (lib/yt-files.js).
+      CREATE TABLE IF NOT EXISTS yt_cache (
+        key          TEXT    PRIMARY KEY,
+        video_id     TEXT    NOT NULL,
+        spec_json    TEXT    NOT NULL,
+        ext          TEXT    NOT NULL,
+        size         INTEGER NOT NULL,
+        title        TEXT    NOT NULL DEFAULT '',
+        created      INTEGER NOT NULL,
+        last_used    INTEGER NOT NULL,
+        hits         INTEGER NOT NULL DEFAULT 0,
+        pinned_until INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_yt_cache_lru ON yt_cache(last_used);
+      -- The single home worker: sha256 of its key, last contact, reported tool versions, and the
+      -- address it last called from (shown in the admin so a leaked key in use elsewhere shows).
+      CREATE TABLE IF NOT EXISTS yt_worker (
+        id        INTEGER PRIMARY KEY CHECK (id = 1),
+        key_hash  TEXT,
+        rotated   INTEGER,
+        last_seen INTEGER,
+        info_json TEXT NOT NULL DEFAULT '{}',
+        last_ip   TEXT
+      );
+    `,
+  },
 ];
 
 const BUSY_TIMEOUT_MS = 5000;

@@ -122,13 +122,14 @@ describe('health probes', () => {
 
   test('everything answering is ok; the disk line reports free space', async () => {
     const api = await stub((req, res) => res.end(JSON.stringify({ status: 'ok', ts: 'x' })));
-    const yt = await stub((req, res) => res.end(JSON.stringify({ ok: true, ytdlp: '2026.11.01', ffmpeg: true, pot: true, cookies: 'file:ok' })));
+    const yt = await stub((req, res) => res.end(JSON.stringify({ ok: true, ytdlp: '2026.11.01', ffmpeg: true, pot: true })));
     const turn = net.createServer(s => s.end()); servers.push(turn);
     const turnPort = await listen(turn);
     const h = await makeHealth({ apiPort: api, ytPort: yt, turnPort, dataDir: os.tmpdir() }).check({ fresh: true });
     const m = by(h);
     assert.deepEqual([m.api.state, m.yt.state, m.turn.state], ['ok', 'ok', 'ok']);
     assert.match(m.yt.detail, /yt-dlp 2026\.11\.01/);
+    assert.doesNotMatch(m.yt.detail, /cookie/i);
     assert.match(m.disk.detail, /GiB free of/);
     assert.ok(['ok', 'warn', 'down'].includes(m.disk.state));
   });
@@ -146,7 +147,7 @@ describe('health probes', () => {
 
   test('yt-server with a problem is a warning; results are cached 15 s unless fresh', async () => {
     let hits = 0;
-    const yt = await stub((req, res) => { hits++; res.end(JSON.stringify({ ok: true, ytdlp: '1', ffmpeg: false, pot: false, cookies: 'file:expired' })); });
+    const yt = await stub((req, res) => { hits++; res.end(JSON.stringify({ ok: true, ytdlp: '1', ffmpeg: false, pot: false })); });
     const clock = { t: 1000 };
     const h = makeHealth({ apiPort: await closed(), ytPort: yt, turnPort: null, dataDir: os.tmpdir(), now: () => clock.t, timeoutMs: 300 });
     assert.equal(by(await h.check()).yt.state, 'warn');
@@ -156,6 +157,26 @@ describe('health probes', () => {
     assert.equal(hits, 2);
     await h.check({ fresh: true });
     assert.equal(hits, 3);
+  });
+
+  test('the home downloader item follows the switch, the engine, the key and the last call-in', async () => {
+    const t = 5_000_000;
+    const base = { engine: 'home', online: true, lastSeen: t - 12_000, keySet: true, info: { version: '1.0.0', ytdlp: '2026.11.20' } };
+    const ports = { apiPort: await closed(), ytPort: await closed(), turnPort: null, dataDir: os.tmpdir(), timeoutMs: 200, now: () => t };
+    const run = async (w, off = false) => by(await makeHealth({ ...ports, ytOff: () => off, ytWorker: () => w }).check({ fresh: true })).ytworker;
+    const ok = await run(base);
+    assert.equal(ok.state, 'ok');
+    assert.equal(ok.label, 'Home downloader');
+    assert.match(ok.detail, /12 s ago.*worker 1\.0\.0.*yt-dlp 2026\.11\.20/);
+    const down = await run({ ...base, online: false, lastSeen: t - 600_000 });
+    assert.equal(down.state, 'down');
+    assert.match(down.detail, /10 min ago/);
+    assert.match((await run({ ...base, online: false, lastSeen: null })).detail, /never seen/);
+    assert.equal((await run({ ...base, engine: 'vps' })).state, 'off');
+    assert.equal((await run({ ...base, keySet: false })).state, 'off');
+    assert.equal((await run(base, true)).state, 'off');
+    assert.equal((await run(null)).state, 'warn', 'an unreadable state is a warning, never a throw');
+    assert.equal(by(await makeHealth(ports).check({ fresh: true })).ytworker.state, 'off', 'not wired = off');
   });
 
   test('probes only ever target 127.0.0.1 (no host is configurable)', () => {

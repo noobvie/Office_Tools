@@ -18,13 +18,12 @@ opt_6_admin_tasks() {
         echo -e "    ${BOLD}e)${RESET}  Restore Database     ${DIM}restore from a previous backup${RESET}"
         echo -e "    ${BOLD}f)${RESET}  Clean Old Logs       ${DIM}delete deploy logs older than 30 days${RESET}"
         echo -e "    ${BOLD}g)${RESET}  Purge Temp Files     ${DIM}file-share uploads${RESET}"
-        echo -e "    ${BOLD}h)${RESET}  Update yt-server     ${DIM}sync from repo, update yt-dlp + PO-token provider, restart${RESET}"
+        echo -e "    ${BOLD}h)${RESET}  Update yt-server     ${DIM}VPS download engine + yt-dlp + PO-token provider, with the page, backend and nginx it needs${RESET}"
         echo -e "    ${BOLD}i)${RESET}  Feedback emails      ${DIM}set / update notification email addresses${RESET}"
-        echo -e "    ${BOLD}j)${RESET}  YouTube cookies      ${DIM}install / test / remove cookies.txt for yt-server${RESET}"
         echo -e "    ${BOLD}k)${RESET}  Web admin            ${DIM}break-glass: password · unlock · allow my IP · gate status${RESET}"
         echo -e "    ${BOLD}l)${RESET}  Cloudflare origin lock ${DIM}Authenticated Origin Pulls: upload · verify · enforce · break-glass${RESET}"
         echo -e "    ${BOLD}m)${RESET}  Offline library      ${DIM}publish uploads · list · remove · download host${RESET}"
-        echo -e "    ${BOLD}n)${RESET}  YouTube downloads    ${DIM}server downloads on/off (the page keeps its app + offline-library tabs)${RESET}"
+        echo -e "    ${BOLD}n)${RESET}  YouTube downloads    ${DIM}on/off · engine (home worker or this VPS)${RESET}"
         echo -e "  ${DIM}  ──────────────────────────────────────────────${RESET}"
         echo -e "    ${BOLD}0)${RESET}  Back"
         echo ""
@@ -32,18 +31,18 @@ opt_6_admin_tasks() {
         echo ""
 
         case "${_sub,,}" in
-            a)  _admin_service_status   ;;
-            b)  _admin_restart_all      ;;
-            c)  _admin_list_urls        ;;
-            d)  _admin_backup_db        ;;
-            e)  _admin_restore_db       ;;
-            f)  _admin_clean_logs       ;;
-            g)  _admin_purge_temp       ;;
-            h)  _admin_update_yt_server  ;;
-            i)  _admin_feedback_email   ;;
-            j)  _admin_configure_cookies ;;
-            k)  admin_service_menu       ;;
-            l)  origin_pull_menu         ;;
+            a)  _admin_service_status   || true ;;
+            b)  _admin_restart_all      || true ;;
+            c)  _admin_list_urls        || true ;;
+            d)  _admin_backup_db        || true ;;
+            e)  _admin_restore_db       || true ;;
+            f)  _admin_clean_logs       || true ;;
+            g)  _admin_purge_temp       || true ;;
+            h)  _admin_update_yt_server  || true ;;
+            i)  _admin_feedback_email   || true ;;
+            j)  _admin_yt_cookies_retired || true ;;
+            k)  admin_service_menu       || true ;;
+            l)  origin_pull_menu         || true ;;
             m)  library_menu || true     ;;
             n)  _admin_yt_download_switch || true ;;
             0)  return 0                ;;
@@ -88,7 +87,7 @@ _admin_service_status() {
     # Port listener table
     echo -e "  ${BOLD}Listening ports:${RESET}"
     echo -e "  ────────────────────────────────────────"
-    for port_svc in "80:nginx (HTTP)" "443:nginx (HTTPS)" "3001:api-server" "3002:admin-server" "9000:yt-server (YouTube downloads)" "${POT_PORT}:PO-token provider (bgutil)"; do
+    for port_svc in "80:nginx (HTTP)" "443:nginx (HTTPS)" "3001:api-server" "3002:admin-server" "9000:yt-server (VPS download engine, loopback)" "${POT_PORT}:PO-token provider (bgutil)"; do
         local port="${port_svc%%:*}" label="${port_svc#*:}"
         if ss -tlnp 2>/dev/null | grep -q ":${port}\b"; then
             echo -e "  ${GREEN}●${RESET} :${port}  ${label}"
@@ -140,8 +139,7 @@ _admin_list_urls() {
     echo -e "  ${BOLD}Reverse-proxy routes (nginx)${RESET}"
     echo -e "  ${CYAN}·${RESET} API             : ${base}/tools-api/          → 127.0.0.1:3001"
     echo -e "  ${CYAN}·${RESET} Web admin       : ${base}/admin/  +  /tools-admin-api/  → 127.0.0.1:3002  ${DIM}(gated; 404 elsewhere)${RESET}"
-    [[ -d "$YT_SERVER_DIR" ]] && \
-    echo -e "  ${CYAN}·${RESET} YT Download API : ${base}/yt-api/             → 127.0.0.1:9000"
+    echo -e "  ${CYAN}·${RESET} YT Download API : ${base}/yt-api/             → 127.0.0.1:3001/api/yt/  ${DIM}(backend queue)${RESET}"
     echo ""
 
     echo -e "  ${BOLD}Internal services${RESET}"
@@ -149,7 +147,7 @@ _admin_list_urls() {
     echo -e "  ${DIM}·${RESET} api server      : 127.0.0.1:3001"
     echo -e "  ${DIM}·${RESET} admin server    : 127.0.0.1:3002"
     [[ -d "$YT_SERVER_DIR" ]] && \
-    echo -e "  ${DIM}·${RESET} yt-server       : 127.0.0.1:9000"
+    echo -e "  ${DIM}·${RESET} yt-server       : 127.0.0.1:9000  ${DIM}(VPS download engine; the backend is its only client)${RESET}"
     [[ -d "$POT_SERVER_DIR" ]] && \
     echo -e "  ${DIM}·${RESET} PO-token provider: 127.0.0.1:${POT_PORT}  ${DIM}(bgutil — YouTube bot-check bypass)${RESET}"
     echo ""
@@ -175,8 +173,7 @@ _admin_list_urls() {
 
     echo -e "  ${BOLD}API health checks${RESET}"
     echo -e "  ${DIM}·${RESET} api server      : ${base}/tools-api/health"
-    [[ -d "$YT_SERVER_DIR" ]] && \
-    echo -e "  ${DIM}·${RESET} yt-server       : ${base}/yt-api/health"
+    echo -e "  ${DIM}·${RESET} YouTube queue   : ${base}/yt-api/status"
     echo ""
 
     press_enter
@@ -475,9 +472,20 @@ _admin_update_yt_server() {
 
     ask_proceed "Sync yt-server from repo, update yt-dlp + PO-token provider, and restart services" || return 0
 
-    install_ytdlp
-    setup_pot_provider
-    sync_yt_server
+    # yt-server is only an internal engine of the backend's download queue: it answers only
+    # the backend (shared YT_ENGINE_SECRET), and visitors reach the queue through the /yt-api/
+    # nginx locations and the page. Updating yt-server alone against an older backend, page or
+    # vhost leaves the page down, so this applies the same pieces Option 5 does, from the repo
+    # copy already on this box (no git pull): page, backend (secrets + env), yt-server, nginx.
+    install_ytdlp || warn "yt-dlp update incomplete — see the warnings above"
+    setup_pot_provider || warn "PO-token provider update incomplete — see the warnings above"
+    (
+        load_conf
+        sync_frontend "${DOMAIN:-}"
+        if [[ -d "$BACKEND_DIR" ]]; then sync_backend; fi
+        sync_yt_server
+        refresh_nginx_config
+    ) || warn "Part of the update failed — see the messages above, then run Option 5"
 
     systemctl is-active --quiet office-tools-cobalt \
         && success "yt-server updated and running" \
@@ -487,24 +495,35 @@ _admin_update_yt_server() {
 
 
 
-# ─── Option 6 → n: YouTube server downloads on/off ──────────────────────────────
-# The same switch as the admin Settings page (cli.js yt-download, audited as the CLI). Off =
-# nginx answers /yt-api/ with 503 server_off from a marker file, and the page sends visitors
-# to its app and offline-library tabs. Use this rather than pausing the tool: a paused tool
-# takes those tabs down too. yt-server keeps running either way.
+# ─── Option 6 → n: YouTube downloads — on/off and engine ────────────────────────
+# The same switches as the web admin (Settings and the YouTube page; cli.js yt-download and
+# cli.js yt-engine, audited as the CLI).
+#   on/off   Off = nginx answers the page's /yt-api/ paths with 503 server_off from a marker
+#            file, and the page sends visitors to its app and offline-library tabs. Use this
+#            rather than pausing the tool: a paused tool takes those tabs down too.
+#   engine   home = the operator's own computer downloads (residential IP, pulls jobs over
+#            HTTPS); vps = yt-server on this box. Switching moves the waiting queue over.
+# Codes, the worker key, the proxy and the cache are managed in the web admin only.
 _admin_yt_download_switch() {
     local _ans
-    section "YouTube server downloads"
+    section "YouTube downloads"
     if ! _admin_cli yt-download status; then
         warn "Could not read the switch (the web admin is installed by Option 5)."
         press_enter; return 0
     fi
-    if [[ -n "${NGINX_CONF_PATH:-}" && -f "$NGINX_CONF_PATH" ]] \
-        && ! grep -q 'yt-download\.off' "$NGINX_CONF_PATH" 2>/dev/null; then
-        warn "The nginx config predates the switch — run Option 5 once so it takes effect."
+    echo ""
+    if ! _admin_cli yt-engine status; then
+        warn "Could not read the engine and worker state — run Option 5 so the admin CLI is current."
+    fi
+    if [[ ! -f "$OT_NGINX_SNIPPET_DIR/yt-api.conf" ]] \
+        || ! grep -q 'yt-download\.off' "$OT_NGINX_SNIPPET_DIR/yt-api.conf" 2>/dev/null \
+        || { [[ -n "${NGINX_CONF_PATH:-}" && -f "$NGINX_CONF_PATH" ]] && ! grep -q 'yt-api\.conf' "$NGINX_CONF_PATH" 2>/dev/null; }; then
+        warn "The nginx config predates the download queue — run Option 5 once so /yt-api/ reaches it."
     fi
     echo ""
-    echo -ne "  Turn server downloads [on / off / 0 to cancel]: "; read -r _ans
+    echo -e "  ${BOLD}on${RESET} / ${BOLD}off${RESET}    server downloads"
+    echo -e "  ${BOLD}home${RESET} / ${BOLD}vps${RESET}  engine: your home download computer, or yt-server on this box"
+    echo -ne "  Choose [on / off / home / vps / 0 to cancel]: "; read -r _ans
     _ans="${_ans,,}"
     case "$_ans" in
         on|off)
@@ -513,9 +532,28 @@ _admin_yt_download_switch() {
             else
                 warn "The switch did not apply — see the message above."
             fi ;;
+        home|vps)
+            if _admin_cli yt-engine "$_ans"; then
+                success "Download engine: ${_ans}."
+            else
+                warn "The engine did not change — see the message above."
+            fi ;;
         ""|0) info "Nothing changed." ;;
-        *)    warn "Answer on or off." ;;
+        *)    warn "Answer on, off, home or vps." ;;
     esac
+    press_enter
+    return 0
+}
+
+# ─── Option 6 → j: retired ────────────────────────────────────────────────────
+# YouTube login cookies are gone: downloads come from the home worker's residential IP (or
+# yt-server with the PO-token provider), and every deploy deletes what the cookie support
+# left behind (yt_cookie_cleanup in lib/youtube.sh). The key answers instead of "Invalid"
+# so an operator following old notes learns where the feature went.
+_admin_yt_cookies_retired() {
+    section "YouTube cookies"
+    info "YouTube cookies were removed — downloads now use the home worker (web admin → YouTube)."
+    echo -e "  ${DIM}Any cookie file, keep-alive cron and .env keys left from before are deleted by Options 1, 5 and 6 → h.${RESET}"
     press_enter
     return 0
 }

@@ -25,6 +25,11 @@
 //                                      the YouTube Downloader's server-download switch (the
 //                                      same row as the admin Settings page, audited as the
 //                                      CLI), then the marker nginx tests on /yt-api/
+//   node admin/cli.js yt-engine <home|vps|status>
+//                                      the YouTube download engine (the same row as the admin
+//                                      YouTube page, audited as the CLI): home = the home download
+//                                      computer pulls jobs, vps = yt-server on this box. status
+//                                      also prints the worker's last call-in and the queue
 //   node admin/cli.js set-state <tool id> live
 //                                      put one tool back to live (audited as the CLI), rebuild the
 //                                      markers and sitemap; the way out when the admin is down.
@@ -60,6 +65,8 @@ const toolRegistry = require('../lib/tool-registry');
 const { makeToolState, DEFAULT_STATE_DIR } = require('../lib/tool-state');
 const toolFiles = require('../lib/tool-state-files');
 const ytSwitch = require('../lib/yt-download-switch');
+const ytSettings = require('../lib/yt-settings');
+const ytAdmin = require('./lib/yt-admin');
 
 const AUDIT_IP = 'cli';
 const out = s => process.stdout.write(`${s}\n`);
@@ -251,6 +258,38 @@ function ytDownload(db, arg) {
   return syncYtMarker(db) ? 0 : 1;
 }
 
+const agoText = ms => (ms < 120_000 ? `${Math.max(0, Math.round(ms / 1000))} s` : ms < 7_200_000 ? `${Math.round(ms / 60_000)} min` : `${Math.round(ms / 3_600_000)} h`);
+
+function ytEngine(db, arg) {
+  if (arg === 'status') {
+    const s = ytSettings.readEngineSettings(db);
+    const w = ytAdmin.workerView(db, Date.now());
+    const q = ytAdmin.queueCounts(db);
+    const seen = w.lastSeen ? `last seen ${agoText(Date.now() - w.lastSeen)} ago` : 'never seen';
+    const versions = [w.version && `worker ${w.version}`, w.ytdlp && `yt-dlp ${w.ytdlp}`].filter(Boolean).join(', ');
+    out(`Download engine          : ${s.engine === 'home' ? 'home (the home download computer)' : 'vps (yt-server on this box)'}`);
+    out(`Download codes           : ${s.codesRequired ? 'required' : 'not required'}`);
+    out(`Home worker              : ${!w.keySet ? 'no key yet (web admin → YouTube → Rotate worker key)' : `${w.online ? 'online' : 'OFFLINE'}, ${seen}${versions ? ` (${versions})` : ''}`}`);
+    out(`Queue                    : ${q.queued} queued, ${q.running + q.uploading} running`);
+    return 0;
+  }
+  if (arg !== 'home' && arg !== 'vps') { err('usage: cli.js yt-engine <home|vps|status>'); return 2; }
+  const before = ytSettings.readEngineSettings(db);
+  const v = ytSettings.validateEngineSettings({ engine: arg }, before);
+  if (!v.ok) { err(v.errors.join(' ')); return 1; }
+  withTx(db, () => {
+    const after = ytSettings.writeEngineSettings(db, v.value);
+    audit.record(db, { action: 'youtube.settings', target: 'yt-engine', before, after, ip: AUDIT_IP });
+  });
+  out(before.engine === arg ? `Download engine: ${arg} (unchanged).` : `Download engine: ${before.engine} -> ${arg}. Queued jobs go to the new engine.`);
+  if (arg === 'home') {
+    const w = ytAdmin.workerView(db, Date.now());
+    if (!w.keySet) out('Note: no worker key exists yet. Create one in the web admin (YouTube → Rotate worker key) and put it in the worker.');
+    else if (!w.online) out('Note: the home worker is offline right now; visitors are told the downloader is offline until it calls in.');
+  }
+  return 0;
+}
+
 function syncToolState(db) {
   // The yt marker needs no registry, so it is synced even when the tool states cannot be.
   const ytOk = syncYtMarker(db);
@@ -286,7 +325,7 @@ function markDrafts(file) {
 async function main(argv) {
   const force = argv.includes('--force');
   const [cmd, arg, arg2] = argv.filter(a => a !== '--force');
-  const commands = ['set-password', 'has-password', 'has-gate', 'unlock', 'allow-ip', 'show-gate', 'reset-bot', 'sync-tool-state', 'set-state', 'mark-drafts', 'yt-download'];
+  const commands = ['set-password', 'has-password', 'has-gate', 'unlock', 'allow-ip', 'show-gate', 'reset-bot', 'sync-tool-state', 'set-state', 'mark-drafts', 'yt-download', 'yt-engine'];
   if (!commands.includes(cmd)) { err(`usage: cli.js <${commands.join('|')}> [arg]`); return 2; }
   if (cmd === 'mark-drafts') return markDrafts(arg);
   const db = openDb();
@@ -300,6 +339,7 @@ async function main(argv) {
     if (cmd === 'sync-tool-state') return syncToolState(db);
     if (cmd === 'set-state') return setStateLive(db, arg, arg2);
     if (cmd === 'yt-download') return ytDownload(db, arg);
+    if (cmd === 'yt-engine') return ytEngine(db, arg);
     return showGate(db);
   } finally {
     db.close();

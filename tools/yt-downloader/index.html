@@ -30,7 +30,7 @@
       "operatingSystem": "Any",
       "offers": {"@type":"Offer","price":"0","priceCurrency":"USD"},
       "url": "https://tools.grin.money/tools/yt-downloader/",
-      "featureList": ["MP4 video download up to 1080p","MP3 audio download","Full playlist batch download","No login required","Self-hosted yt-dlp backend","Desktop and Android downloader app recommendations","yt-dlp command builder","Offline video library"]
+      "featureList": ["MP4 video download up to 1080p","MP3 audio download","Full playlist batch download","No login required","Downloads prepared by the site owner's own yt-dlp computer","Desktop and Android downloader app recommendations","yt-dlp command builder","Offline video library"]
     },
     {
       "@context": "https://schema.org",
@@ -39,22 +39,27 @@
         {
           "@type": "Question",
           "name": "How do I download a YouTube video as MP3?",
-          "acceptedAnswer": {"@type":"Answer","text":"Select 'Audio', paste the YouTube URL, click Fetch, then Download. The audio file saves to your device as an MP3."}
+          "acceptedAnswer": {"@type":"Answer","text":"Select 'Audio', paste the YouTube URL, click Fetch, then Download. The file is prepared for you, which can take a few minutes; then a Download button saves it to your device as an MP3."}
         },
         {
           "@type": "Question",
           "name": "Can I download a full YouTube playlist?",
-          "acceptedAnswer": {"@type":"Answer","text":"Yes. Paste the playlist URL (youtube.com/playlist?list=…). Enter a free YouTube Data API v3 key to load the track list, select which videos to download, then click Download Selected."}
+          "acceptedAnswer": {"@type":"Answer","text":"Yes. Paste the playlist URL (youtube.com/playlist?list=…). Enter a free YouTube Data API v3 key to load the track list, select which videos to download, then click Download Selected. The videos are prepared one after another, and each one uses one download from your code."}
         },
         {
           "@type": "Question",
           "name": "Does this work without installing anything?",
-          "acceptedAnswer": {"@type":"Answer","text":"Yes. The Download tab runs in your browser: our own server fetches the video with yt-dlp and sends the file back. No extension, app or account is needed."}
+          "acceptedAnswer": {"@type":"Answer","text":"Yes. The Download tab runs in your browser: the site owner's home computer fetches the video with yt-dlp, this site keeps the finished file for a limited time, and you download it from here. No extension, app or account is needed, only a download code from the site owner."}
         },
         {
           "@type": "Question",
           "name": "The download fails — what can I do?",
-          "acceptedAnswer": {"@type":"Answer","text":"YouTube sometimes blocks downloads from servers, and our server can be busy or switched off. Open the Get the app tab: a free app on your own computer or Android phone downloads over your own connection, which YouTube rarely blocks. Or pick a ready-made file from the Offline library."}
+          "acceptedAnswer": {"@type":"Answer","text":"The site owner's download computer can be offline or busy, YouTube sometimes refuses a video, and server downloads can be switched off. A download that fails does not count against your code. Open the Get the app tab: a free app on your own computer or Android phone downloads over your own connection. Or pick a ready-made file from the Offline library."}
+        },
+        {
+          "@type": "Question",
+          "name": "Why do I need a download code?",
+          "acceptedAnswer": {"@type":"Answer","text":"Each download is prepared on the site owner's own computer, so the owner hands out download codes. A code allows a set number of downloads, and Check code shows how many are left. A failed or cancelled download does not count."}
         },
         {
           "@type": "Question",
@@ -323,6 +328,7 @@
       .yt-fb-actions .btn { flex: 1 1 100%; }
       .yt-lib-items { grid-template-columns: 1fr; }
       .yt-lib-dl { align-self: stretch; }
+      .yt-job-dl { flex: 1 1 100%; }
     }
     /* Touch: tabs, buttons and links at least 44px tall; 16px inputs so iOS does not zoom on focus. */
     @media (pointer: coarse) {
@@ -331,8 +337,24 @@
       .yt-links a, .yt-radio, .yt-check { min-height: 44px; }
       .yt-fb-cmd { display: inline-flex; align-items: center; min-height: 44px; }
       .yt-lib-facts a { display: inline-block; min-height: 44px; padding: .6rem 0; }
-      #cmdUrl, .yt-lang { font-size: 16px; }
+      #cmdUrl, .yt-lang, #dlCode { font-size: 16px; }
     }
+    /* ── Download code + job card ── */
+    .yt-code { margin-top: .85rem; }
+    .yt-code[hidden], .yt-job [hidden], .yt-job-note[hidden] { display: none; }
+    .yt-code-info { margin: .35rem 0 0; font-size: .85rem; color: var(--text-muted); }
+    .yt-code-info:empty { display: none; }
+    .yt-code-info.ok { color: var(--success); }
+    .yt-code-info.warn { color: var(--warning); }
+    .yt-code-info.err { color: var(--danger); }
+    .yt-job { margin-top: 1rem; }
+    .yt-job-head { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; }
+    .yt-job-detail { font-size: .88rem; }
+    .yt-job-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+    .yt-job-actions:empty { display: none; }
+    .yt-job-dl { font-size: 1.05rem; padding: .7rem 1.4rem; white-space: normal; text-align: center; }
+    .yt-job-note { margin: .6rem 0 0; font-size: .85rem; color: var(--text-muted); overflow-wrap: anywhere; }
+    #dlCodeBox a:focus-visible, .yt-job a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     .yt-files { margin: .4rem 0 .6rem; padding-left: 1.1rem; font-size: .85rem; }
     .yt-files code { overflow-wrap: anywhere; }
   </style>
@@ -359,17 +381,19 @@
 <section class="tool-about">
   <h2>About YouTube Downloader</h2>
   <p>Want to save a YouTube video for offline viewing, or extract just the audio as an <strong>MP3</strong> to listen on the go? Paste the video URL, choose whether you want the full <strong>MP4 video or audio-only MP3</strong>, and download it directly. <strong>Playlist support</strong> lets you queue up an entire playlist for batch download &mdash; handy for saving a full course, album, or video series at once.</p>
-  <p>The Download tab uses our server, which YouTube sometimes blocks. The <strong>Get the app</strong> tab recommends a free downloader app for Windows, macOS, Linux or Android (with an optional yt-dlp command builder), and the <strong>Offline library</strong> tab holds ready-made videos you can download without YouTube. Please only download content you have the right to use &mdash; respect copyright and the platform's terms of service.</p>
+  <p>The Download tab prepares each file on the site owner's home computer: that can take a few minutes, the finished file is kept on this site for a limited time, and downloads need a code from the site owner. The <strong>Get the app</strong> tab recommends a free downloader app for Windows, macOS, Linux or Android (with an optional yt-dlp command builder), and the <strong>Offline library</strong> tab holds ready-made videos you can download without YouTube. Please only download content you have the right to use &mdash; respect copyright and the platform's terms of service.</p>
   <details class="yt-faq">
     <summary>Questions and answers</summary>
     <h3>How do I download a YouTube video as MP3?</h3>
-    <p>Select 'Audio', paste the YouTube URL, click Fetch, then Download. The audio file saves to your device as an MP3.</p>
+    <p>Select 'Audio', paste the YouTube URL, click Fetch, then Download. The file is prepared for you, which can take a few minutes; then a Download button saves it to your device as an MP3.</p>
     <h3>Can I download a full YouTube playlist?</h3>
-    <p>Yes. Paste the playlist URL (youtube.com/playlist?list=…). Enter a free YouTube Data API v3 key to load the track list, select which videos to download, then click Download Selected.</p>
+    <p>Yes. Paste the playlist URL (youtube.com/playlist?list=…). Enter a free YouTube Data API v3 key to load the track list, select which videos to download, then click Download Selected. The videos are prepared one after another, and each one uses one download from your code.</p>
     <h3>Does this work without installing anything?</h3>
-    <p>Yes. The Download tab runs in your browser: our own server fetches the video with yt-dlp and sends the file back. No extension, app or account is needed.</p>
+    <p>Yes. The Download tab runs in your browser: the site owner's home computer fetches the video with yt-dlp, this site keeps the finished file for a limited time, and you download it from here. No extension, app or account is needed, only a download code from the site owner.</p>
     <h3>The download fails — what can I do?</h3>
-    <p>YouTube sometimes blocks downloads from servers, and our server can be busy or switched off. Open the Get the app tab: a free app on your own computer or Android phone downloads over your own connection, which YouTube rarely blocks. Or pick a ready-made file from the Offline library.</p>
+    <p>The site owner's download computer can be offline or busy, YouTube sometimes refuses a video, and server downloads can be switched off. A download that fails does not count against your code. Open the Get the app tab: a free app on your own computer or Android phone downloads over your own connection. Or pick a ready-made file from the Offline library.</p>
+    <h3>Why do I need a download code?</h3>
+    <p>Each download is prepared on the site owner's own computer, so the owner hands out download codes. A code allows a set number of downloads, and Check code shows how many are left. A failed or cancelled download does not count.</p>
     <h3>Which app should I use on Android or iPhone?</h3>
     <p>On Android, YTDLnis (or Seal) from F-Droid; the Get the app tab shows how to install it step by step. Apple does not allow real YouTube downloader apps on iPhone or iPad, so use the Offline library there: its MP4 and MP3 files save to the Files app.</p>
     <h3>What is the Offline library?</h3>
@@ -377,7 +401,7 @@
   </details>
 </section>
 
-  <!-- Server side (yt-server, PO-token provider, cookies, the downloads switch): README.md → Option 6 → j. -->
+  <!-- Server side (download codes, the home download computer, the downloads switch): README.md → Option 6 → n and the admin YouTube page. -->
 
   <div class="tabs" id="ytTabs" role="tablist" aria-label="YouTube Downloader">
     <button type="button" class="tab-btn active" data-tab="download" id="tab-download" role="tab" aria-selected="true" aria-controls="pane-download">📥 Download</button>
@@ -388,7 +412,7 @@
   <!-- ═══ Tab 1: Download (the server tool) ═══ -->
   <div class="tab-pane yt-pane active" id="pane-download" role="tabpanel" aria-labelledby="tab-download" tabindex="0">
 
-  <!-- Shown when the server is off, unreachable or degraded (pingCobaltHealth). Per-download
+  <!-- Shown when the server is off, unreachable or cannot start downloads (pingDownloadServer). Per-download
        failures show a copy of it (cloned, ids removed) under the failed download. Screen readers
        hear the card through #ytFallbackStatus, which stays in the DOM so its changes are announced. -->
   <p class="yt-sr" id="ytFallbackStatus" role="status"></p>
@@ -416,9 +440,31 @@
       </div>
     </div>
 
-    <!-- Backend status -->
+    <!-- Backend status: filled from GET status (pingDownloadServer) -->
     <div class="backend-info" id="backendInfo">
-      <b>⚡ yt-dlp server</b> — this site's own download server. MP4 up to 1080p + MP3.
+      <b>⚡ Download server</b> — files are prepared on the site owner's home computer, which can take a few minutes, and kept here for a limited time.
+    </div>
+
+    <!-- Download code: shown only when the server asks for codes (yt-download.js) -->
+    <div class="yt-code" id="dlCodeBox" hidden>
+      <div class="form-group" style="margin:0">
+        <label for="dlCode">Download code</label>
+        <div class="url-row">
+          <input type="password" id="dlCode" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="64" aria-describedby="dlCodeInfo">
+          <button type="button" class="btn btn-secondary" id="dlCodeReveal" aria-pressed="false" aria-label="Show the code">Show</button>
+          <button type="button" class="btn" id="dlCodeCheck">Check code</button>
+        </div>
+      </div>
+      <label class="yt-check"><input type="checkbox" id="dlCodeRemember"> Remember on this device</label>
+      <p class="yt-code-info" id="dlCodeInfo" role="status" aria-live="polite"></p>
+      <div class="yt-fb compact" id="dlCodeNotice" hidden>
+        <strong class="yt-fb-title">Ask the site owner for a download code.</strong>
+        <p class="yt-fb-text">Downloads from this server need a code. Without one you can still get a free app for your device or download ready-made videos from the offline library.</p>
+        <div class="yt-fb-actions">
+          <a class="btn btn-primary" href="#app">📱 Get the app</a>
+          <a class="btn btn-secondary" href="#library">📚 Offline library</a>
+        </div>
+      </div>
     </div>
 
     <!-- URL input -->
@@ -676,23 +722,25 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="yt-command.js?v=20261201"></script>
-<script src="yt-tabs.js?v=20261201"></script>
-<script src="yt-library.js?v=20261201"></script>
+<script src="yt-command.js?v=20261202"></script>
+<script src="yt-tabs.js?v=20261202"></script>
+<script src="yt-library.js?v=20261202"></script>
+<script src="yt-download.js?v=20261202"></script>
 <script>
   initThemeToggle('themeToggle');
 
   /* ══════════════════════════════════════════
      CONSTANTS & DEFAULTS
   ══════════════════════════════════════════ */
-  // After deploy, nginx proxies /yt-api/ → cobalt (port 9000).
-  // In local dev (localhost/127.0.0.1) point directly to port 9000.
+  // nginx maps /yt-api/ to the backend's /api/yt/ routes. In local dev (localhost/127.0.0.1)
+  // the page talks to the local backend directly.
   const IS_LOCAL_DEV  = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  const DEFAULT_LOCAL = IS_LOCAL_DEV ? 'http://localhost:9000/' : (location.origin + '/yt-api/');
-  const LS_LOCAL      = 'yt-local-url';
+  const DEFAULT_LOCAL = IS_LOCAL_DEV ? otApiBase() + '/api/yt/' : (location.origin + '/yt-api/');
+  // The saved override of the API base. Values under the old key 'yt-local-url' pointed at the
+  // old one-shot yt-server API, which the queue API does not speak: they are ignored and removed.
+  const LS_LOCAL      = 'yt-api-base';
+  try { localStorage.removeItem('yt-local-url'); } catch (e) { /* storage blocked */ }
   const LS_API_KEY    = 'yt-api-key';
-
-  const LOCAL_INFO = "<b>⚡ yt-dlp server</b> — this site's own download server. MP4 up to 1080p + MP3.";
 
   /* ══════════════════════════════════════════
      STATE
@@ -715,44 +763,30 @@
   const videoQualityGroup = document.getElementById('videoQualityGroup');
   const audioBitrateGroup = document.getElementById('audioBitrateGroup');
 
-  /* ══════════════════════════════════════════
-     INIT — restore saved settings
-  ══════════════════════════════════════════ */
-  (function init() {
-    try { localUrlInput.value = localStorage.getItem(LS_LOCAL) || DEFAULT_LOCAL; } catch(e) { localUrlInput.value = DEFAULT_LOCAL; }
-    try { const savedKey = localStorage.getItem(LS_API_KEY) || ''; if (savedKey) ytApiKeyInput.value = savedKey; } catch(e) {}
-    pingCobaltHealth();
-  })();
-
-  /* ══════════════════════════════════════════
-     FORMAT MODE TOGGLE
-  ══════════════════════════════════════════ */
-  document.querySelectorAll('.mode-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentMode = btn.dataset.mode;
-      videoQualityGroup.style.display = currentMode === 'video' ? '' : 'none';
-      audioBitrateGroup.style.display = currentMode === 'audio' ? '' : 'none';
-    });
-  });
+  function serverBase() {
+    let v = DEFAULT_LOCAL; try { v = localStorage.getItem(LS_LOCAL) || DEFAULT_LOCAL; } catch (e) { v = DEFAULT_LOCAL; }
+    return v;
+  }
 
   /* ══════════════════════════════════════════
      FALLBACK CARD — the server cannot download right now
-     serverState: 'ok' | 'degraded' | 'off' | 'down'. 'off' hides the download form (the operator
-     switched server downloads off; nginx answers every /yt-api/ request with 503 server_off).
-     'down' and 'degraded' keep the form and show the card in compact form above it. The tab is
-     never switched automatically: a jumping tab confuses keyboard and screen-reader users.
+     serverState: 'ok' | 'worker_offline' | 'engine_down' | 'off' | 'down'. 'off' hides the
+     download form (the operator switched server downloads off; nginx answers every /yt-api/
+     request with 503 server_off). The others keep the form — a file that is already prepared
+     still downloads — and show the card in compact form above it. The tab is never switched
+     automatically: a jumping tab confuses keyboard and screen-reader users.
   ══════════════════════════════════════════ */
   const FALLBACK_TEXT = {
-    off:      ['Server downloads are switched off right now.',
-               'You can still save videos: get a free app for your device, or download ready-made videos from the offline library.'],
-    down:     ['The download server isn\'t answering.',
-               'Downloads here may not work right now. An app on your own device or the offline library works without our server.'],
-    degraded: ['Downloads from our server may fail right now.',
-               'YouTube sometimes blocks servers. An app on your own device downloads over your own connection, or try the offline library.'],
-    failed:   ['This download didn\'t work from our server.',
-               'An app on your own device downloads over your own connection, which YouTube rarely blocks. Or try the offline library.'],
+    off:            ['Server downloads are switched off right now.',
+                     'You can still save videos: get a free app for your device, or download ready-made videos from the offline library.'],
+    down:           ['The download server isn\'t answering.',
+                     'Downloads here may not work right now. An app on your own device or the offline library works without our server.'],
+    worker_offline: ['The home downloader is offline right now.',
+                     'New downloads start once the site owner\'s computer is back online. Meanwhile an app on your own device or the offline library works without it.'],
+    engine_down:    ['The download engine is not working right now.',
+                     'New downloads may fail until the site owner fixes it. An app on your own device or the offline library works without our server.'],
+    failed:         ['This download didn\'t work from our server.',
+                     'An app on your own device downloads over your own connection. Or try the offline library.'],
   };
   const fallbackEl = document.getElementById('ytFallback');
   const fallbackStatus = document.getElementById('ytFallbackStatus');
@@ -761,7 +795,7 @@
     const t = FALLBACK_TEXT[state];
     document.getElementById('dlMainCard').hidden = state === 'off';
     document.getElementById('dlAdvCard').hidden = state === 'off';
-    if (state === 'off') apiKeyCard.style.display = 'none';
+    if (state === 'off') { apiKeyCard.style.display = 'none'; resultsArea.textContent = ''; }
     if (!t) { fallbackEl.hidden = true; fallbackStatus.textContent = ''; return; }
     fallbackEl.classList.toggle('compact', state !== 'off');
     document.getElementById('ytFallbackTitle').textContent = t[0];
@@ -787,54 +821,86 @@
     fallbackStatus.textContent = FALLBACK_TEXT.failed[0] + ' ' + FALLBACK_TEXT.failed[1];
   }
 
-  // Failures an app or the library can route around: the server is off, full or rate-limited,
-  // a gateway error, or YouTube's bot check / block reported by yt-dlp.
-  const FALLBACK_CODES = new Set(['rate_limit', 'server_busy', 'server_off']);
-  const YT_BLOCK_RE = /sign in to confirm|not a bot|HTTP Error 403|HTTP Error 429|cookies/i;
+  /* ══════════════════════════════════════════
+     DOWNLOAD CLIENT (yt-download.js): code box, jobs, polling
+  ══════════════════════════════════════════ */
+  const dl = YtDownload.createPage({
+    base: serverBase(),
+    els: {
+      codeBox:      document.getElementById('dlCodeBox'),
+      codeInput:    document.getElementById('dlCode'),
+      codeReveal:   document.getElementById('dlCodeReveal'),
+      codeCheck:    document.getElementById('dlCodeCheck'),
+      codeRemember: document.getElementById('dlCodeRemember'),
+      codeInfo:     document.getElementById('dlCodeInfo'),
+      codeNotice:   document.getElementById('dlCodeNotice'),
+    },
+    onFallback: showFailureFallback,
+  });
+
+  function formatOptions() {
+    return {
+      mode:    currentMode,
+      quality: document.getElementById('videoQuality').value,
+      bitrate: document.getElementById('audioBitrate').value,
+    };
+  }
 
   /* ══════════════════════════════════════════
-     SERVER HEALTH CHECK
-     yt-server GET / returns { cobalt: { version }, ok, ytdlp, ffmpeg, pot, cookies }
+     INIT — restore saved settings
   ══════════════════════════════════════════ */
-  function pingCobaltHealth() {
-    let _lsLocal = DEFAULT_LOCAL; try { _lsLocal = localStorage.getItem(LS_LOCAL) || DEFAULT_LOCAL; } catch(e) {}
-    const base = _lsLocal.replace(/\/$/, '');
-    fetch(base + '/', {
-      headers: { 'Accept': 'application/json' },
-      signal: AbortSignal.timeout(4000),
-    })
-      .then(async r => {
-        if (r.ok) return r.json();
-        const err = new Error('HTTP ' + r.status);
-        try { err.code = ((await r.json()).error || {}).code || ''; } catch (_) { err.code = ''; }
-        throw err;
-      })
-      .then(d => {
-        const version = d.cobalt?.version || d.ytdlp || 'unknown';
-        // A down PO-token provider or a missing/expired cookie file is the usual reason YouTube
-        // answers this server with a bot check. Visitors get one plain line; the cause is the
-        // operator's to read (/health on the server, README Option 6 → j), not shown here.
-        const degraded = d.ok === false || d.pot === false || d.cookies === 'file:expired' || d.cookies === 'file:missing';
-        const troubleHtml = degraded
-          ? ' <span style="color:var(--warning)">⚠ The download server is having trouble — try the App or Library tab.</span>'
-          : '';
-        backendInfoEl.innerHTML = LOCAL_INFO +
-          ` <span style="color:var(--success)">✓ running (v${escHtml(version)})</span>` + troubleHtml;
-        setServerState(degraded ? 'degraded' : 'ok');
-      })
-      .catch(e => {
-        if (e && e.code === 'server_off') {
-          backendInfoEl.innerHTML = LOCAL_INFO + ' <span style="color:var(--warning)">⏸ switched off by the operator</span>';
-          setServerState('off');
-          return;
-        }
-        const hintHtml = IS_LOCAL_DEV
-          ? 'Start yt-server on port 9000 — see deploy docs.'
-          : 'try the App or Library tab.';
-        backendInfoEl.innerHTML = LOCAL_INFO +
-          ` <span style="color:var(--danger)">✗ not reachable — ${hintHtml}</span>`;
-        setServerState('down');
-      });
+  (function init() {
+    localUrlInput.value = serverBase();
+    try { const savedKey = localStorage.getItem(LS_API_KEY) || ''; if (savedKey) ytApiKeyInput.value = savedKey; } catch(e) {}
+    pingDownloadServer();
+    dl.resume(resultsArea);
+  })();
+
+  /* ══════════════════════════════════════════
+     FORMAT MODE TOGGLE
+  ══════════════════════════════════════════ */
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentMode = btn.dataset.mode;
+      videoQualityGroup.style.display = currentMode === 'video' ? '' : 'none';
+      audioBitrateGroup.style.display = currentMode === 'audio' ? '' : 'none';
+    });
+  });
+
+  /* ══════════════════════════════════════════
+     SERVER STATUS — GET status: availability, whether codes are needed, queue length
+  ══════════════════════════════════════════ */
+  const INFO_TITLE = '⚡ Download server';
+  const INFO_TEXT  = ' — files are prepared on the site owner\'s home computer, which can take a few minutes, and kept here for a limited time. ';
+
+  function setBackendInfo(tone, text) {
+    backendInfoEl.textContent = '';
+    const b = document.createElement('b');
+    b.textContent = INFO_TITLE;
+    const s = document.createElement('span');
+    s.style.color = 'var(--' + tone + ')';
+    s.textContent = text;
+    backendInfoEl.append(b, INFO_TEXT, s);
+  }
+
+  async function pingDownloadServer() {
+    const r = await dl.probe();
+    const d = r.data || {};
+    if (r.state === 'ok') {
+      const q = d.queue && Number.isInteger(d.queue.length) ? d.queue.length : 0;
+      setBackendInfo('success', '✓ ready' + (q ? ' · ' + q + ' waiting in the queue' : ''));
+    } else if (r.state === 'worker_offline') {
+      setBackendInfo('warning', '⚠ the home download computer is offline — new downloads cannot start right now.');
+    } else if (r.state === 'engine_down') {
+      setBackendInfo('warning', '⚠ the download engine is having trouble.');
+    } else if (r.state === 'off') {
+      setBackendInfo('warning', '⏸ switched off by the operator');
+    } else {
+      setBackendInfo('danger', IS_LOCAL_DEV ? '✗ not reachable — start the backend on port 3001.' : '✗ not reachable — try the App or Library tab.');
+    }
+    setServerState(r.state);
   }
 
   /* ══════════════════════════════════════════
@@ -842,13 +908,14 @@
   ══════════════════════════════════════════ */
   document.getElementById('saveLocalBtn').addEventListener('click', () => {
     const v = localUrlInput.value.trim();
-    if (v) { try { localStorage.setItem(LS_LOCAL, v); } catch(e) {} showToast('Server URL saved'); pingCobaltHealth(); }
+    if (v) { try { localStorage.setItem(LS_LOCAL, v); } catch(e) {} dl.setBase(v); showToast('Server URL saved'); pingDownloadServer(); }
   });
   document.getElementById('resetLocalBtn').addEventListener('click', () => {
     localUrlInput.value = DEFAULT_LOCAL;
-    localStorage.removeItem(LS_LOCAL);
+    try { localStorage.removeItem(LS_LOCAL); } catch (e) { /* nothing saved */ }
+    dl.setBase(DEFAULT_LOCAL);
     showToast('Reset to default');
-    pingCobaltHealth();
+    pingDownloadServer();
   });
   saveKeyBtn.addEventListener('click', () => {
     const k = ytApiKeyInput.value.trim();
@@ -934,37 +1001,26 @@
     } catch { /* use defaults */ }
 
     resultsArea.innerHTML = `
-      <div class="card">
+      <div class="card" id="singleCard">
         <div class="video-info" id="singleInfo">
           <img src="${escHtml(thumbnail)}" alt="" loading="lazy" onerror="this.style.display='none'">
           <div class="video-info-text">
             <div class="video-info-title">${escHtml(title)}</div>
-            <div class="video-info-meta" id="singleMeta">Ready to download</div>
+            <div class="video-info-meta" id="singleMeta">Press Download: the file is prepared first, which can take a few minutes.</div>
           </div>
         </div>
         <div style="margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
           <button class="btn btn-primary" id="dlSingleBtn">⬇️ Download</button>
-          <span id="dlSingleStatus"></span>
         </div>
       </div>
     `;
 
+    const card = document.getElementById('singleCard');
     document.getElementById('dlSingleBtn').addEventListener('click', async () => {
-      const btn    = document.getElementById('dlSingleBtn');
-      const status = document.getElementById('dlSingleStatus');
+      const btn = document.getElementById('dlSingleBtn');
       btn.disabled = true;
-      status.innerHTML = renderSpinnerInline('Requesting download…');
-      try {
-        const result = await localFetch(url);
-        status.innerHTML = '';
-        btn.disabled = false;
-        triggerDownload(result.url, result.filename);
-        document.getElementById('singleMeta').textContent = '✅ Download started!';
-      } catch (e) {
-        status.innerHTML = `<span class="status-badge error">❌ ${escHtml(e.message)}</span>`;
-        btn.disabled = false;
-        if (e.fallback) showFailureFallback(status.parentElement);
-      }
+      try { await dl.startSingle(card, url, formatOptions()); }
+      finally { btn.disabled = false; }
     });
   }
 
@@ -1031,8 +1087,9 @@
           </div>
           <div style="margin-top:.75rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
             <button class="btn btn-primary" id="dlPlaylistBtn">⬇️ Download Selected</button>
-            <span style="font-size:.8rem;color:var(--text-muted)">Downloads one file at a time — allow each browser prompt</span>
+            <span style="font-size:.8rem;color:var(--text-muted)">Each video is prepared and downloaded one after another, using one download each — keep this page open and allow each browser prompt</span>
           </div>
+          <p class="yt-job-note" id="plMessage" role="status" hidden></p>
         </div>
       </div>
     `;
@@ -1058,14 +1115,27 @@
     if (el) el.textContent = ` · ${n} selected`;
   }
 
+  // Stop the whole playlist on these: every later item would fail the same way.
+  const PLAYLIST_STOP = new Set(['code_required', 'missing_code', 'invalid_code', 'code_disabled', 'code_expired',
+    'code_exhausted', 'code_locked', 'server_off', 'worker_offline', 'engine_down', 'not_configured', 'rate_limit']);
+
   async function startPlaylistDownload() {
     if (isDownloading) return;
     const indices = [...document.querySelectorAll('.pl-check')]
       .map((c, i) => c.checked ? i : -1).filter(i => i >= 0);
     if (!indices.length) { showToast('No items selected'); return; }
 
-    isDownloading = true;
     const dlBtn     = document.getElementById('dlPlaylistBtn');
+    const msgEl     = document.getElementById('plMessage');
+    msgEl.hidden = true;
+    if (dl.needsCode()) {
+      msgEl.textContent = YtDownload.errorText('code_required');
+      msgEl.hidden = false;
+      document.getElementById('dlCode').focus();
+      return;
+    }
+
+    isDownloading = true;
     const progWrap  = document.getElementById('plProgress');
     const progBar   = document.getElementById('plProgressBar');
     const progText  = document.getElementById('plProgressText');
@@ -1074,7 +1144,7 @@
     dlBtn.disabled = true;
     progWrap.style.display = '';
 
-    let done = 0, failed = 0, offerFallback = false;
+    let done = 0, failed = 0, offerFallback = false, left = null, stopCode = '';
     for (const idx of indices) {
       const item     = playlistItems[idx];
       const statusEl = document.getElementById(`plStatus_${idx}`);
@@ -1085,130 +1155,38 @@
       progCount.textContent = `${done + failed + 1} / ${indices.length}`;
       progBar.style.width   = `${Math.round((done + failed) / indices.length * 100)}%`;
 
-      try {
-        const result = await localFetch(item.url);
-        triggerDownload(result.url, result.filename);
+      const r = await dl.runQuiet(item.url, formatOptions(), (text, kind) => {
+        statusEl.className = 'pl-status ' + kind;
+        statusEl.textContent = text;
+      });
+      if (Number.isInteger(r.remaining)) left = r.remaining;
+      if (r.ok) {
+        triggerDownload(r.href, r.job.filename);
         statusEl.className   = 'pl-status done';
         statusEl.textContent = '✅';
+        statusEl.title = '';
         done++;
-      } catch (e) {
+      } else {
         statusEl.className   = 'pl-status err';
         statusEl.textContent = '❌';
+        statusEl.title = YtDownload.errorText(r.error);
         failed++;
-        if (e.fallback) offerFallback = true;
+        if (YtDownload.FALLBACK_CODES.has(r.error)) offerFallback = true;
+        if (PLAYLIST_STOP.has(r.error)) { stopCode = r.error; break; }
       }
-
-      // Polite pause between requests
-      await sleep(900);
     }
 
     progBar.style.width   = '100%';
-    progText.textContent  = `Finished — ${done} downloaded, ${failed} failed`;
+    progText.textContent  = `Finished — ${done} downloaded, ${failed} failed` +
+      (dl.status().codesRequired ? ` · ${done} used` + (left !== null ? `, ${left} left` : '') : '');
     progCount.textContent = '';
+    if (stopCode) {
+      msgEl.textContent = 'Stopped: ' + YtDownload.errorText(stopCode);
+      msgEl.hidden = false;
+    }
     dlBtn.disabled = false;
     isDownloading  = false;
     if (failed > 0 && offerFallback) showFailureFallback(dlBtn.parentElement);
-  }
-
-  /* Short error codes from yt-server → something a visitor can act on. */
-  const ERR_TEXT = {
-    rate_limit:       'Too many downloads from your connection — wait a few minutes and try again.',
-    server_busy:      'The server is already downloading as much as it can — try again in a moment.',
-    unsupported_host: 'Only YouTube links are supported.',
-    invalid_url:      'That does not look like a valid URL.',
-    unsupported_url:  'Only single YouTube video links are supported (not playlists, channels or searches).',
-    invalid_option:   'That quality or format option is not supported — reload the page and try again.',
-    missing_url:      'Please enter a YouTube URL.',
-    server_off:       'Downloads from our server are switched off right now — use the App or Library tab instead.',
-  };
-
-  /* An Error whose .fallback flag makes the caller offer the App / Library card. */
-  function dlError(message, fallback) {
-    const e = new Error(message);
-    e.fallback = !!fallback;
-    return e;
-  }
-
-  /* ══════════════════════════════════════════
-     LOCAL FETCH (cobalt protocol)
-     Docs: https://github.com/imputnet/cobalt
-     API: POST {base}/  → { status, url, filename }
-  ══════════════════════════════════════════ */
-  async function localFetch(url) {
-    let _ls2 = DEFAULT_LOCAL; try { _ls2 = localStorage.getItem(LS_LOCAL) || DEFAULT_LOCAL; } catch(e) {}
-    const base    = _ls2.replace(/\/$/, '');
-    const quality = document.getElementById('videoQuality').value;
-    const bitrate = document.getElementById('audioBitrate').value;
-
-    const body = { url };
-    if (currentMode === 'audio') {
-      body.downloadMode = 'audio';
-      body.audioFormat  = 'mp3';
-      body.audioBitrate = bitrate;
-    } else {
-      body.downloadMode  = 'auto';
-      body.videoQuality  = quality;
-      body.filenameStyle = 'pretty';
-    }
-
-    let res;
-    try {
-      res = await fetch(base + '/', {
-        method: 'POST',
-        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-    } catch (e) {
-      // Network failure: the server could not be reached at all.
-      throw dlError(e.message || 'The download server could not be reached.', true);
-    }
-
-    if (!res.ok) {
-      const txt = await res.text().catch(() => res.statusText);
-      // The abuse guards answer 429/503 with a JSON error code from a server that is
-      // perfectly healthy, and nginx answers 503 server_off while the operator has
-      // switched downloads off. Check for those FIRST — otherwise they fall into the
-      // 503 branch below and are reported as "Download server not reachable", and 429 shows the
-      // raw JSON body.
-      let guardCode = '';
-      try { guardCode = (JSON.parse(txt).error || {}).code || ''; } catch (_) {}
-      if (ERR_TEXT[guardCode]) throw dlError(ERR_TEXT[guardCode], FALLBACK_CODES.has(guardCode) || res.status >= 500);
-      if (res.status === 404 || res.status === 502 || res.status === 503) {
-        throw dlError(
-          `The download server is having trouble (HTTP ${res.status}) — try the App or Library tab.`,
-          true
-        );
-      }
-      throw dlError(`Server error ${res.status}: ${txt.slice(0, 120)}`, res.status >= 500);
-    }
-
-    const data = await res.json();
-    if (data.status === 'error') {
-      const code = data.error?.code || data.error || 'unknown';
-      // yt-server returns short codes; anything unmapped (a raw yt-dlp line, e.g. the
-      // bot-check message) is shown as-is, which is usually the most useful text there is.
-      throw dlError(ERR_TEXT[code] || code, FALLBACK_CODES.has(code) || YT_BLOCK_RE.test(String(code)));
-    }
-
-    if (data.status === 'picker') {
-      const picked = data.picker?.find(p => p.type === 'video') || data.picker?.[0];
-      if (!picked) throw new Error('No downloadable stream found');
-      return { url: resolveStreamUrl(picked.url, base), filename: data.filename || picked.filename || 'download' };
-    }
-
-    if (data.status === 'tunnel' || data.status === 'redirect') {
-      return { url: resolveStreamUrl(data.url, base), filename: data.filename || 'download' };
-    }
-
-    throw new Error('Unexpected response: ' + JSON.stringify(data).slice(0, 100));
-  }
-
-  // Resolve a stream URL that may be relative (/tunnel?... from cobalt via nginx)
-  // or absolute (https://... from cobalt with API_URL configured).
-  function resolveStreamUrl(streamUrl, base) {
-    if (!streamUrl) return streamUrl;
-    if (streamUrl.startsWith('http://') || streamUrl.startsWith('https://')) return streamUrl;
-    return base + streamUrl;
   }
 
   /* ══════════════════════════════════════════

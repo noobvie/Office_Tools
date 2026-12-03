@@ -156,9 +156,10 @@ const upload = multer({
 // ── Middleware ────────────────────────────────────────────────
 app.use(cors({ origin: CORS_ORIGINS, methods: ['GET','POST','DELETE'], allowedHeaders: ['Content-Type'] }));
 // The temp-inbox ingest route parses its own (larger) body after checking its secret; the
-// speed-test upload is a raw stream the handler counts, never a body to parse.
+// speed-test upload is a raw stream the handler counts, never a body to parse; a YouTube worker
+// chunk is raw bytes the handler reads with its own bound.
 const _jsonDefault = express.json();
-const _JSON_SKIP = new Set(['/api/email/inbox/ingest', '/api/speed/up']);
+const _JSON_SKIP = new Set(['/api/email/inbox/ingest', '/api/speed/up', '/api/yt/worker/chunk']);
 app.use((req, res, next) => (_JSON_SKIP.has(req.path) ? next() : _jsonDefault(req, res, next)));
 // Tool states (lib/tool-state.js): every endpoint of a tool that is not live answers here
 // (lib/tool-state-routes.js), and nginx sends such a tool's page to /internal/tool-page/.
@@ -185,6 +186,8 @@ app.get('/api/captcha', _captchaRL.middleware, (_req, res) => {
 app.use(require('./routes/reviews-mount').mountReviews({ db, toolState: _toolState, env: process.env }));
 // The donate page's active wallet, chosen in the admin Settings page.
 app.use(require('./routes/donate-public').makeDonatePublicRoutes({ db }));
+// YouTube server downloads: codes, job queue, home-worker routes, file cache (routes/yt-mount.js).
+app.use(require('./routes/yt-mount').mountYt({ db, env: process.env }));
 // → null when solved, else the 400 body to send.
 function _captchaFail(body) {
   const r = _captcha.verify(body?.ans, body?.ctoken);

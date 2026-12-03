@@ -107,13 +107,34 @@ describe('schema migrations', () => {
     const db = new DatabaseSync(':memory:');
     assert.equal(schema.migrate(db, schema.MIGRATIONS.slice(0, 6)), 6);
     db.prepare("INSERT INTO login_failures (ip, rate_key, ts) VALUES ('203.0.113.1', '203.0.113.1', 5)").run();
-    assert.equal(schema.migrate(db), 7);
+    assert.equal(schema.migrate(db, schema.MIGRATIONS.slice(0, 7)), 7);
     assert.deepEqual(columns(db, 'share_takedowns'), ['kind', 'code', 'ts']);
     assert.deepEqual(columns(db, 'login_failures'), ['ip', 'rate_key', 'ts', 'cleared']);
     assert.equal(db.prepare('SELECT cleared FROM login_failures').get().cleared, 0, 'an old row still counts toward a lock');
     db.prepare("INSERT INTO share_takedowns (kind, code, ts) VALUES ('short', 'promo2026', 1)").run();
     db.prepare("INSERT INTO share_takedowns (kind, code, ts) VALUES ('paste', 'promo2026', 1)").run();
     assert.throws(() => db.prepare("INSERT INTO share_takedowns (kind, code, ts) VALUES ('short', 'promo2026', 2)").run(), /UNIQUE|PRIMARY/);
+    db.close();
+  });
+
+  test('migration 8 adds the YouTube tables with their constraints', () => {
+    const db = new DatabaseSync(':memory:');
+    assert.equal(schema.migrate(db, schema.MIGRATIONS.slice(0, 7)), 7);
+    assert.equal(schema.migrate(db), 8);
+    assert.deepEqual(columns(db, 'yt_codes'), ['id', 'code_hash', 'hint', 'label', 'total', 'used', 'enabled', 'expires', 'created', 'last_used']);
+    assert.deepEqual(columns(db, 'yt_jobs'), ['id', 'code_id', 'who_key', 'video_id', 'spec_json', 'cache_key', 'state', 'engine', 'lease',
+      'attempts', 'claimed_at', 'heartbeat_at', 'phase', 'progress', 'upload_json', 'title', 'ext', 'size', 'error_code', 'error_msg',
+      'charged', 'refunded', 'created', 'updated', 'expires']);
+    assert.deepEqual(columns(db, 'yt_cache'), ['key', 'video_id', 'spec_json', 'ext', 'size', 'title', 'created', 'last_used', 'hits', 'pinned_until']);
+    assert.deepEqual(columns(db, 'yt_worker'), ['id', 'key_hash', 'rotated', 'last_seen', 'info_json', 'last_ip']);
+    const code = (hash, total) => db.prepare('INSERT INTO yt_codes (code_hash, hint, total, created) VALUES (?, ?, ?, 1)').run(hash, 'ABCD', total);
+    code('h1', 5);
+    assert.throws(() => code('h1', 5), /UNIQUE/);
+    assert.throws(() => code('h2', 0), /CHECK/);
+    assert.throws(() => code('h3', 10001), /CHECK/);
+    assert.throws(() => db.prepare('UPDATE yt_codes SET used = -1').run(), /CHECK/);
+    db.prepare('INSERT INTO yt_worker (id) VALUES (1)').run();
+    assert.throws(() => db.prepare('INSERT INTO yt_worker (id) VALUES (2)').run(), /CHECK/);
     db.close();
   });
 
@@ -190,8 +211,8 @@ describe('schema migrations', () => {
 
   test('a database newer than the code is left alone', () => {
     const db = new DatabaseSync(':memory:');
-    db.exec('PRAGMA user_version = 9');
-    assert.equal(schema.migrate(db), 9);
+    db.exec('PRAGMA user_version = 99');
+    assert.equal(schema.migrate(db), 99);
     assert.deepEqual(tables(db), []);
     db.close();
   });
