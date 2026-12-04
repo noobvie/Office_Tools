@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>Text Redactor — Hide Emails, Phones, Card Numbers &amp; Names in Text | Office Tools</title>
+  <meta name="description" content="Redact personal data from text before you share it: emails, phone numbers, card numbers (Luhn-checked), IBANs, IP addresses, URLs, API keys and your own list of names or words. Runs locally.">
+  <meta name="keywords" content="text redactor, redact text online, remove personal information, anonymize text, mask email addresses, hide phone numbers, redact credit card numbers, pii remover, sanitize logs, redact names">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="Text Redactor — Office Tools">
+  <meta property="og:description" content="Redact personal data from text before you share it: emails, phone numbers, card numbers (Luhn-checked), IBANs, IP addresses, URLs, API keys and your own list of names or words. Runs locally.">
+  <meta property="og:url" content="https://tools.grin.money/tools/text-redactor/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Text Redactor — Office Tools">
+  <meta name="twitter:description" content="Redact personal data from text before you share it: emails, phone numbers, card numbers (Luhn-checked), IBANs, IP addresses, URLs, API keys and your own list of names or words. Runs locally.">
+  <link rel="canonical" href="https://tools.grin.money/tools/text-redactor/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Text Redactor","description":"Redact personal data from text before you share it: emails, phone numbers, card numbers (Luhn-checked), IBANs, IP addresses, URLs, API keys and your own list of names or words. Runs locally.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/text-redactor/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .ta { width: 100%; box-sizing: border-box; min-height: 190px; resize: vertical; font-family: 'Courier New', monospace; font-size: .88rem; line-height: 1.55; background: var(--bg-secondary); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem; outline: none; }
+    .ta:focus { border-color: var(--primary); }
+    .ta.small { min-height: 70px; }
+    .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin: .8rem 0 .35rem; }
+    .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .35rem .9rem; font-size: .86rem; }
+    .kinds label { display: inline-flex; gap: .35rem; align-items: center; cursor: pointer; }
+    .kinds .n { margin-left: auto; font-size: .76rem; color: var(--text-muted); }
+    .preview { font-family: 'Courier New', monospace; font-size: .86rem; line-height: 1.6; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem; white-space: pre-wrap; word-break: break-word; max-height: 340px; overflow: auto; }
+    .preview .rd { background: var(--danger-dim); color: var(--danger); border-radius: 3px; padding: 0 .15rem; font-weight: 700; }
+    .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin-top: .7rem; }
+    .muted { font-size: .84rem; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">Text Redactor</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>⬛ Text Redactor</h1>
+    <p>Strip personal data out of text, logs or chat exports before you paste them anywhere.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p>Before you paste a support log into a ticket, a chat transcript into an AI assistant or an email thread into a report, run it through the <strong>Text Redactor</strong>. It finds <strong>emails, phone numbers, payment card numbers</strong> (checked with the Luhn algorithm, so random digit runs are left alone), <strong>IBANs</strong> (mod-97 checked), <strong>IPv4/IPv6 addresses, URLs, API keys and tokens</strong>, plus any names or words you list.</p>
+    <p>Pick how matches are replaced: solid blocks, a <code>[REDACTED]</code> tag, a type label such as <code>[EMAIL]</code>, consistent placeholders (<code>[EMAIL-1]</code>, <code>[EMAIL-2]</code>…) that keep a conversation readable, or partial masking (<code>j***@example.com</code>). Pattern matching cannot catch everything, such as a name you didn't list or an address written in words, so read the result before you share it. Nothing leaves your browser.</p>
+  </section>
+
+<div class="card">
+    <label class="field-label" for="src">Text to redact</label>
+    <textarea id="src" class="ta" spellcheck="false">Hi team, customer Jane Doe (jane.doe@acme-corp.com, +1 415-555-0132) paid with card 4111 1111 1111 1111.
+Refund to IBAN GB82 WEST 1234 5698 7654 32. Login came from 203.0.113.42.
+Use key sk_live_51HxQwErTyUiOpAsDfGhJkL for the retry — see https://dashboard.example.com/c/88812</textarea>
+    <label class="field-label">Find</label>
+    <div class="kinds" id="kinds"></div>
+    <label class="field-label" for="custom">Also redact these names / words (one per line or comma-separated)</label>
+    <textarea id="custom" class="ta small" spellcheck="false">Jane Doe
+Acme</textarea>
+    <div class="row">
+      <label class="muted" for="style">Replace with</label>
+      <select id="style" class="form-input" style="width:auto">
+        <option value="block">█████ blocks</option>
+        <option value="tag">[REDACTED]</option>
+        <option value="label" selected>Type label — [EMAIL]</option>
+        <option value="numbered">Numbered — [EMAIL-1], [EMAIL-2]</option>
+        <option value="partial">Partial mask — j***@example.com</option>
+      </select>
+    </div>
+  </div>
+  <div class="card">
+    <label class="field-label">Preview</label>
+    <div class="preview" id="preview"></div>
+    <div class="row">
+      <button class="btn btn-primary" id="copyBtn">📋 Copy redacted text</button>
+      <button class="btn" id="dlBtn">⬇ Download .txt</button>
+      <span class="muted" id="stat"></span>
+    </div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">text redactor</span>
+    <span class="page-tag">redact text</span>
+    <span class="page-tag">anonymize text</span>
+    <span class="page-tag">pii remover</span>
+    <span class="page-tag">mask data</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+function luhnOk(digits) {
+  let sum = 0, alt = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let d = digits.charCodeAt(i) - 48;
+    if (alt) { d *= 2; if (d > 9) d -= 9; }
+    sum += d; alt = !alt;
+  }
+  return sum % 10 === 0;
+}
+function ibanOk(raw) {
+  const s = raw.replace(/\s/g, '').toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s)) return false;
+  const r = s.slice(4) + s.slice(0, 4);
+  let rem = 0;
+  for (const ch of r) {
+    const v = /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55);
+    for (const d of v) rem = (rem * 10 + (d.charCodeAt(0) - 48)) % 97;
+  }
+  return rem === 1;
+}
+// The ipv6 regex only finds candidates; this decides. Without "::" all 8 groups must be present, which
+// also keeps clock times (10:30:00) out.
+function isIPv6(s) {
+  const dbl = s.split('::').length - 1;
+  if (dbl > 1 || !/[0-9a-f]/i.test(s)) return false;
+  const groups = s.split(':').filter(g => g !== '');
+  if (groups.some(g => g.length > 4)) return false;
+  return dbl ? groups.length <= 7 : groups.length === 8 && !/^:|:$/.test(s);
+}
+// Order matters: earlier kinds win when two matches overlap.
+const RD_KINDS = [
+  { id: 'key', label: 'API keys & tokens', tag: 'SECRET', re: /\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{10,}\b|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bxox[abpr]-[A-Za-z0-9-]{10,}\b|\bAKIA[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{35}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|\b[Bb]earer\s+[A-Za-z0-9._~+\/-]{16,}=*/g },
+  { id: 'email', label: 'Emails', tag: 'EMAIL', re: /[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}/g },
+  { id: 'url', label: 'URLs', tag: 'URL', re: /\bhttps?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)]/gi },
+  { id: 'iban', label: 'IBANs', tag: 'IBAN', re: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b/g, keep: ibanOk },
+  { id: 'card', label: 'Card numbers', tag: 'CARD', re: /\b(?:\d[ -]?){12,18}\d\b/g, keep: s => { const d = s.replace(/\D/g, ''); return d.length >= 13 && d.length <= 19 && luhnOk(d); } },
+  { id: 'ssn', label: 'US SSN', tag: 'SSN', re: /\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g },
+  { id: 'ipv4', label: 'IPv4 addresses', tag: 'IP', re: /\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b/g },
+  { id: 'ipv6', label: 'IPv6 addresses', tag: 'IP', re: /(?<![:\w])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![:\w])/gi, keep: isIPv6 },
+  { id: 'phone', label: 'Phone numbers', tag: 'PHONE', re: /(?<![\w+])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,4}(?:[\s.-]?\d{2,4}){1,4}(?!\w)/g,
+    keep: s => { const d = s.replace(/\D/g, ''); return d.length >= 7 && d.length <= 15 && !/^\d{4}-\d{2}-\d{2}$/.test(s); } },
+];
+function customRegex(list) {
+  const words = list.split(/[\n,]/).map(w => w.trim()).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!words.length) return null;
+  return new RegExp('(?<![\\p{L}\\p{N}_])(?:' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\p{L}\\p{N}_])', 'giu');
+}
+function findSpans(text, enabled, custom) {
+  const spans = [];
+  const kinds = RD_KINDS.filter(k => enabled.has(k.id));
+  const cre = customRegex(custom || '');
+  // Custom words go LAST: a listed word inside an email/URL must not win and leave the rest of it visible.
+  if (cre) kinds.push({ id: 'custom', tag: 'NAME', re: cre });
+  for (const k of kinds) {
+    k.re.lastIndex = 0;
+    let m;
+    while ((m = k.re.exec(text))) {
+      if (!m[0]) { k.re.lastIndex++; continue; }
+      if (k.keep && !k.keep(m[0])) continue;
+      const s = m.index, e = s + m[0].length;
+      if (spans.some(p => s < p.e && e > p.s)) continue;
+      spans.push({ s, e, kind: k.id, tag: k.tag, text: m[0] });
+    }
+  }
+  return spans.sort((a, b) => a.s - b.s);
+}
+function partialMask(t, kind) {
+  if (kind === 'email') { const [u, d] = t.split('@'); return u[0] + '***@' + d; }
+  if (kind === 'card' || kind === 'iban' || kind === 'phone') { return t.replace(/[A-Za-z0-9]/g, (c, i) => (t.slice(i).replace(/[^A-Za-z0-9]/g, '').length <= 4 ? c : '•')); }
+  if (t.length <= 4) return '•'.repeat(t.length);
+  return t.slice(0, 2) + '•'.repeat(Math.max(3, t.length - 4)) + t.slice(-2);
+}
+function redact(text, spans, style) {
+  const numbering = new Map(), perTag = {};
+  let out = '', last = 0;
+  const pieces = [];
+  for (const sp of spans) {
+    let rep;
+    if (style === 'block') rep = '█'.repeat(Math.min(Math.max(sp.text.length, 3), 40));
+    else if (style === 'tag') rep = '[REDACTED]';
+    else if (style === 'label') rep = '[' + sp.tag + ']';
+    else if (style === 'numbered') {
+      const key = sp.tag + '|' + sp.text.toLowerCase().replace(/\s+/g, ' ');
+      if (!numbering.has(key)) { perTag[sp.tag] = (perTag[sp.tag] || 0) + 1; numbering.set(key, '[' + sp.tag + '-' + perTag[sp.tag] + ']'); }
+      rep = numbering.get(key);
+    } else rep = partialMask(sp.text, sp.kind);
+    pieces.push({ before: text.slice(last, sp.s), rep });
+    out += text.slice(last, sp.s) + rep; last = sp.e;
+  }
+  return { text: out + text.slice(last), pieces, tail: text.slice(last) };
+}
+
+const $ = id => document.getElementById(id);
+$('kinds').innerHTML = RD_KINDS.map(k => '<label><input type="checkbox" data-k="' + escHtml(k.id) + '" checked> ' + escHtml(k.label) + ' <span class="n" data-n="' + escHtml(k.id) + '"></span></label>').join('') +
+  '<label>Custom words <span class="n" data-n="custom"></span></label>';
+let result = '';
+function run() {
+  const enabled = new Set([...document.querySelectorAll('[data-k]:checked')].map(c => c.dataset.k));
+  const spans = findSpans($('src').value, enabled, $('custom').value);
+  const r = redact($('src').value, spans, $('style').value);
+  result = r.text;
+  $('preview').innerHTML = r.pieces.map(p => escHtml(p.before) + '<span class="rd">' + escHtml(p.rep) + '</span>').join('') + escHtml(r.tail);
+  const counts = {};
+  spans.forEach(s => { counts[s.kind] = (counts[s.kind] || 0) + 1; });
+  document.querySelectorAll('[data-n]').forEach(el => { const n = counts[el.dataset.n]; el.textContent = n ? String(n) : ''; });
+  $('stat').textContent = spans.length + ' item' + (spans.length === 1 ? '' : 's') + ' redacted';
+}
+['src', 'custom', 'style', 'kinds'].forEach(id => { $(id).addEventListener('input', run); $(id).addEventListener('change', run); });
+$('copyBtn').addEventListener('click', () => copyText(result, $('copyBtn')));
+$('dlBtn').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([result], { type: 'text/plain' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'redacted.txt'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+});
+run();
+</script>
+</body>
+</html>

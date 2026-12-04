@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>CSV Cleaner &amp; Viewer — Remove Duplicates, Trim, Filter, Sort CSV Online | Office Tools</title>
+  <meta name="description" content="Open a CSV or TSV as a table, then clean it: trim spaces, drop empty rows and columns, remove duplicates by any column, filter, sort and pick columns. See per-column stats and export clean CSV or JSON. Runs locally.">
+  <meta name="keywords" content="csv cleaner, clean csv online, remove duplicates csv, csv viewer, csv editor online, trim csv, filter csv, sort csv, csv deduplicate, remove empty rows csv, csv column stats">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="CSV Cleaner &amp; Viewer — Office Tools">
+  <meta property="og:description" content="Open a CSV or TSV as a table, then clean it: trim spaces, drop empty rows and columns, remove duplicates by any column, filter, sort and pick columns. See per-column stats and export clean CSV or JSON. Runs locally.">
+  <meta property="og:url" content="https://tools.grin.money/tools/csv-cleaner/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="CSV Cleaner &amp; Viewer — Office Tools">
+  <meta name="twitter:description" content="Open a CSV or TSV as a table, then clean it: trim spaces, drop empty rows and columns, remove duplicates by any column, filter, sort and pick columns. See per-column stats and export clean CSV or JSON. Runs locally.">
+  <link rel="canonical" href="https://tools.grin.money/tools/csv-cleaner/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CSV Cleaner & Viewer","description":"Open a CSV or TSV as a table, then clean it: trim spaces, drop empty rows and columns, remove duplicates by any column, filter, sort and pick columns. See per-column stats and export clean CSV or JSON. Runs locally.","applicationCategory":"BusinessApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/csv-cleaner/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.4rem 1.2rem; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .15s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
+    .drop-zone input[type=file] { display: none; }
+    .ta { width: 100%; box-sizing: border-box; min-height: 120px; resize: vertical; font-family: 'Courier New', monospace; font-size: .84rem; background: var(--bg-secondary); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .8rem; outline: none; margin-top: .6rem; }
+    .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin: .8rem 0 .35rem; }
+    .row { display: flex; gap: .6rem 1rem; flex-wrap: wrap; align-items: center; margin-top: .6rem; font-size: .86rem; }
+    .row label { display: inline-flex; gap: .35rem; align-items: center; cursor: pointer; }
+    .row .form-input { width: auto; padding: .3rem .5rem; }
+    .ops { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .5rem 1rem; font-size: .87rem; }
+    .ops label { display: inline-flex; gap: .4rem; align-items: center; cursor: pointer; }
+    .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+    .chip { font-size: .78rem; padding: .2rem .6rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-secondary); cursor: pointer; user-select: none; }
+    .chip.off { opacity: .45; text-decoration: line-through; }
+    .table-wrap { overflow: auto; max-height: 460px; border: 1px solid var(--border); border-radius: var(--radius); margin-top: .6rem; }
+    table.grid { border-collapse: collapse; font-size: .82rem; min-width: 100%; }
+    table.grid th, table.grid td { border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: .3rem .55rem; text-align: left; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+    table.grid th { position: sticky; top: 0; background: var(--bg-secondary); font-weight: 700; z-index: 1; }
+    table.grid td.empty { background: var(--warning-dim); }
+    table.grid td.rn, table.grid th.rn { color: var(--text-muted); text-align: right; }
+    .stats { font-size: .8rem; }
+    .stats td, .stats th { white-space: nowrap; }
+    .summary { font-size: .86rem; color: var(--text-muted); margin-top: .5rem; }
+    .err { color: var(--danger); font-size: .86rem; }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">CSV Cleaner &amp; Viewer</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>🧽 CSV Cleaner &amp; Viewer</h1>
+    <p>Open a CSV as a table and clean it up — duplicates, stray spaces, empty rows, unwanted columns.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p>Exports from CRMs, shops, bank portals and forms are rarely clean. Drop a <strong>CSV or TSV</strong> here to see it as a table, then switch on the fixes you need: <strong>trim spaces</strong>, <strong>remove empty rows and columns</strong>, <strong>remove duplicate rows</strong> (comparing whole rows or one key column such as email), <strong>filter</strong> rows containing a value, <strong>sort</strong> with number-aware ordering, and keep only the columns you want.</p>
+    <p>The column panel shows how many cells are filled, empty and unique, and guesses each column's type, so gaps are easy to spot. The delimiter (comma, semicolon, tab or pipe) is detected automatically, and quoted fields with commas or line breaks are handled. Export as CSV (optionally with a BOM so Excel reads accents correctly) or JSON. Need Excel files? Use <a href="../csv-json/index.html">CSV ↔ JSON ↔ Excel</a>. Your data never leaves the browser.</p>
+  </section>
+
+<div class="card">
+    <label class="drop-zone" id="zone">
+      <input type="file" id="fIn" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values">
+      <div class="dz-prompt">📄 Drop a CSV / TSV file here or click to choose — or paste below</div>
+    </label>
+    <textarea id="paste" class="ta" spellcheck="false" placeholder="…or paste CSV here">name,email,city,amount
+ Alice Smith ,alice@example.com,Berlin,120.50
+Bob Jones,bob@example.com,  Paris ,80
+Alice Smith,ALICE@example.com,Berlin,120.50
+,,,
+Chen Wei,chen@example.com,,1200
+Dana White,dana@example.com,Austin,"1,050.00"</textarea>
+    <div class="row">
+      <label>Delimiter <select id="delim" class="form-input"><option value="auto">Auto-detect</option><option value=",">Comma ,</option><option value=";">Semicolon ;</option><option value="tab">Tab</option><option value="|">Pipe |</option></select></label>
+      <label><input type="checkbox" id="hasHeader" checked> First row is a header</label>
+      <span class="err" id="err"></span>
+    </div>
+  </div>
+
+  <div class="card" id="cleanCard" hidden>
+    <label class="field-label">Clean</label>
+    <div class="ops">
+      <label><input type="checkbox" id="oTrim" checked> Trim spaces at cell edges</label>
+      <label><input type="checkbox" id="oCollapse"> Collapse repeated spaces inside cells</label>
+      <label><input type="checkbox" id="oEmptyRows" checked> Remove empty rows</label>
+      <label><input type="checkbox" id="oEmptyCols"> Remove empty columns</label>
+      <label><input type="checkbox" id="oDedupe"> Remove duplicates by
+        <select id="oDedupeCol" class="form-input" style="width:auto;padding:.15rem .4rem"></select></label>
+      <label><input type="checkbox" id="oDedupeCase" checked> …ignoring case</label>
+    </div>
+    <div class="row">
+      <label>Filter <select id="fCol" class="form-input"></select></label>
+      <select id="fOp" class="form-input"><option value="has">contains</option><option value="not">does not contain</option><option value="eq">equals</option><option value="empty">is empty</option><option value="filled">is not empty</option></select>
+      <input type="text" id="fVal" class="form-input" placeholder="value" style="width:160px">
+    </div>
+    <div class="row">
+      <label>Sort by <select id="sCol" class="form-input"></select></label>
+      <select id="sDir" class="form-input"><option value="asc">A→Z / 0→9</option><option value="desc">Z→A / 9→0</option></select>
+    </div>
+    <label class="field-label">Columns (click to hide / show)</label>
+    <div class="chips" id="cols"></div>
+  </div>
+
+  <div class="card" id="viewCard" hidden>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tTable">Table</button>
+      <button class="tab-btn" data-tab="tStats">Column stats</button>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="tab-pane active" id="tTable"><div class="table-wrap" id="tableWrap"></div></div>
+    <div class="tab-pane" id="tStats"><div class="table-wrap" id="statsWrap"></div></div>
+    <div class="row">
+      <label>Export as <select id="exDelim" class="form-input"><option value=",">CSV (comma)</option><option value=";">CSV (semicolon, EU Excel)</option><option value="tab">TSV (tab)</option><option value="json">JSON</option></select></label>
+      <label><input type="checkbox" id="exBom" checked> Add BOM (Excel-friendly accents)</label>
+      <button class="btn btn-primary" id="dlBtn">⬇ Download</button>
+      <button class="btn" id="copyBtn">📋 Copy</button>
+    </div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">csv cleaner</span>
+    <span class="page-tag">remove duplicates</span>
+    <span class="page-tag">csv viewer</span>
+    <span class="page-tag">clean data</span>
+    <span class="page-tag">tsv</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+function detectDelimiter(text) {
+  const sample = text.slice(0, 20000).split(/\r?\n/).filter(l => l.trim()).slice(0, 20);
+  let best = ',', bestScore = -1;
+  for (const d of [',', ';', '\t', '|']) {
+    const counts = sample.map(l => parseCSV(l, d)[0]?.length || 0);
+    if (!counts.length) continue;
+    const first = counts[0];
+    if (first < 2) continue;
+    const consistent = counts.filter(c => c === first).length / counts.length;
+    const score = consistent * 1000 + first;
+    if (score > bestScore) { bestScore = score; best = d; }
+  }
+  return best;
+}
+function parseCSV(text, delim) {
+  const rows = []; let row = [], field = '', q = false, i = 0;
+  const s = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+  const n = s.length;
+  while (i < n) {
+    const c = s[i];
+    if (q) {
+      if (c === '"') { if (s[i + 1] === '"') { field += '"'; i += 2; continue; } q = false; i++; continue; }
+      field += c; i++; continue;
+    }
+    if (c === '"' && field === '') { q = true; i++; continue; }
+    if (c === delim) { row.push(field); field = ''; i++; continue; }
+    if (c === '\r') { i++; continue; }
+    if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+    field += c; i++;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+function csvField(v, delim) {
+  const s = String(v ?? '');
+  return (s.includes(delim) || /["\r\n]/.test(s) || /^\s|\s$/.test(s)) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function toCSV(header, rows, delim) {
+  const lines = [];
+  if (header) lines.push(header.map(v => csvField(v, delim)).join(delim));
+  for (const r of rows) lines.push(r.map(v => csvField(v, delim)).join(delim));
+  return lines.join('\r\n') + '\r\n';
+}
+const isNum = v => /^\s*-?[$€£¥]?\s*-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*%?\s*$/.test(v);
+const toNum = v => parseFloat(String(v).replace(/[^\d.-]/g, ''));
+const isDate = v => /^\d{4}-\d{1,2}-\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?$|^\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}$/.test(String(v).trim());
+// table = { header: string[], rows: string[][] }; returns a new table, never mutates the input.
+function cleanTable(table, o) {
+  const width = table.rows.reduce((m, r) => Math.max(m, r.length), table.header.length);
+  const header = Array.from({ length: width }, (_, i) => table.header[i] ?? ('Column ' + (i + 1)));
+  let rows = table.rows.map(r => Array.from({ length: width }, (_, i) => r[i] ?? ''));
+  if (o.trim || o.collapse) rows = rows.map(r => r.map(v => { let x = v; if (o.trim) x = x.trim(); if (o.collapse) x = x.replace(/[ \t]{2,}/g, ' '); return x; }));
+  if (o.emptyRows) rows = rows.filter(r => r.some(v => v.trim() !== ''));
+  if (o.filter && o.filter.col >= 0) {
+    const { col, op } = o.filter; const val = String(o.filter.val || '').toLowerCase();
+    rows = rows.filter(r => {
+      const v = (r[col] || '').toLowerCase();
+      if (op === 'empty') return v.trim() === '';
+      if (op === 'filled') return v.trim() !== '';
+      if (!val) return true;
+      if (op === 'eq') return v.trim() === val.trim();
+      return op === 'not' ? !v.includes(val) : v.includes(val);
+    });
+  }
+  let removedDupes = 0;
+  if (o.dedupe) {
+    const seen = new Set();
+    const before = rows.length;
+    rows = rows.filter(r => {
+      let key = o.dedupe.col < 0 ? r.join('\u0000') : (r[o.dedupe.col] || '');
+      if (o.dedupe.ignoreCase) key = key.toLowerCase();
+      if (o.dedupe.col >= 0 && key.trim() === '') return true;   // blank keys are not duplicates of each other
+      if (seen.has(key)) return false; seen.add(key); return true;
+    });
+    removedDupes = before - rows.length;
+  }
+  if (o.sort && o.sort.col >= 0) {
+    const c = o.sort.col, dir = o.sort.dir === 'desc' ? -1 : 1;
+    const numeric = rows.filter(r => r[c] !== '').every(r => isNum(r[c]));
+    rows = rows.slice().sort((a, b) => {
+      const x = a[c], y = b[c];
+      if (x === '' && y !== '') return 1; if (y === '' && x !== '') return -1;
+      return dir * (numeric ? toNum(x) - toNum(y) : x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' }));
+    });
+  }
+  let keep = header.map((_, i) => !(o.hidden || new Set()).has(i));
+  if (o.emptyCols) keep = keep.map((k, i) => k && rows.some(r => r[i].trim() !== ''));
+  const idx = keep.map((k, i) => k ? i : -1).filter(i => i >= 0);
+  return { header: idx.map(i => header[i]), rows: rows.map(r => idx.map(i => r[i])), removedDupes, colIndex: idx };
+}
+function columnStats(table) {
+  return table.header.map((name, i) => {
+    const vals = table.rows.map(r => r[i] ?? '');
+    const filled = vals.filter(v => v.trim() !== '');
+    const nums = filled.filter(isNum);
+    const type = !filled.length ? 'empty' : nums.length === filled.length ? 'number' : filled.every(isDate) ? 'date' : 'text';
+    const st = { name, filled: filled.length, empty: vals.length - filled.length, unique: new Set(filled).size, type };
+    if (type === 'number') { const ns = nums.map(toNum); st.min = ns.reduce((a, b) => Math.min(a, b)); st.max = ns.reduce((a, b) => Math.max(a, b)); st.mean = ns.reduce((a, b) => a + b, 0) / ns.length; }
+    else if (filled.length) { const lens = filled.map(v => v.length); st.minLen = lens.reduce((a, b) => Math.min(a, b)); st.maxLen = lens.reduce((a, b) => Math.max(a, b)); }
+    return st;
+  });
+}
+
+const $ = id => document.getElementById(id);
+const MAX_ROWS_SHOWN = 500;
+const delimOf = v => v === 'tab' ? '\t' : v;
+let raw = null;       // { header, rows }
+let hidden = new Set();
+let result = null;
+
+function loadText(text) {
+  $('err').textContent = '';
+  if (!text.trim()) { raw = null; $('cleanCard').hidden = $('viewCard').hidden = true; return; }
+  const d = $('delim').value === 'auto' ? detectDelimiter(text) : delimOf($('delim').value);
+  const rows = parseCSV(text, d);
+  if (!rows.length) { $('err').textContent = 'No rows found.'; return; }
+  raw = $('hasHeader').checked ? { header: rows[0], rows: rows.slice(1) } : { header: [], rows };
+  raw.delim = d;
+  hidden = new Set();
+  fillColumnSelects();
+  $('cleanCard').hidden = $('viewCard').hidden = false;
+  run();
+}
+function colNames() {
+  const width = raw.rows.reduce((m, r) => Math.max(m, r.length), raw.header.length);
+  return Array.from({ length: width }, (_, i) => raw.header[i] || ('Column ' + (i + 1)));
+}
+function fillColumnSelects() {
+  const names = colNames();
+  const opts = names.map((n, i) => '<option value="' + i + '">' + escHtml(n) + '</option>').join('');
+  $('oDedupeCol').innerHTML = '<option value="-1">entire row</option>' + opts;
+  $('fCol').innerHTML = '<option value="-1">(no filter)</option>' + opts;
+  $('sCol').innerHTML = '<option value="-1">(original order)</option>' + opts;
+  $('cols').innerHTML = names.map((n, i) => '<span class="chip" data-col="' + i + '">' + escHtml(n) + '</span>').join('');
+}
+function run() {
+  if (!raw) return;
+  const o = {
+    trim: $('oTrim').checked, collapse: $('oCollapse').checked, emptyRows: $('oEmptyRows').checked, emptyCols: $('oEmptyCols').checked,
+    dedupe: $('oDedupe').checked ? { col: Number($('oDedupeCol').value), ignoreCase: $('oDedupeCase').checked } : null,
+    filter: { col: Number($('fCol').value), op: $('fOp').value, val: $('fVal').value },
+    sort: { col: Number($('sCol').value), dir: $('sDir').value }, hidden };
+  result = cleanTable(raw, o);
+  document.querySelectorAll('#cols .chip').forEach(c => c.classList.toggle('off', hidden.has(Number(c.dataset.col))));
+  const shown = result.rows.slice(0, MAX_ROWS_SHOWN);
+  $('tableWrap').innerHTML = '<table class="grid"><thead><tr><th class="rn">#</th>' + result.header.map(h => '<th>' + escHtml(h) + '</th>').join('') + '</tr></thead><tbody>' +
+    shown.map((r, i) => '<tr><td class="rn">' + (i + 1) + '</td>' + r.map(v => v.trim() === '' ? '<td class="empty"></td>' : '<td title="' + escHtml(v) + '">' + escHtml(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+  const stats = columnStats(result);
+  const f = n => Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '';
+  $('statsWrap').innerHTML = '<table class="grid stats"><thead><tr><th>Column</th><th>Type</th><th>Filled</th><th>Empty</th><th>Unique</th><th>Min</th><th>Max</th><th>Mean</th></tr></thead><tbody>' +
+    stats.map(s => '<tr><td>' + escHtml(s.name) + '</td><td>' + escHtml(s.type) + '</td><td>' + s.filled + '</td><td' + (s.empty ? ' class="empty"' : '') + '>' + s.empty + '</td><td>' + s.unique + '</td><td>' +
+      escHtml(s.type === 'number' ? f(s.min) : s.minLen !== undefined ? s.minLen + ' chars' : '') + '</td><td>' + escHtml(s.type === 'number' ? f(s.max) : s.maxLen !== undefined ? s.maxLen + ' chars' : '') + '</td><td>' + escHtml(s.type === 'number' ? f(s.mean) : '') + '</td></tr>').join('') + '</tbody></table>';
+  const dname = { ',': 'comma', ';': 'semicolon', '\t': 'tab', '|': 'pipe' }[raw.delim];
+  $('summary').textContent = raw.rows.length.toLocaleString() + ' rows in → ' + result.rows.length.toLocaleString() + ' rows out · ' + result.header.length + ' columns · ' + dname + '-separated' +
+    (result.removedDupes ? ' · ' + result.removedDupes + ' duplicate(s) removed' : '') + (result.rows.length > MAX_ROWS_SHOWN ? ' · showing first ' + MAX_ROWS_SHOWN : '');
+}
+function exportText() {
+  const d = delimOf($('exDelim').value);
+  if (d === 'json') return JSON.stringify(result.rows.map(r => Object.fromEntries(result.header.map((h, i) => [h, r[i]]))), null, 2);
+  return toCSV(result.header.length && $('hasHeader').checked ? result.header : null, result.rows, d);
+}
+const zone = $('zone');
+async function loadFile(f) { if (f) { const t = await f.text(); $('paste').value = t.length > 300000 ? '' : t; $('paste').placeholder = t.length > 300000 ? 'Loaded ' + f.name + ' (too large to show here)' : '…or paste CSV here'; loadText(t); } }
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); loadFile(e.dataTransfer.files[0]); });
+$('fIn').addEventListener('change', () => loadFile($('fIn').files[0]));
+let pt = null;
+$('paste').addEventListener('input', () => { clearTimeout(pt); pt = setTimeout(() => loadText($('paste').value), 250); });
+['delim', 'hasHeader'].forEach(id => $(id).addEventListener('change', () => loadText($('paste').value)));
+['oTrim', 'oCollapse', 'oEmptyRows', 'oEmptyCols', 'oDedupe', 'oDedupeCol', 'oDedupeCase', 'fCol', 'fOp', 'sCol', 'sDir'].forEach(id => $(id).addEventListener('change', run));
+$('fVal').addEventListener('input', run);
+$('cols').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  const i = Number(c.dataset.col);
+  hidden.has(i) ? hidden.delete(i) : hidden.add(i); run();
+});
+$('dlBtn').addEventListener('click', () => {
+  const d = delimOf($('exDelim').value);
+  const text = exportText();
+  const bom = d !== 'json' && $('exBom').checked ? '\uFEFF' : '';
+  const url = URL.createObjectURL(new Blob([bom + text], { type: d === 'json' ? 'application/json' : 'text/csv' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'cleaned.' + (d === 'json' ? 'json' : d === '\t' ? 'tsv' : 'csv'); a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+});
+$('copyBtn').addEventListener('click', () => copyText(exportText(), $('copyBtn')));
+loadText($('paste').value);
+</script>
+</body>
+</html>

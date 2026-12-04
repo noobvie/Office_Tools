@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>TOTP / 2FA Code Generator — Google Authenticator Codes Online | Office Tools</title>
+  <meta name="description" content="Generate and verify TOTP two-factor codes from a Base32 secret or otpauth:// link — SHA-1/256/512, 6 or 8 digits, any period. Create new secrets. Runs locally, nothing is stored.">
+  <meta name="keywords" content="totp generator, 2fa code generator, google authenticator online, otp generator, base32 secret, otpauth uri, rfc 6238, verify 2fa code, authenticator code, generate totp secret">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="TOTP / 2FA Code Generator — Office Tools">
+  <meta property="og:description" content="Generate and verify TOTP two-factor codes from a Base32 secret or otpauth:// link — SHA-1/256/512, 6 or 8 digits, any period. Create new secrets. Runs locally, nothing is stored.">
+  <meta property="og:url" content="https://tools.grin.money/tools/totp-generator/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="TOTP / 2FA Code Generator — Office Tools">
+  <meta name="twitter:description" content="Generate and verify TOTP two-factor codes from a Base32 secret or otpauth:// link — SHA-1/256/512, 6 or 8 digits, any period. Create new secrets. Runs locally, nothing is stored.">
+  <link rel="canonical" href="https://tools.grin.money/tools/totp-generator/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"TOTP / 2FA Code Generator","description":"Generate and verify TOTP two-factor codes from a Base32 secret or otpauth:// link — SHA-1/256/512, 6 or 8 digits, any period. Create new secrets. Runs locally, nothing is stored.","applicationCategory":"SecurityApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/totp-generator/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin: .8rem 0 .35rem; }
+    .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+    @media (max-width: 600px) { .row3 { grid-template-columns: 1fr; } }
+    .code-box { text-align: center; padding: 1.4rem 1rem; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); margin-top: 1rem; }
+    .code-now { font-family: 'Courier New', monospace; font-size: 2.8rem; font-weight: 700; letter-spacing: .18em; color: var(--primary); cursor: pointer; }
+    .code-meta { font-size: .85rem; color: var(--text-muted); margin-top: .35rem; }
+    .bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin: .8rem auto 0; max-width: 340px; }
+    .bar > div { height: 100%; background: var(--primary); transition: width .25s linear; }
+    .bar.low > div { background: var(--danger); }
+    .err { color: var(--danger); font-size: .85rem; margin-top: .5rem; min-height: 1.1em; }
+    .ok { color: var(--success); font-weight: 700; }
+    .bad { color: var(--danger); font-weight: 700; }
+    .mono { font-family: 'Courier New', monospace; word-break: break-all; }
+    .label-chip { display: inline-block; font-size: .78rem; padding: .15rem .55rem; border-radius: 999px; background: var(--primary-dim); color: var(--primary); margin-bottom: .4rem; }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">TOTP / 2FA Code Generator</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>🔢 TOTP / 2FA Code Generator</h1>
+    <p>Live two-factor codes from a secret key — verify a code, or create a new secret for your own app.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p><strong>TOTP</strong> (RFC 6238) is the 6-digit code that Google Authenticator, Authy, Microsoft Authenticator and 1Password show. It is computed from a shared <strong>Base32 secret</strong> and the current time. Paste a secret or a full <code>otpauth://</code> link to see the live code, check whether a code someone typed is valid, or generate a fresh secret when you are building 2FA into your own app.</p>
+    <p>Codes are computed with your browser's Web Crypto API. The secret is never sent anywhere and is not saved — closing the tab forgets it. Even so, treat a real account's secret like a password: anyone holding it can produce your codes.</p>
+  </section>
+
+<div class="card">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tCode">Live code</button>
+      <button class="tab-btn" data-tab="tVerify">Verify a code</button>
+      <button class="tab-btn" data-tab="tNew">New secret</button>
+    </div>
+
+    <div class="tab-pane active" id="tCode">
+      <label class="field-label" for="secret">Secret (Base32) or otpauth:// link</label>
+      <input type="text" id="secret" class="form-input mono" autocomplete="off" spellcheck="false" placeholder="JBSWY3DPEHPK3PXP  or  otpauth://totp/Example:me@example.com?secret=…">
+      <div class="row3">
+        <div><label class="field-label" for="algo">Algorithm</label>
+          <select id="algo" class="form-input"><option>SHA-1</option><option>SHA-256</option><option>SHA-512</option></select></div>
+        <div><label class="field-label" for="digits">Digits</label>
+          <select id="digits" class="form-input"><option>6</option><option>7</option><option>8</option></select></div>
+        <div><label class="field-label" for="period">Period (seconds)</label>
+          <input id="period" type="number" class="form-input" value="30" min="5" max="300"></div>
+      </div>
+      <div class="err" id="err"></div>
+      <div class="code-box" id="codeBox" hidden>
+        <div id="who"></div>
+        <div class="code-now" id="codeNow" title="Click to copy">------</div>
+        <div class="code-meta">Next: <span class="mono" id="codeNext">------</span> · changes in <strong id="left">--</strong> s</div>
+        <div class="bar" id="bar"><div id="barFill"></div></div>
+        <div class="mt-2"><button class="btn btn-sm" id="copyCode">📋 Copy code</button></div>
+      </div>
+    </div>
+
+    <div class="tab-pane" id="tVerify">
+      <p style="font-size:.88rem;color:var(--text-muted)">Uses the secret and settings from the <em>Live code</em> tab.</p>
+      <label class="field-label" for="vCode">Code to check</label>
+      <input type="text" id="vCode" class="form-input mono" inputmode="numeric" autocomplete="off" placeholder="123456" maxlength="8">
+      <label class="field-label" for="vWin">Clock-drift window</label>
+      <select id="vWin" class="form-input" style="max-width:260px">
+        <option value="0">Current step only</option>
+        <option value="1" selected>± 1 step (typical)</option>
+        <option value="2">± 2 steps</option>
+      </select>
+      <div class="mt-2"><button class="btn btn-primary" id="vBtn">Verify</button></div>
+      <div class="result-box mt-2" id="vOut">—</div>
+    </div>
+
+    <div class="tab-pane" id="tNew">
+      <div class="row3">
+        <div><label class="field-label" for="nIssuer">Issuer (app / company)</label><input type="text" id="nIssuer" class="form-input" value="MyApp"></div>
+        <div><label class="field-label" for="nAcct">Account</label><input type="text" id="nAcct" class="form-input" value="user@example.com"></div>
+        <div><label class="field-label" for="nLen">Secret length</label>
+          <select id="nLen" class="form-input"><option value="10">80 bits</option><option value="20" selected>160 bits (recommended)</option><option value="32">256 bits</option></select></div>
+      </div>
+      <div class="mt-2" style="display:flex;gap:.6rem;flex-wrap:wrap">
+        <button class="btn btn-primary" id="nBtn">🎲 Generate secret</button>
+        <button class="btn" id="nUse">Use in Live code →</button>
+      </div>
+      <label class="field-label">Secret (Base32)</label>
+      <div class="result-box mono" id="nSecret">—</div>
+      <label class="field-label">otpauth:// link (paste into a QR generator so a phone can scan it)</label>
+      <div class="result-box mono" id="nUri">—</div>
+      <div class="mt-2" style="display:flex;gap:.6rem;flex-wrap:wrap">
+        <button class="btn btn-sm" id="nCopyS">📋 Copy secret</button>
+        <button class="btn btn-sm" id="nCopyU">📋 Copy link</button>
+        <a class="btn btn-sm" href="../qr-generator/index.html">📱 Open QR generator</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">totp generator</span>
+    <span class="page-tag">2fa code</span>
+    <span class="page-tag">authenticator</span>
+    <span class="page-tag">otpauth</span>
+    <span class="page-tag">rfc 6238</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32Decode(str) {
+  const clean = String(str).toUpperCase().replace(/[\s-]/g, '').replace(/=+$/, '');
+  if (!clean) throw new Error('Secret is empty');
+  let bits = 0, val = 0; const out = [];
+  for (const ch of clean) {
+    const i = B32.indexOf(ch);
+    if (i < 0) throw new Error('Not Base32: "' + ch + '" (only A–Z and 2–7 are allowed)');
+    val = (val << 5) | i; bits += 5;
+    if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return new Uint8Array(out);
+}
+function base32Encode(bytes) {
+  let bits = 0, val = 0, out = '';
+  for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } }
+  if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+  return out;
+}
+async function hotp(keyBytes, counter, algo, digits) {
+  const msg = new Uint8Array(8); let c = counter;
+  for (let i = 7; i >= 0; i--) { msg[i] = c % 256; c = Math.floor(c / 256); }
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: algo }, false, ['sign']);
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg));
+  const off = h[h.length - 1] & 15;
+  const bin = ((h[off] & 127) << 24) | (h[off + 1] << 16) | (h[off + 2] << 8) | h[off + 3];
+  return String(bin % Math.pow(10, digits)).padStart(digits, '0');
+}
+function parseOtpauth(uri) {
+  const u = new URL(uri);
+  if (u.protocol !== 'otpauth:') throw new Error('Not an otpauth:// link');
+  const type = (u.hostname || u.pathname.replace(/^\/\//, '').split('/')[0]).toLowerCase();
+  if (type !== 'totp') throw new Error('Only TOTP links are supported (this one is "' + type + '")');
+  const label = decodeURIComponent(u.pathname.replace(/^\/+/, '').replace(/^totp\//i, ''));
+  const p = u.searchParams;
+  const algo = (p.get('algorithm') || 'SHA1').toUpperCase().replace(/^SHA(\d)/, 'SHA-$1');
+  return { secret: p.get('secret') || '', issuer: p.get('issuer') || (label.includes(':') ? label.split(':')[0] : ''),
+    account: label.includes(':') ? label.split(':').slice(1).join(':') : label,
+    algo: ['SHA-1', 'SHA-256', 'SHA-512'].includes(algo) ? algo : 'SHA-1',
+    digits: parseInt(p.get('digits') || '6', 10), period: parseInt(p.get('period') || '30', 10) };
+}
+function buildOtpauth(issuer, account, secret) {
+  const label = encodeURIComponent(issuer) + ':' + encodeURIComponent(account);
+  return 'otpauth://totp/' + label + '?secret=' + secret + '&issuer=' + encodeURIComponent(issuer) + '&algorithm=SHA1&digits=6&period=30';
+}
+
+const $ = id => document.getElementById(id);
+let state = null;   // { key, algo, digits, period, issuer, account }
+let lastStep = -1;
+
+function readInput() {
+  const raw = $('secret').value.trim();
+  $('err').textContent = '';
+  if (!raw) { state = null; $('codeBox').hidden = true; return; }
+  try {
+    let issuer = '', account = '', secret = raw;
+    if (/^otpauth:/i.test(raw)) {
+      const o = parseOtpauth(raw);
+      secret = o.secret; issuer = o.issuer; account = o.account;
+      $('algo').value = o.algo; $('digits').value = String(o.digits); $('period').value = String(o.period);
+    }
+    const key = base32Decode(secret);
+    if (key.length < 10) $('err').textContent = 'Warning: this secret is shorter than 80 bits — weaker than RFC 4226 recommends.';
+    const digits = parseInt($('digits').value, 10);
+    const period = Math.max(5, Math.min(300, parseInt($('period').value, 10) || 30));
+    state = { key, algo: $('algo').value, digits, period, issuer, account };
+    $('who').textContent = '';
+    if (issuer || account) {
+      const chip = document.createElement('span');
+      chip.className = 'label-chip';
+      chip.textContent = [issuer, account].filter(Boolean).join(' · ');
+      $('who').appendChild(chip);
+    }
+    $('codeBox').hidden = false; lastStep = -1; tick();
+  } catch (e) { state = null; $('codeBox').hidden = true; $('err').textContent = e.message; }
+}
+
+async function tick() {
+  if (!state) return;
+  const now = Date.now() / 1000;
+  const step = Math.floor(now / state.period);
+  const left = state.period - (now % state.period);
+  $('left').textContent = Math.ceil(left);
+  $('barFill').style.width = (left / state.period * 100) + '%';
+  $('bar').classList.toggle('low', left < 5);
+  if (step !== lastStep) {
+    lastStep = step;
+    const s = state;
+    const [a, b] = await Promise.all([hotp(s.key, step, s.algo, s.digits), hotp(s.key, step + 1, s.algo, s.digits)]);
+    if (s !== state) return;
+    $('codeNow').textContent = a; $('codeNext').textContent = b;
+  }
+}
+setInterval(tick, 250);
+
+['secret', 'algo', 'digits', 'period'].forEach(id => $(id).addEventListener('input', readInput));
+$('algo').addEventListener('change', readInput); $('digits').addEventListener('change', readInput);
+$('codeNow').addEventListener('click', () => copyText($('codeNow').textContent, $('copyCode')));
+$('copyCode').addEventListener('click', () => copyText($('codeNow').textContent, $('copyCode')));
+
+$('vBtn').addEventListener('click', async () => {
+  const out = $('vOut');
+  if (!state) { out.textContent = 'Enter a secret in the Live code tab first.'; return; }
+  const code = $('vCode').value.replace(/\s/g, '');
+  if (!/^\d+$/.test(code)) { out.textContent = 'Enter the digits of the code.'; return; }
+  const win = parseInt($('vWin').value, 10);
+  const step = Math.floor(Date.now() / 1000 / state.period);
+  for (let d = -win; d <= win; d++) {
+    if (await hotp(state.key, step + d, state.algo, state.digits) === code) {
+      const when = d === 0 ? 'the current time step' : (Math.abs(d) + ' step' + (Math.abs(d) > 1 ? 's' : '') + (d < 0 ? ' ago' : ' ahead') + ' — the clocks differ slightly');
+      out.innerHTML = '<span class="ok">✓ Valid</span> — matches ' + escHtml(when) + '.';
+      return;
+    }
+  }
+  out.innerHTML = '<span class="bad">✗ Not valid</span> for this secret within the chosen window. Check the device clock and the algorithm/digits.';
+});
+
+$('nBtn').addEventListener('click', () => {
+  const secret = base32Encode(crypto.getRandomValues(new Uint8Array(parseInt($('nLen').value, 10))));
+  $('nSecret').textContent = secret;
+  $('nUri').textContent = buildOtpauth($('nIssuer').value.trim() || 'MyApp', $('nAcct').value.trim() || 'user', secret);
+});
+$('nUse').addEventListener('click', () => {
+  if ($('nUri').textContent === '—') $('nBtn').click();
+  $('secret').value = $('nUri').textContent;
+  document.querySelector('[data-tab="tCode"]').click();
+  readInput();
+});
+$('nCopyS').addEventListener('click', () => copyText($('nSecret').textContent, $('nCopyS')));
+$('nCopyU').addEventListener('click', () => copyText($('nUri').textContent, $('nCopyU')));
+</script>
+</body>
+</html>

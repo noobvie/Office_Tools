@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>Chmod Calculator — Linux File Permissions 755, 644, rwx | Office Tools</title>
+  <meta name="description" content="Convert Linux file permissions between octal (755), symbolic (rwxr-xr-x) and chmod commands. Tick boxes, includes setuid, setgid and sticky bits, plus a safety note for each mode.">
+  <meta name="keywords" content="chmod calculator, linux permissions calculator, chmod 755, chmod 644, rwxr-xr-x, octal permissions, unix file permissions, setuid setgid sticky bit, chmod command generator, permission converter">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="Chmod Calculator — Office Tools">
+  <meta property="og:description" content="Convert Linux file permissions between octal (755), symbolic (rwxr-xr-x) and chmod commands. Tick boxes, includes setuid, setgid and sticky bits, plus a safety note for each mode.">
+  <meta property="og:url" content="https://tools.grin.money/tools/chmod-calculator/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Chmod Calculator — Office Tools">
+  <meta name="twitter:description" content="Convert Linux file permissions between octal (755), symbolic (rwxr-xr-x) and chmod commands. Tick boxes, includes setuid, setgid and sticky bits, plus a safety note for each mode.">
+  <link rel="canonical" href="https://tools.grin.money/tools/chmod-calculator/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Chmod Calculator","description":"Convert Linux file permissions between octal (755), symbolic (rwxr-xr-x) and chmod commands. Tick boxes, includes setuid, setgid and sticky bits, plus a safety note for each mode.","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/chmod-calculator/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .perm-table { width: 100%; border-collapse: collapse; margin-top: .4rem; }
+    .perm-table th, .perm-table td { border: 1px solid var(--border); padding: .55rem; text-align: center; font-size: .9rem; }
+    .perm-table th { background: var(--bg-secondary); color: var(--text-muted); font-weight: 700; }
+    .perm-table td:first-child { text-align: left; font-weight: 700; }
+    .perm-table input { width: 1.15rem; height: 1.15rem; cursor: pointer; accent-color: var(--primary); }
+    .digit { font-family: 'Courier New', monospace; color: var(--primary); font-weight: 700; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: 1rem; }
+    @media (max-width: 600px) { .row2 { grid-template-columns: 1fr; } }
+    .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: .35rem; }
+    .big { font-family: 'Courier New', monospace; font-size: 1.4rem; text-align: center; letter-spacing: .08em; }
+    .special { display: flex; gap: 1.2rem; flex-wrap: wrap; margin-top: .8rem; font-size: .88rem; }
+    .special label { display: inline-flex; gap: .4rem; align-items: center; cursor: pointer; }
+    .cmd { display: flex; gap: .5rem; align-items: center; margin-top: .5rem; }
+    .cmd code { flex: 1; font-family: 'Courier New', monospace; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: .55rem .8rem; word-break: break-all; }
+    .presets { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+    .note { margin-top: .9rem; padding: .7rem .9rem; border-radius: var(--radius); font-size: .88rem; background: var(--primary-dim); color: var(--text); }
+    .note.warn { background: var(--danger-dim); }
+    .err { color: var(--danger); font-size: .82rem; min-height: 1.1em; margin-top: .25rem; }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">Chmod Calculator</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>🔏 Chmod Calculator</h1>
+    <p>Convert Linux file permissions between checkboxes, octal, symbolic and ready-to-run chmod commands.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p>Every file on Linux and macOS has read, write and execute permissions for its <strong>owner</strong>, its <strong>group</strong> and <strong>everyone else</strong>. <code>chmod 755</code> and <code>rwxr-xr-x</code> are two ways of writing the same thing. Tick the boxes, or type either form, and the others update. The four-digit form also covers the special bits: <strong>setuid</strong> (4), <strong>setgid</strong> (2) and the <strong>sticky</strong> bit (1).</p>
+    <p>Both command styles are generated: numeric (<code>chmod 644 file</code>) and symbolic (<code>chmod u=rw,g=r,o=r file</code>), with a short note when a mode is risky, such as world-writable files.</p>
+  </section>
+
+<div class="card">
+    <table class="perm-table">
+      <thead><tr><th></th><th>Read (4)</th><th>Write (2)</th><th>Execute (1)</th><th>Digit</th></tr></thead>
+      <tbody id="permBody"></tbody>
+    </table>
+    <div class="special">
+      <label><input type="checkbox" id="sSuid"> setuid (4) — run as the file's owner</label>
+      <label><input type="checkbox" id="sSgid"> setgid (2) — run as group / inherit group in dirs</label>
+      <label><input type="checkbox" id="sSticky"> sticky (1) — only owners may delete (e.g. /tmp)</label>
+    </div>
+    <div class="row2">
+      <div>
+        <label class="field-label" for="octIn">Octal</label>
+        <input type="text" id="octIn" class="form-input big" maxlength="4" spellcheck="false" value="755">
+        <div class="err" id="octErr"></div>
+      </div>
+      <div>
+        <label class="field-label" for="symIn">Symbolic</label>
+        <input type="text" id="symIn" class="form-input big" maxlength="10" spellcheck="false" value="rwxr-xr-x">
+        <div class="err" id="symErr"></div>
+      </div>
+    </div>
+    <label class="field-label" style="margin-top:1rem" for="fileName">File or folder name</label>
+    <input type="text" id="fileName" class="form-input" value="file" spellcheck="false" style="max-width:320px">
+    <div class="cmd"><code id="cmdNum"></code><button class="btn btn-sm" id="copyNum">📋</button></div>
+    <div class="cmd"><code id="cmdSym"></code><button class="btn btn-sm" id="copySym">📋</button></div>
+    <div class="note" id="note"></div>
+  </div>
+  <div class="card">
+    <label class="field-label">Common modes</label>
+    <div class="presets" id="presets"></div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">chmod calculator</span>
+    <span class="page-tag">linux permissions</span>
+    <span class="page-tag">chmod 755</span>
+    <span class="page-tag">rwx</span>
+    <span class="page-tag">octal permissions</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+const WHO = ['u', 'g', 'o'];
+function modeToSym(mode) {
+  const sp = (mode >> 9) & 7;
+  let s = '';
+  for (let i = 0; i < 3; i++) {
+    const d = (mode >> (6 - 3 * i)) & 7;
+    const specialBit = [4, 2, 1][i] & sp;
+    s += (d & 4 ? 'r' : '-') + (d & 2 ? 'w' : '-');
+    const x = d & 1;
+    if (specialBit) s += i === 2 ? (x ? 't' : 'T') : (x ? 's' : 'S');
+    else s += x ? 'x' : '-';
+  }
+  return s;
+}
+function symToMode(sym) {
+  let s = String(sym).trim();
+  if (s.length === 10) s = s.slice(1);   // ls -l form with a type char: -rwxr-xr-x / drwxr-xr-x
+  if (!/^[r-][w-][xsS-][r-][w-][xsS-][r-][w-][xtT-]$/.test(s)) throw new Error('Use 9 characters like rwxr-xr-x (s/S/t/T allowed in the x slots)');
+  let mode = 0;
+  for (let i = 0; i < 3; i++) {
+    const c = s.slice(3 * i, 3 * i + 3);
+    let d = 0;
+    if (c[0] === 'r') d |= 4; if (c[1] === 'w') d |= 2;
+    if ('xst'.includes(c[2])) d |= 1;
+    if ('sStT'.includes(c[2])) mode |= [4, 2, 1][i] << 9;
+    mode |= d << (6 - 3 * i);
+  }
+  return mode;
+}
+function octToMode(oct) {
+  const s = String(oct).trim();
+  if (!/^[0-7]{3,4}$/.test(s)) throw new Error('3 or 4 digits, each 0–7');
+  return parseInt(s, 8);
+}
+function modeToOct(mode) {
+  const sp = (mode >> 9) & 7;
+  const base = (mode & 511).toString(8).padStart(3, '0');
+  return sp ? sp + base : base;
+}
+function modeToSymbolicCmd(mode) {
+  const parts = WHO.map((w, i) => {
+    const d = (mode >> (6 - 3 * i)) & 7;
+    let p = (d & 4 ? 'r' : '') + (d & 2 ? 'w' : '') + (d & 1 ? 'x' : '');
+    if (i < 2 && (mode >> 9) & [4, 2][i]) p += 's';
+    if (i === 2 && (mode >> 9) & 1) p += 't';
+    return w + '=' + p;
+  });
+  return parts.join(',');
+}
+function modeNote(mode) {
+  const notes = [];
+  if (mode & 2) notes.push(['warn', 'World-writable: ANY user on the system can change or replace this file.' + ((mode >> 9) & 1 ? ' The sticky bit at least stops them deleting other users\' files.' : '')]);
+  if ((mode >> 9) & 4) notes.push(['warn', 'setuid: the program runs with its OWNER\'s rights (root if owned by root) — a classic privilege-escalation path. Avoid on scripts.']);
+  if (((mode >> 9) & 2) && !((mode >> 9) & 4)) notes.push(['', 'setgid: on a directory, new files inherit the directory\'s group — handy for shared team folders.']);
+  if ((mode & 0o077) === 0 && (mode & 0o600) === 0o600) notes.push(['', 'Private to the owner — the right choice for SSH keys (600) and secrets.']);
+  if (!notes.length) notes.push(['', 'Common, safe mode.' + ((mode & 0o111) ? ' Execute on a directory means "may enter it".' : '')]);
+  return notes;
+}
+
+const $ = id => document.getElementById(id);
+const ROWS = [['Owner (u)', 6], ['Group (g)', 3], ['Others (o)', 0]];
+let mode = 0o755;
+$('permBody').innerHTML = ROWS.map(([label, sh]) =>
+  '<tr><td>' + escHtml(label) + '</td>' + [4, 2, 1].map(b => '<td><input type="checkbox" data-bit="' + escHtml(b << sh) + '"></td>').join('') +
+  '<td class="digit" data-shift="' + escHtml(sh) + '"></td></tr>').join('');
+
+function render(skip) {
+  document.querySelectorAll('#permBody input').forEach(cb => { cb.checked = !!(mode & Number(cb.dataset.bit)); });
+  document.querySelectorAll('#permBody .digit').forEach(td => { td.textContent = (mode >> Number(td.dataset.shift)) & 7; });
+  $('sSuid').checked = !!(mode & 0o4000); $('sSgid').checked = !!(mode & 0o2000); $('sSticky').checked = !!(mode & 0o1000);
+  if (skip !== 'oct') { $('octIn').value = modeToOct(mode); $('octErr').textContent = ''; }
+  if (skip !== 'sym') { $('symIn').value = modeToSym(mode); $('symErr').textContent = ''; }
+  const f = $('fileName').value.trim() || 'file';
+  const q = /^[A-Za-z0-9._\/-]+$/.test(f) ? f : "'" + f.replace(/'/g, "'\\''") + "'";
+  $('cmdNum').textContent = 'chmod ' + modeToOct(mode) + ' ' + q;
+  $('cmdSym').textContent = 'chmod ' + modeToSymbolicCmd(mode) + ' ' + q;
+  const notes = modeNote(mode);
+  $('note').className = 'note' + (notes.some(n => n[0] === 'warn') ? ' warn' : '');
+  $('note').textContent = notes.map(n => n[1]).join(' ');
+}
+$('permBody').addEventListener('change', e => {
+  const bit = Number(e.target.dataset.bit);
+  mode = e.target.checked ? (mode | bit) : (mode & ~bit); render();
+});
+[['sSuid', 0o4000], ['sSgid', 0o2000], ['sSticky', 0o1000]].forEach(([id, bit]) =>
+  $(id).addEventListener('change', e => { mode = e.target.checked ? (mode | bit) : (mode & ~bit); render(); }));
+$('octIn').addEventListener('input', () => {
+  try { mode = octToMode($('octIn').value); render('oct'); } catch (e) { $('octErr').textContent = e.message; }
+});
+$('symIn').addEventListener('input', () => {
+  try { mode = symToMode($('symIn').value); render('sym'); } catch (e) { $('symErr').textContent = e.message; }
+});
+$('fileName').addEventListener('input', () => render());
+$('copyNum').addEventListener('click', () => copyText($('cmdNum').textContent, $('copyNum')));
+$('copySym').addEventListener('click', () => copyText($('cmdSym').textContent, $('copySym')));
+const PRESETS = [['644', 'files'], ['755', 'programs & dirs'], ['600', 'SSH keys, secrets'], ['700', 'private dir'], ['640', 'config, group-read'],
+  ['664', 'shared files'], ['775', 'shared dirs'], ['400', 'read-only key'], ['2775', 'team folder'], ['1777', '/tmp'], ['777', 'avoid']];
+$('presets').innerHTML = PRESETS.map(([m, d]) => '<button class="btn btn-sm" data-m="' + escHtml(m) + '"><strong>' + escHtml(m) + '</strong>&nbsp;' + escHtml(d) + '</button>').join('');
+$('presets').addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  mode = octToMode(b.dataset.m); render();
+});
+render();
+</script>
+</body>
+</html>

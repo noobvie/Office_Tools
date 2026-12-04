@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>Social Media Image Resizer — Instagram, Facebook, X, LinkedIn, YouTube Sizes | Office Tools</title>
+  <meta name="description" content="Resize one image to every social media size at once: Instagram post, portrait and story, Facebook, X/Twitter, LinkedIn, YouTube thumbnail and banner, Pinterest, TikTok and Open Graph. Pick the crop point, download as a ZIP. Runs locally.">
+  <meta name="keywords" content="social media image resizer, instagram image size, resize image for instagram, youtube thumbnail size, facebook cover size, linkedin banner size, twitter header size, og image size, pinterest pin size, image resizer for social media">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="Social Media Image Resizer — Office Tools">
+  <meta property="og:description" content="Resize one image to every social media size at once: Instagram post, portrait and story, Facebook, X/Twitter, LinkedIn, YouTube thumbnail and banner, Pinterest, TikTok and Open Graph. Pick the crop point, download as a ZIP. Runs locally.">
+  <meta property="og:url" content="https://tools.grin.money/tools/social-image-resizer/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Social Media Image Resizer — Office Tools">
+  <meta name="twitter:description" content="Resize one image to every social media size at once: Instagram post, portrait and story, Facebook, X/Twitter, LinkedIn, YouTube thumbnail and banner, Pinterest, TikTok and Open Graph. Pick the crop point, download as a ZIP. Runs locally.">
+  <link rel="canonical" href="https://tools.grin.money/tools/social-image-resizer/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Social Media Image Resizer","description":"Resize one image to every social media size at once: Instagram post, portrait and story, Facebook, X/Twitter, LinkedIn, YouTube thumbnail and banner, Pinterest, TikTok and Open Graph. Pick the crop point, download as a ZIP. Runs locally.","applicationCategory":"MultimediaApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/social-image-resizer/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.4rem 1rem; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .15s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
+    .drop-zone input[type=file] { display: none; }
+    .layout { display: grid; grid-template-columns: 300px 1fr; gap: 1rem; margin-top: .9rem; }
+    @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+    .src { position: relative; display: inline-block; max-width: 100%; cursor: crosshair; }
+    .src img { max-width: 100%; max-height: 320px; display: block; border-radius: var(--radius); }
+    .focus { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 3px solid var(--on-primary); border-radius: 50%; box-shadow: 0 0 0 2px var(--primary), 0 0 8px rgba(0,0,0,.6); pointer-events: none; }
+    .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin: .7rem 0 .3rem; }
+    .grp { margin-bottom: .6rem; }
+    .grp-h { font-size: .8rem; font-weight: 700; margin: .5rem 0 .25rem; display: flex; justify-content: space-between; align-items: center; }
+    .grp-h button { font-size: .72rem; background: none; border: none; color: var(--primary); cursor: pointer; }
+    .opt { display: flex; gap: .4rem; align-items: center; font-size: .84rem; padding: .12rem 0; cursor: pointer; }
+    .opt .dim { margin-left: auto; color: var(--text-muted); font-size: .76rem; font-family: 'Courier New', monospace; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .7rem; }
+    .tile { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); padding: .45rem; text-align: center; }
+    .tile canvas { max-width: 100%; max-height: 150px; display: block; margin: 0 auto .35rem; }
+    .tile .t { font-size: .8rem; font-weight: 700; }
+    .tile .d { font-size: .72rem; color: var(--text-muted); margin-bottom: .3rem; }
+    .row { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; font-size: .86rem; margin-top: .6rem; }
+    .row .form-input { width: auto; padding: .3rem .5rem; }
+    .status { font-size: .86rem; color: var(--text-muted); min-height: 1.2em; margin-top: .5rem; }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">Social Media Image Resizer</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>📐 Social Media Image Resizer</h1>
+    <p>One image, every social media size — cropped where you choose and zipped in one click.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p>Each platform wants its own shape: square and 4:5 posts on Instagram, 9:16 stories and reels, 16:9 YouTube thumbnails, wide LinkedIn and X banners, 1.91:1 link previews. Upload one image, tick the sizes you need, and get a correctly sized file for each. <strong>Fill</strong> mode crops; click the preview to set the <strong>focus point</strong> that stays in frame. <strong>Fit</strong> mode keeps the whole picture and fills the rest with a blurred copy or a solid colour.</p>
+    <p>The sizes are the platforms' commonly recommended dimensions as of late 2026; they change from time to time, so check a platform's help page for anything critical. Export as JPG, PNG or WebP, one by one or all together as a ZIP. Images are processed in your browser and never uploaded.</p>
+  </section>
+
+<div class="card">
+    <label class="drop-zone" id="zone">
+      <input type="file" id="fIn" accept="image/*,.heic,.heif">
+      <div class="dz-prompt">🖼️ Drop an image here or click to choose</div>
+    </label>
+    <div class="layout" id="layout" hidden>
+      <div>
+        <div class="field-label">Source — click to set the focus point</div>
+        <div class="src" id="src"><img id="srcImg" alt="Source image"><div class="focus" id="focus"></div></div>
+        <div class="row">
+          <label>Mode <select id="mode" class="form-input"><option value="cover">Fill (crop)</option><option value="contain">Fit (no crop)</option></select></label>
+          <label id="padWrap" hidden>Padding <select id="pad" class="form-input"><option value="blur">Blurred image</option><option value="color">Solid colour</option></select></label>
+          <input type="color" id="padColor" value="#ffffff" hidden>
+        </div>
+        <div class="row">
+          <label>Format <select id="fmt" class="form-input"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option></select></label>
+          <label>Quality <input type="range" id="q" min="50" max="100" value="90" style="width:90px"> <span id="qv">90</span></label>
+        </div>
+        <div id="presetList"></div>
+      </div>
+      <div>
+        <div class="row" style="margin-top:0">
+          <button class="btn btn-primary" id="zipBtn">⬇ Download all (ZIP)</button>
+          <span class="status" id="status"></span>
+        </div>
+        <div class="grid mt-2" id="grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">social media image size</span>
+    <span class="page-tag">instagram size</span>
+    <span class="page-tag">youtube thumbnail</span>
+    <span class="page-tag">linkedin banner</span>
+    <span class="page-tag">og image</span>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+const SOCIAL_PRESETS = [
+  ['Instagram', [['ig-post', 'Post (square)', 1080, 1080, 1], ['ig-portrait', 'Post (portrait 4:5)', 1080, 1350, 1], ['ig-story', 'Story / Reel', 1080, 1920, 1], ['ig-landscape', 'Post (landscape)', 1080, 566, 0], ['ig-profile', 'Profile photo', 320, 320, 0]]],
+  ['Facebook', [['fb-post', 'Post / link image', 1200, 630, 1], ['fb-cover', 'Page cover', 851, 315, 0], ['fb-story', 'Story', 1080, 1920, 0], ['fb-event', 'Event cover', 1920, 1005, 0], ['fb-profile', 'Profile photo', 360, 360, 0]]],
+  ['X / Twitter', [['x-post', 'Post image (16:9)', 1600, 900, 1], ['x-header', 'Header', 1500, 500, 0], ['x-profile', 'Profile photo', 400, 400, 0]]],
+  ['LinkedIn', [['li-post', 'Post image', 1200, 627, 1], ['li-banner', 'Profile banner', 1584, 396, 0], ['li-company', 'Company cover', 1128, 191, 0], ['li-profile', 'Profile photo', 400, 400, 0]]],
+  ['YouTube', [['yt-thumb', 'Thumbnail', 1280, 720, 1], ['yt-banner', 'Channel banner', 2560, 1440, 0], ['yt-profile', 'Channel icon', 800, 800, 0]]],
+  ['Pinterest', [['pin', 'Pin (2:3)', 1000, 1500, 0]]],
+  ['TikTok', [['tt-video', 'Video cover (9:16)', 1080, 1920, 0], ['tt-profile', 'Profile photo', 200, 200, 0]]],
+  ['Web', [['og', 'Open Graph / link preview', 1200, 630, 1], ['wa-status', 'WhatsApp status', 1080, 1920, 0]]],
+];
+// Source rect for "cover": the largest crop with the target aspect, centred on the focus point (fx, fy in 0..1) and kept inside the image.
+function coverRect(sw, sh, tw, th, fx, fy) {
+  const ta = tw / th;
+  let cw = sw, ch = sw / ta;
+  if (ch > sh) { ch = sh; cw = sh * ta; }
+  const cx = Math.max(0, Math.min(sw - cw, fx * sw - cw / 2));
+  const cy = Math.max(0, Math.min(sh - ch, fy * sh - ch / 2));
+  return { x: cx, y: cy, w: cw, h: ch };
+}
+function containRect(sw, sh, tw, th) {
+  const s = Math.min(tw / sw, th / sh);
+  const w = sw * s, h = sh * s;
+  return { x: (tw - w) / 2, y: (th - h) / 2, w, h };
+}
+
+const $ = id => document.getElementById(id);
+let bmp = null, baseName = 'image', focus = { x: 0.5, y: 0.5 };
+const selected = new Set(SOCIAL_PRESETS.flatMap(([, list]) => list.filter(p => p[4]).map(p => p[0])));
+const byId = Object.fromEntries(SOCIAL_PRESETS.flatMap(([g, list]) => list.map(p => [p[0], { group: g, label: p[1], w: p[2], h: p[3] }])));
+
+$('presetList').innerHTML = SOCIAL_PRESETS.map(([g, list]) =>
+  '<div class="grp"><div class="grp-h">' + escHtml(g) + '<button data-all="' + escHtml(g) + '">all</button></div>' +
+  list.map(([id, label, w, h]) => '<label class="opt"><input type="checkbox" data-p="' + escHtml(id) + '"' + (selected.has(id) ? ' checked' : '') + '> ' + escHtml(label) + '<span class="dim">' + w + '×' + h + '</span></label>').join('') + '</div>').join('');
+
+function render(id, scaleTo) {
+  const p = byId[id];
+  const c = document.createElement('canvas');
+  const s = scaleTo ? Math.min(1, scaleTo / Math.max(p.w, p.h)) : 1;
+  c.width = Math.round(p.w * s); c.height = Math.round(p.h * s);
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  if ($('mode').value === 'cover') {
+    const r = coverRect(bmp.width, bmp.height, p.w, p.h, focus.x, focus.y);
+    g.drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
+  } else {
+    if ($('pad').value === 'blur') {
+      const r = coverRect(bmp.width, bmp.height, p.w, p.h, 0.5, 0.5);
+      g.filter = 'blur(' + Math.round(Math.max(c.width, c.height) / 30) + 'px) brightness(0.85)';
+      g.drawImage(bmp, r.x, r.y, r.w, r.h, -c.width * 0.05, -c.height * 0.05, c.width * 1.1, c.height * 1.1);
+      g.filter = 'none';
+    } else { g.fillStyle = $('padColor').value; g.fillRect(0, 0, c.width, c.height); }
+    const r = containRect(bmp.width, bmp.height, c.width, c.height);
+    g.drawImage(bmp, r.x, r.y, r.w, r.h);
+  }
+  return c;
+}
+function fileName(id) { const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[$('fmt').value]; const p = byId[id]; return baseName + '_' + id + '_' + p.w + 'x' + p.h + '.' + ext; }
+function toBlob(c) { return new Promise(res => c.toBlob(res, $('fmt').value, Number($('q').value) / 100)); }
+let rt = null;
+function refresh() {
+  clearTimeout(rt);
+  rt = setTimeout(() => {
+    if (!bmp) return;
+    const grid = $('grid'); grid.textContent = '';
+    for (const id of selected) {
+      const p = byId[id];
+      const tile = document.createElement('div'); tile.className = 'tile';
+      tile.appendChild(render(id, 360));
+      const t = document.createElement('div'); t.className = 't'; t.textContent = p.group + ' — ' + p.label;
+      const d = document.createElement('div'); d.className = 'd'; d.textContent = p.w + ' × ' + p.h + ' px';
+      const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = '⬇ Download'; b.dataset.dl = id;
+      tile.append(t, d, b); grid.appendChild(tile);
+    }
+    $('status').textContent = selected.size ? selected.size + ' size' + (selected.size === 1 ? '' : 's') + ' selected' : 'Tick at least one size.';
+  }, 60);
+}
+function placeFocus() {
+  const img = $('srcImg');
+  $('focus').style.left = (focus.x * img.clientWidth) + 'px';
+  $('focus').style.top = (focus.y * img.clientHeight) + 'px';
+  $('focus').hidden = $('mode').value !== 'cover';
+}
+async function load(file) {
+  if (!file) return;
+  try {
+    const nf = await otNormalizeImage(file);
+    bmp = await createImageBitmap(nf);
+    baseName = (file.name || 'image').replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '_').slice(0, 60) || 'image';
+    const img = $('srcImg'); if (img.src) URL.revokeObjectURL(img.src);
+    img.onload = placeFocus; img.src = URL.createObjectURL(nf);
+    focus = { x: 0.5, y: 0.5 };
+    $('layout').hidden = false; refresh();
+  } catch (e) { $('status').textContent = 'Could not open ' + file.name + ': ' + e.message; }
+}
+const zone = $('zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); load(e.dataTransfer.files[0]); });
+$('fIn').addEventListener('change', () => load($('fIn').files[0]));
+$('src').addEventListener('click', e => {
+  const r = $('srcImg').getBoundingClientRect();
+  focus = { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) };
+  placeFocus(); refresh();
+});
+window.addEventListener('resize', placeFocus);
+$('presetList').addEventListener('change', e => {
+  const id = e.target.dataset.p; if (!id) return;
+  e.target.checked ? selected.add(id) : selected.delete(id); refresh();
+});
+$('presetList').addEventListener('click', e => {
+  const g = e.target.dataset.all; if (!g) return;
+  e.preventDefault();
+  const list = SOCIAL_PRESETS.find(x => x[0] === g)[1];
+  const allOn = list.every(p => selected.has(p[0]));
+  list.forEach(p => { allOn ? selected.delete(p[0]) : selected.add(p[0]); const cb = document.querySelector('[data-p="' + p[0] + '"]'); if (cb) cb.checked = !allOn; });
+  refresh();
+});
+$('mode').addEventListener('change', () => { $('padWrap').hidden = $('mode').value !== 'contain'; $('padColor').hidden = $('mode').value !== 'contain' || $('pad').value !== 'color'; placeFocus(); refresh(); });
+$('pad').addEventListener('change', () => { $('padColor').hidden = $('pad').value !== 'color'; refresh(); });
+$('padColor').addEventListener('input', refresh);
+$('q').addEventListener('input', () => { $('qv').textContent = $('q').value; });
+$('grid').addEventListener('click', async e => {
+  const id = e.target.dataset.dl; if (!id) return;
+  const blob = await toBlob(render(id));
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = fileName(id); a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+});
+$('zipBtn').addEventListener('click', async () => {
+  if (!bmp || !selected.size) return;
+  const btn = $('zipBtn'); btn.disabled = true;
+  try {
+    const zip = new JSZip();
+    let i = 0;
+    for (const id of selected) {
+      $('status').textContent = 'Rendering ' + (++i) + ' of ' + selected.size + '…';
+      zip.file(fileName(id), await toBlob(render(id)));
+    }
+    $('status').textContent = 'Zipping…';
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = baseName + '_social_sizes.zip'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    $('status').textContent = '✓ ' + selected.size + ' images · ' + otFmtSize(blob.size);
+  } catch (e) { $('status').textContent = 'Failed: ' + e.message; }
+  finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>
