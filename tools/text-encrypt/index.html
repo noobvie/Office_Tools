@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>Encrypt &amp; Decrypt Text or Files with a Password — AES-256 | Office Tools</title>
+  <meta name="description" content="Password-encrypt a message or a file with AES-256-GCM (PBKDF2-SHA-256, 600,000 rounds) and decrypt it again. Runs entirely in your browser — nothing is uploaded or stored.">
+  <meta name="keywords" content="encrypt text online, decrypt text, password encrypt message, aes-256 encryption, aes gcm online, encrypt file with password, secure message, pbkdf2, encrypt note, decrypt file">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="Encrypt / Decrypt Text &amp; Files — Office Tools">
+  <meta property="og:description" content="Password-encrypt a message or a file with AES-256-GCM (PBKDF2-SHA-256, 600,000 rounds) and decrypt it again. Runs entirely in your browser — nothing is uploaded or stored.">
+  <meta property="og:url" content="https://tools.grin.money/tools/text-encrypt/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Encrypt / Decrypt Text &amp; Files — Office Tools">
+  <meta name="twitter:description" content="Password-encrypt a message or a file with AES-256-GCM (PBKDF2-SHA-256, 600,000 rounds) and decrypt it again. Runs entirely in your browser — nothing is uploaded or stored.">
+  <link rel="canonical" href="https://tools.grin.money/tools/text-encrypt/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Encrypt / Decrypt Text & Files","description":"Password-encrypt a message or a file with AES-256-GCM (PBKDF2-SHA-256, 600,000 rounds) and decrypt it again. Runs entirely in your browser — nothing is uploaded or stored.","applicationCategory":"SecurityApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/text-encrypt/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin: .8rem 0 .35rem; }
+    .ta { width: 100%; box-sizing: border-box; min-height: 150px; resize: vertical; font-family: 'Courier New', monospace; font-size: .9rem; line-height: 1.6; background: var(--bg-secondary); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem; outline: none; }
+    .ta:focus { border-color: var(--primary); }
+    .pw-row { display: flex; gap: .5rem; align-items: center; }
+    .pw-row .form-input { flex: 1; }
+    .strength { height: 5px; border-radius: 3px; background: var(--border); margin-top: .35rem; overflow: hidden; }
+    .strength > div { height: 100%; width: 0; transition: width .2s; }
+    .strength > div.weak { background: var(--danger); }
+    .strength > div.fair { background: var(--warning); }
+    .strength > div.strong { background: var(--success); }
+    .msg { font-size: .86rem; margin-top: .6rem; min-height: 1.2em; }
+    .msg.err { color: var(--danger); }
+    .msg.ok { color: var(--success); }
+    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.8rem 1.2rem; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .15s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
+    .drop-zone input[type=file] { display: none; }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">Encrypt / Decrypt Text &amp; Files</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>🔐 Encrypt / Decrypt Text &amp; Files</h1>
+    <p>Lock a message or a file with a password, and unlock it again — AES-256-GCM, in your browser.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p>Send a password, a note or a document through email or chat without the channel being able to read it. This tool derives a key from your password with <strong>PBKDF2-SHA-256 (600,000 iterations)</strong> and encrypts with <strong>AES-256-GCM</strong>, which also detects any tampering: a wrong password or a changed character fails cleanly instead of producing garbage.</p>
+    <p>Encrypted text starts with <code>OTENC1.</code>; encrypted files get an <code>.otenc</code> extension. Share the password through a <em>different</em> channel than the message. There is no recovery: if the password is lost, so is the data. All work is done by your browser's Web Crypto API — nothing is uploaded.</p>
+  </section>
+
+<div class="card">
+    <label class="field-label" for="pw">Password</label>
+    <div class="pw-row">
+      <input id="pw" type="password" class="form-input" autocomplete="new-password" placeholder="Choose a strong password">
+      <button class="btn btn-sm" id="pwShow" type="button">👁 Show</button>
+      <button class="btn btn-sm" id="pwGen" type="button">🎲 Generate</button>
+    </div>
+    <div class="strength"><div id="pwBar"></div></div>
+    <div class="msg" id="pwMsg" style="margin-top:.3rem;font-size:.8rem;color:var(--text-muted)"></div>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tText">Text</button>
+      <button class="tab-btn" data-tab="tFile">File</button>
+    </div>
+    <div class="tab-pane active" id="tText">
+      <label class="field-label" for="inTa">Input — plain text to encrypt, or an <code>OTENC1.</code> block to decrypt</label>
+      <textarea id="inTa" class="ta" placeholder="Type a secret message…"></textarea>
+      <div class="mt-2" style="display:flex;gap:.6rem;flex-wrap:wrap">
+        <button class="btn btn-primary" id="encBtn">🔒 Encrypt</button>
+        <button class="btn btn-primary" id="decBtn">🔓 Decrypt</button>
+        <button class="btn" id="swapBtn">⇅ Output → input</button>
+      </div>
+      <div class="msg" id="tMsg"></div>
+      <label class="field-label" for="outTa">Output</label>
+      <textarea id="outTa" class="ta" readonly></textarea>
+      <div class="mt-2"><button class="btn btn-sm" id="copyOut">📋 Copy output</button></div>
+    </div>
+    <div class="tab-pane" id="tFile">
+      <label class="drop-zone" id="fZone">
+        <input type="file" id="fIn">
+        <div class="dz-prompt">📁 Drop a file here or click to choose<br><small>A normal file is encrypted; an <code>.otenc</code> file is decrypted. Up to 200 MB.</small></div>
+      </label>
+      <div class="mt-2" style="display:flex;gap:.6rem;flex-wrap:wrap">
+        <button class="btn btn-primary" id="fEnc">🔒 Encrypt file</button>
+        <button class="btn btn-primary" id="fDec">🔓 Decrypt file</button>
+      </div>
+      <div class="msg" id="fMsg"></div>
+    </div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">encrypt text</span>
+    <span class="page-tag">decrypt text</span>
+    <span class="page-tag">aes-256-gcm</span>
+    <span class="page-tag">encrypt file</span>
+    <span class="page-tag">password protect</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+const OT_MAGIC = 'OTENC1.';
+const FILE_MAGIC = new TextEncoder().encode('OTENCF1');   // 7 bytes
+const PBKDF2_ITER = 600000;
+function b64uEncode(bytes) {
+  let s = ''; const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64uDecode(str) {
+  const s = str.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s + '==='.slice((s.length + 3) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function deriveKey(password, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: PBKDF2_ITER, hash: 'SHA-256' }, base,
+    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+// Packed layout: salt(16) | iv(12) | AES-GCM ciphertext+tag. aad is authenticated but not encrypted:
+// any header that sits outside the packed bytes must be passed here, or a change to it goes unnoticed.
+async function sealBytes(plain, password, aad) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const alg = aad ? { name: 'AES-GCM', iv, additionalData: aad } : { name: 'AES-GCM', iv };
+  const ct = new Uint8Array(await crypto.subtle.encrypt(alg, await deriveKey(password, salt), plain));
+  const out = new Uint8Array(28 + ct.length);
+  out.set(salt, 0); out.set(iv, 16); out.set(ct, 28);
+  return out;
+}
+async function openBytes(packed, password, aad) {
+  if (packed.length < 28 + 16) throw new Error('Data is too short to be encrypted output');
+  const key = await deriveKey(password, packed.subarray(0, 16));
+  const iv = packed.subarray(16, 28);
+  const alg = aad ? { name: 'AES-GCM', iv, additionalData: aad } : { name: 'AES-GCM', iv };
+  try {
+    return new Uint8Array(await crypto.subtle.decrypt(alg, key, packed.subarray(28)));
+  } catch (e) { throw new Error('Wrong password, or the data was changed or cut short'); }
+}
+async function encryptText(text, password) {
+  return OT_MAGIC + b64uEncode(await sealBytes(new TextEncoder().encode(text), password));
+}
+async function decryptText(block, password) {
+  const t = block.trim();
+  if (!t.startsWith(OT_MAGIC)) throw new Error('Not an Office Tools encrypted block (it should start with ' + OT_MAGIC + ')');
+  let packed;
+  try { packed = b64uDecode(t.slice(OT_MAGIC.length)); } catch (e) { throw new Error('The block is damaged (invalid characters)'); }
+  return new TextDecoder('utf-8', { fatal: false }).decode(await openBytes(packed, password));
+}
+// File layout: "OTENCF1" | nameLen(2, big-endian) | sealBytes(name UTF-8 | file bytes), with the 9-byte header as AAD.
+async function encryptFile(bytes, name, password) {
+  const nameB = new TextEncoder().encode(name).subarray(0, 1024);
+  const plain = new Uint8Array(nameB.length + bytes.length);
+  plain.set(nameB, 0); plain.set(bytes, nameB.length);
+  const header = new Uint8Array(9);
+  header.set(FILE_MAGIC, 0); header[7] = nameB.length >> 8; header[8] = nameB.length & 255;
+  const sealed = await sealBytes(plain, password, header);
+  const out = new Uint8Array(9 + sealed.length);
+  out.set(header, 0); out.set(sealed, 9);
+  return out;
+}
+function isEncryptedFile(bytes) { return bytes.length > 9 && FILE_MAGIC.every((b, i) => bytes[i] === b); }
+async function decryptFile(bytes, password) {
+  if (!isEncryptedFile(bytes)) throw new Error('This is not an .otenc file made by this tool');
+  const nameLen = (bytes[7] << 8) | bytes[8];
+  const plain = await openBytes(bytes.subarray(9), password, bytes.slice(0, 9));
+  if (nameLen > plain.length) throw new Error('The file header is damaged');
+  const name = new TextDecoder().decode(plain.subarray(0, nameLen)).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') || 'decrypted';
+  return { name, data: plain.subarray(nameLen) };
+}
+
+const $ = id => document.getElementById(id);
+function say(el, text, kind) { el.textContent = text; el.className = 'msg' + (kind ? ' ' + kind : ''); }
+function needPw(el) {
+  const pw = $('pw').value;
+  if (!pw) { say(el, 'Enter a password first.', 'err'); $('pw').focus(); return null; }
+  return pw;
+}
+function strength(pw) {
+  let pool = 0;
+  if (/[a-z]/.test(pw)) pool += 26; if (/[A-Z]/.test(pw)) pool += 26;
+  if (/\d/.test(pw)) pool += 10; if (/[^a-zA-Z0-9]/.test(pw)) pool += 33;
+  return pw.length * Math.log2(pool || 1);
+}
+$('pw').addEventListener('input', () => {
+  const bits = strength($('pw').value);
+  const pct = Math.min(100, bits / 100 * 100);
+  const bar = $('pwBar');
+  bar.style.width = pct + '%';
+  bar.className = bits < 45 ? 'weak' : bits < 70 ? 'fair' : 'strong';
+  $('pwMsg').textContent = $('pw').value ? '≈ ' + Math.round(bits) + ' bits — ' + (bits < 45 ? 'weak: easy to guess offline' : bits < 70 ? 'fair' : 'strong') : '';
+});
+$('pwShow').addEventListener('click', () => {
+  const p = $('pw'); p.type = p.type === 'password' ? 'text' : 'password';
+  $('pwShow').textContent = p.type === 'password' ? '👁 Show' : '🙈 Hide';
+});
+$('pwGen').addEventListener('click', () => {
+  const CH = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_!@#%';
+  const r = crypto.getRandomValues(new Uint32Array(20));
+  $('pw').value = Array.from(r, x => CH[x % CH.length]).join('');
+  $('pw').type = 'text'; $('pwShow').textContent = '🙈 Hide';
+  $('pw').dispatchEvent(new Event('input'));
+});
+
+async function busy(btns, msgEl, fn) {
+  btns.forEach(b => b.disabled = true);
+  try { await fn(); }
+  catch (e) { say(msgEl, 'Failed: ' + (e.message || e.name) + (e.name === 'RangeError' ? ' — the file is too large for this browser.' : ''), 'err'); }
+  finally { btns.forEach(b => b.disabled = false); }
+}
+const tBtns = [$('encBtn'), $('decBtn')];
+$('encBtn').addEventListener('click', () => busy(tBtns, $('tMsg'), async () => {
+  const pw = needPw($('tMsg')); if (!pw) return;
+  if (!$('inTa').value) { say($('tMsg'), 'Nothing to encrypt.', 'err'); return; }
+  say($('tMsg'), 'Encrypting…');
+  $('outTa').value = await encryptText($('inTa').value, pw);
+  say($('tMsg'), '✓ Encrypted. Share the password separately.', 'ok');
+}));
+$('decBtn').addEventListener('click', () => busy(tBtns, $('tMsg'), async () => {
+  const pw = needPw($('tMsg')); if (!pw) return;
+  say($('tMsg'), 'Decrypting…');
+  try { $('outTa').value = await decryptText($('inTa').value, pw); say($('tMsg'), '✓ Decrypted.', 'ok'); }
+  catch (e) { $('outTa').value = ''; say($('tMsg'), e.message, 'err'); }
+}));
+$('swapBtn').addEventListener('click', () => { $('inTa').value = $('outTa').value; $('outTa').value = ''; });
+$('copyOut').addEventListener('click', () => copyText($('outTa').value, $('copyOut')));
+
+let pickedFile = null;
+const zone = $('fZone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); if (e.dataTransfer.files[0]) pickedFile = e.dataTransfer.files[0]; });
+$('fIn').addEventListener('change', () => { pickedFile = $('fIn').files[0] || null; });
+function download(data, name) {
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+const fBtns = [$('fEnc'), $('fDec')];
+const MAX_FILE = 200 * 1024 * 1024;   // the file is held ~3× over in memory while it is sealed
+$('fEnc').addEventListener('click', () => busy(fBtns, $('fMsg'), async () => {
+  const pw = needPw($('fMsg')); if (!pw) return;
+  if (!pickedFile) { say($('fMsg'), 'Choose a file first.', 'err'); return; }
+  if (pickedFile.size > MAX_FILE) { say($('fMsg'), pickedFile.name + ' is ' + otFmtSize(pickedFile.size) + ' — the limit here is 200 MB.', 'err'); return; }
+  say($('fMsg'), 'Encrypting ' + pickedFile.name + '…');
+  const out = await encryptFile(new Uint8Array(await pickedFile.arrayBuffer()), pickedFile.name, pw);
+  download(out, pickedFile.name + '.otenc');
+  say($('fMsg'), '✓ Saved ' + pickedFile.name + '.otenc (' + otFmtSize(out.length) + '). The original file name is hidden inside.', 'ok');
+}));
+$('fDec').addEventListener('click', () => busy(fBtns, $('fMsg'), async () => {
+  const pw = needPw($('fMsg')); if (!pw) return;
+  if (!pickedFile) { say($('fMsg'), 'Choose an .otenc file first.', 'err'); return; }
+  say($('fMsg'), 'Decrypting…');
+  try {
+    const r = await decryptFile(new Uint8Array(await pickedFile.arrayBuffer()), pw);
+    download(r.data, r.name);
+    say($('fMsg'), '✓ Restored ' + r.name + ' (' + otFmtSize(r.data.length) + ').', 'ok');
+  } catch (e) { say($('fMsg'), e.message, 'err'); }
+}));
+</script>
+</body>
+</html>

@@ -25,15 +25,37 @@ sync_frontend() {
     local domain="${1:-}"
     section "Syncing frontend → $WEB_ROOT"
     mkdir -p "$WEB_ROOT"
-    rsync -a --delete \
+    # A tool that is new and still a draft must not be served as a working page the moment
+    # the copy below finishes: mark it hidden first (lib/admin_service.sh).
+    if declare -F admin_predeclare_drafts >/dev/null; then
+        admin_predeclare_drafts || warn "Draft tools were not pre-marked — see the warning above"
+    fi
+    # Explicit exclude list of everything in the repo that is not part of the site.
+    # A leading / anchors a pattern to the repo root (js/auth.js must not also match a
+    # tools/<x>/js/auth.js). --delete-excluded also removes copies an earlier deploy
+    # already published: plain --delete leaves excluded paths on the receiver alone.
+    # No page fetches a .json from the site (nginx already 404s *.json), so *.json goes.
+    # yt-server/ is synced to its own directory by setup_yt_server/sync_yt_server.
+    # home-worker/ is the Windows download worker and its installer: never part of the site.
+    rsync -a --delete --delete-excluded \
         --exclude='.git' \
         --exclude='.gitignore' \
+        --exclude='/.gitattributes' \
+        --exclude='/.claude/' \
         --exclude='backend' \
         --exclude='deploy.sh' \
         --exclude='undeploy.sh' \
         --exclude='lib' \
+        --exclude='/yt-server/' \
+        --exclude='/home-worker/' \
+        --exclude='/scripts/' \
+        --exclude='/flowcharts/' \
+        --exclude='/admin/' \
+        --exclude='/add_keywords.py' \
+        --exclude='/js/auth.js' \
         --exclude='*.sh' \
         --exclude='*.md' \
+        --exclude='*.json' \
         "$REPO_DIR/" "$WEB_ROOT/"
     chown -R www-data:www-data "$WEB_ROOT"
     chmod -R 755 "$WEB_ROOT"
@@ -47,6 +69,34 @@ sync_frontend() {
     [[ -n "$domain" ]] && _patch_domain "$WEB_ROOT"  "$domain"
 
     success "Frontend deployed to $WEB_ROOT"
+}
+
+# Re-writes the full nginx config from the current templates so new location blocks (the
+# /yt-api/ proxy, tool states, the admin, reviews) are always picked up, then tests the
+# tool-state renderer against the config just written. Safe because the config is generated
+# with no manual customisations. Shared by Option 1 and Option 5: an update from either one
+# applies the same things.
+refresh_nginx_config() {
+    if systemctl is-active --quiet nginx 2>/dev/null && [[ -n "${DOMAIN:-}" ]]; then
+        local ssl_cert="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
+        if [[ -f "$ssl_cert" ]]; then
+            info "Refreshing nginx HTTPS config for ${DOMAIN}…"
+            write_nginx_https "$DOMAIN"
+        elif [[ -f "$NGINX_CONF_PATH" ]]; then
+            info "Refreshing nginx HTTP config for ${DOMAIN}…"
+            write_nginx_http "$DOMAIN"
+        fi
+        success "nginx config refreshed and reloaded"
+        # The self-test inside sync_backend ran before this rewrite, which on the update
+        # that first brings the tool-state hook found no hook to test; run it again now.
+        if [[ -d "$BACKEND_DIR" ]]; then nginx_toolstate_selftest || true; fi
+    elif systemctl is-active --quiet nginx 2>/dev/null; then
+        systemctl reload nginx
+        success "nginx reloaded"
+    fi
+    # Offline library: folders, download host, main-site snippet, manifest (never fails).
+    library_refresh || true
+    return 0
 }
 
 _patch_domain() {
@@ -200,26 +250,12 @@ opt_5_update_repo() {
         # Sync yt-server if installed
         [[ -d "$YT_SERVER_DIR" ]] && sync_yt_server || true
 
-        # Refresh nginx config so new location blocks (e.g. /yt-api/) are always picked up.
-        # Re-write the full config from the current deploy.sh template — safe because the
-        # config is generated from a template with no manual customisations.
-        if systemctl is-active --quiet nginx 2>/dev/null && [[ -n "${DOMAIN:-}" ]]; then
-            local ssl_cert="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
-            if [[ -f "$ssl_cert" ]]; then
-                info "Refreshing nginx HTTPS config for ${DOMAIN}…"
-                write_nginx_https "$DOMAIN"
-            elif [[ -f "$NGINX_CONF_PATH" ]]; then
-                info "Refreshing nginx HTTP config for ${DOMAIN}…"
-                write_nginx_http "$DOMAIN"
-            fi
-            success "nginx config refreshed and reloaded"
-        elif systemctl is-active --quiet nginx 2>/dev/null; then
-            systemctl reload nginx
-            success "nginx reloaded"
-        fi
+        refresh_nginx_config
     ) || { warn "Update failed — check $logf"; press_enter; return 0; }
 
     load_conf
+    # Outside the logged subshell: the password prompt must not pass through tee.
+    admin_first_run_prompt
     if [[ -n "$DOMAIN" ]]; then
         success "Updated to branch '${target_branch}' — https://${DOMAIN}"
     else

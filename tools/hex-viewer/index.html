@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>Online Hex Viewer — Inspect File Bytes &amp; Real File Type | Office Tools</title>
+  <meta name="description" content="Open any file as a hex dump with offsets and ASCII, jump to an offset, search for bytes or text, and detect the real file type from its magic number. Runs locally — the file is never uploaded.">
+  <meta name="keywords" content="hex viewer, hex dump online, hex editor online, view file bytes, file magic number, detect file type, binary viewer, file signature checker, hexdump, inspect binary file">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="Hex Viewer &amp; File Inspector — Office Tools">
+  <meta property="og:description" content="Open any file as a hex dump with offsets and ASCII, jump to an offset, search for bytes or text, and detect the real file type from its magic number. Runs locally — the file is never uploaded.">
+  <meta property="og:url" content="https://tools.grin.money/tools/hex-viewer/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Hex Viewer &amp; File Inspector — Office Tools">
+  <meta name="twitter:description" content="Open any file as a hex dump with offsets and ASCII, jump to an offset, search for bytes or text, and detect the real file type from its magic number. Runs locally — the file is never uploaded.">
+  <link rel="canonical" href="https://tools.grin.money/tools/hex-viewer/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hex Viewer & File Inspector","description":"Open any file as a hex dump with offsets and ASCII, jump to an offset, search for bytes or text, and detect the real file type from its magic number. Runs locally — the file is never uploaded.","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/hex-viewer/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.8rem 1.2rem; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .15s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
+    .drop-zone input[type=file] { display: none; }
+    .info { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .6rem; margin-top: 1rem; }
+    .info div { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: .55rem .75rem; font-size: .85rem; }
+    .info b { display: block; font-size: .72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+    .typebox { margin-top: .8rem; padding: .7rem .9rem; border-radius: var(--radius); background: var(--primary-dim); font-size: .9rem; }
+    .typebox.warn { background: var(--danger-dim); }
+    .bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .8rem 0; }
+    .bar .form-input { width: auto; }
+    .dump { font-family: 'Courier New', monospace; font-size: .82rem; line-height: 1.45; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .8rem; overflow-x: auto; white-space: pre; }
+    .dump .off { color: var(--text-muted); }
+    .dump .asc { color: var(--primary); }
+    .dump .z { opacity: .45; }
+    .dump mark { background: var(--warning-dim); color: var(--text); outline: 1px solid var(--warning); }
+    .msg { font-size: .85rem; color: var(--text-muted); min-height: 1.2em; }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">Hex Viewer &amp; File Inspector</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>🧬 Hex Viewer &amp; File Inspector</h1>
+    <p>Look inside any file byte by byte — and find out what it really is.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p>A file's extension can lie; its first bytes rarely do. This <strong>hex viewer</strong> shows any file as offset · hex · ASCII rows, like <code>xxd</code> or <code>hexdump -C</code>. It also checks the <strong>magic number</strong> to name the real format: a ".pdf" that is really a ZIP, or an "image" that is really a Windows executable.</p>
+    <p>Jump to an offset, search for a hex byte pattern (<code>50 4B 03 04</code>) or plain text, and page through files of hundreds of megabytes. The file is read by your browser and never uploaded.</p>
+  </section>
+
+<div class="card">
+    <label class="drop-zone" id="zone">
+      <input type="file" id="fIn">
+      <div class="dz-prompt">📁 Drop any file here or click to choose</div>
+    </label>
+    <div id="meta" hidden>
+      <div class="info" id="info"></div>
+      <div class="typebox" id="typebox"></div>
+    </div>
+  </div>
+  <div class="card" id="viewCard" hidden>
+    <div class="bar">
+      <button class="btn btn-sm" id="first">⏮</button>
+      <button class="btn btn-sm" id="prev">◀</button>
+      <span id="pageInfo" style="font-size:.85rem"></span>
+      <button class="btn btn-sm" id="next">▶</button>
+      <button class="btn btn-sm" id="last">⏭</button>
+      <input type="text" id="gotoIn" class="form-input" placeholder="Offset: 0x1F0 or 496" style="max-width:190px">
+      <button class="btn btn-sm" id="gotoBtn">Go</button>
+    </div>
+    <div class="bar">
+      <select id="findMode" class="form-input"><option value="text">Text</option><option value="hex">Hex bytes</option></select>
+      <input type="text" id="findIn" class="form-input" placeholder="Search…" style="max-width:260px">
+      <button class="btn btn-sm" id="findBtn">Find next</button>
+      <span class="msg" id="findMsg"></span>
+    </div>
+    <div class="dump" id="dump"></div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">hex viewer</span>
+    <span class="page-tag">hex dump</span>
+    <span class="page-tag">file signature</span>
+    <span class="page-tag">magic number</span>
+    <span class="page-tag">binary viewer</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+const HV_ROW = 16, HV_PAGE = 4096;
+const SIGS = [
+  ['89504E470D0A1A0A', 0, 'PNG image', ['png']], ['FFD8FF', 0, 'JPEG image', ['jpg', 'jpeg', 'jfif']],
+  ['474946383761', 0, 'GIF image', ['gif']], ['474946383961', 0, 'GIF image', ['gif']],
+  ['25504446', 0, 'PDF document', ['pdf']], ['504B0304', 0, 'ZIP archive (also DOCX/XLSX/PPTX/ODT/JAR/APK/EPUB)', ['zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'jar', 'apk', 'epub', 'xpi']],
+  ['504B0506', 0, 'ZIP archive (empty)', ['zip']], ['1F8B', 0, 'GZIP compressed', ['gz', 'tgz']],
+  ['377ABCAF271C', 0, '7-Zip archive', ['7z']], ['526172211A07', 0, 'RAR archive', ['rar']],
+  ['425A68', 0, 'BZIP2 compressed', ['bz2']], ['FD377A585A00', 0, 'XZ compressed', ['xz']], ['28B52FFD', 0, 'Zstandard compressed', ['zst']],
+  ['7F454C46', 0, 'ELF executable (Linux)', ['', 'so', 'bin', 'o']], ['4D5A', 0, 'Windows executable (EXE/DLL)', ['exe', 'dll', 'sys', 'scr', 'msi']],
+  ['CAFEBABE', 0, 'Java class / Mach-O fat binary', ['class']], ['CFFAEDFE', 0, 'Mach-O executable (macOS)', ['', 'dylib']],
+  ['0061736D', 0, 'WebAssembly module', ['wasm']], ['53514C69746520666F726D6174203300', 0, 'SQLite database', ['db', 'sqlite', 'sqlite3']],
+  ['D0CF11E0A1B11AE1', 0, 'Legacy MS Office (DOC/XLS/PPT/MSG)', ['doc', 'xls', 'ppt', 'msg']],
+  ['494433', 0, 'MP3 audio (ID3)', ['mp3']], ['FFFB', 0, 'MP3 audio', ['mp3']], ['664C6143', 0, 'FLAC audio', ['flac']],
+  ['4F676753', 0, 'Ogg media', ['ogg', 'oga', 'ogv', 'opus']], ['1A45DFA3', 0, 'Matroska / WebM video', ['mkv', 'webm']],
+  ['66747970', 4, 'MP4 / MOV / HEIC (ISO media)', ['mp4', 'm4a', 'm4v', 'mov', 'heic', 'heif', 'avif', '3gp']],
+  ['424D', 0, 'BMP image', ['bmp']], ['00000100', 0, 'ICO icon', ['ico']], ['49492A00', 0, 'TIFF image', ['tif', 'tiff', 'dng']], ['4D4D002A', 0, 'TIFF image', ['tif', 'tiff']],
+  ['38425053', 0, 'Photoshop document', ['psd']], ['774F4646', 0, 'WOFF font', ['woff']], ['774F4632', 0, 'WOFF2 font', ['woff2']],
+  ['00010000', 0, 'TrueType font', ['ttf']], ['4F54544F', 0, 'OpenType font', ['otf']], ['7B5C727466', 0, 'RTF document', ['rtf']],
+  ['2D2D2D2D2D424547494E', 0, 'PEM key / certificate', ['pem', 'crt', 'key', 'cer', 'csr']], ['EFBBBF', 0, 'UTF-8 text with BOM', ['txt', 'csv', 'md', 'json', 'xml', 'html']],
+];
+function hexToBytes(h) {
+  const s = h.replace(/[\s,]|0x/gi, '');
+  if (!s || s.length % 2 || /[^0-9a-f]/i.test(s)) throw new Error('Hex pattern needs pairs of 0–9/A–F, e.g. 50 4B 03 04');
+  return Uint8Array.from(s.match(/../g), x => parseInt(x, 16));
+}
+function detectType(bytes, fileName) {
+  const ext = (String(fileName).match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
+  for (const [hex, off, label, exts] of SIGS) {
+    const sig = hexToBytes(hex);
+    if (bytes.length < off + sig.length) continue;
+    if (sig.every((b, i) => bytes[off + i] === b)) {
+      return { label, exts, ext, match: exts.includes(ext) };
+    }
+  }
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
+    const sub = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+    const map = { WEBP: ['WebP image', ['webp']], WAVE: ['WAV audio', ['wav']], 'AVI ': ['AVI video', ['avi']] };
+    const m = map[sub] || ['RIFF container (' + sub + ')', []];
+    return { label: m[0], exts: m[1], ext, match: m[1].includes(ext) };
+  }
+  let printable = 0; const n = Math.min(bytes.length, 4096);
+  for (let i = 0; i < n; i++) { const b = bytes[i]; if (b === 9 || b === 10 || b === 13 || (b >= 32 && b < 127) || b >= 128) printable++; }
+  if (n && printable / n > 0.97) return { label: 'Plain text (no binary signature)', exts: [], ext, match: null };
+  return { label: 'Unknown binary format', exts: [], ext, match: null };
+}
+function findBytes(hay, needle, from) {
+  if (!needle.length) return -1;
+  const first = needle[0];
+  outer: for (let i = Math.max(0, from); i <= hay.length - needle.length; i++) {
+    if (hay[i] !== first) { const j = hay.indexOf(first, i); if (j < 0) return -1; i = j; if (i > hay.length - needle.length) return -1; }
+    for (let k = 1; k < needle.length; k++) if (hay[i + k] !== needle[k]) continue outer;
+    return i;
+  }
+  return -1;
+}
+function dumpRows(bytes, start, end, hlFrom, hlTo) {
+  const H = '0123456789ABCDEF';
+  const lines = [];
+  for (let row = start; row < end; row += HV_ROW) {
+    let hex = '', asc = '';
+    for (let i = 0; i < HV_ROW; i++) {
+      const p = row + i;
+      if (p >= bytes.length) { hex += '   '; continue; }
+      const b = bytes[p];
+      const hl = p >= hlFrom && p < hlTo;
+      const cell = H[b >> 4] + H[b & 15];
+      hex += (hl ? '<mark>' + cell + '</mark>' : b === 0 ? '<span class="z">' + cell + '</span>' : cell) + (i === 7 ? '  ' : ' ');
+      const ch = b >= 32 && b < 127 ? String.fromCharCode(b) : '.';
+      const safe = ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '&' ? '&amp;' : ch;
+      asc += hl ? '<mark>' + safe + '</mark>' : safe;
+    }
+    lines.push('<span class="off">' + row.toString(16).toUpperCase().padStart(8, '0') + '</span>  ' + hex + ' <span class="asc">' + asc + '</span>');
+  }
+  return lines.join('\n');
+}
+
+const $ = id => document.getElementById(id);
+let data = null, page = 0, hl = [-1, -1], lastFind = -1;
+const pages = () => Math.max(1, Math.ceil(data.length / HV_PAGE));
+function show() {
+  page = Math.max(0, Math.min(page, pages() - 1));
+  const start = page * HV_PAGE;
+  $('dump').innerHTML = dumpRows(data, start, Math.min(data.length, start + HV_PAGE), hl[0], hl[1]) || '(empty file)';
+  $('pageInfo').textContent = 'Page ' + (page + 1).toLocaleString() + ' / ' + pages().toLocaleString() + ' · 0x' + start.toString(16).toUpperCase();
+}
+async function load(file) {
+  if (!file) return;
+  const fail = msg => { $('info').textContent = ''; $('typebox').textContent = msg; $('typebox').className = 'typebox warn'; $('meta').hidden = false; $('viewCard').hidden = true; };
+  if (file.size > 512 * 1024 * 1024) { fail('That file is over 512 MB — too large to open in a browser tab.'); return; }
+  try { data = new Uint8Array(await file.arrayBuffer()); }
+  catch (e) { fail('Could not read ' + file.name + ' (' + (e.message || e.name) + ') — the browser may be out of memory.'); return; }
+  page = 0; hl = [-1, -1]; lastFind = -1;
+  const t = detectType(data, file.name);
+  $('info').innerHTML = [['Name', file.name], ['Size', otFmtSize(data.length) + ' (' + data.length.toLocaleString() + ' bytes)'],
+    ['Browser MIME', file.type || '(none)'], ['First bytes', Array.from(data.subarray(0, 8), b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ')]]
+    .map(([k, v]) => '<div><b>' + escHtml(k) + '</b>' + escHtml(v) + '</div>').join('');
+  let msg = 'Detected: ' + t.label + '.', warn = false;
+  if (t.match === false) {
+    warn = true;
+    msg += ' The extension ".' + (t.ext || '') + '" does not match — expected ' + (t.exts.filter(Boolean).map(e => '.' + e).join(', ') || 'no extension') + '. Be careful opening it.';
+  } else if (t.match) msg += ' Matches the extension.';
+  $('typebox').textContent = msg;
+  $('typebox').className = 'typebox' + (warn ? ' warn' : '');
+  $('meta').hidden = false; $('viewCard').hidden = false;
+  show();
+}
+const zone = $('zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); load(e.dataTransfer.files[0]); });
+$('fIn').addEventListener('change', () => load($('fIn').files[0]));
+$('first').addEventListener('click', () => { page = 0; show(); });
+$('prev').addEventListener('click', () => { page--; show(); });
+$('next').addEventListener('click', () => { page++; show(); });
+$('last').addEventListener('click', () => { page = pages() - 1; show(); });
+$('gotoBtn').addEventListener('click', () => {
+  const s = $('gotoIn').value.trim();
+  const off = /^0x/i.test(s) ? parseInt(s, 16) : /[a-f]/i.test(s) ? parseInt(s, 16) : parseInt(s, 10);
+  if (!Number.isFinite(off) || off < 0 || off >= data.length) { $('findMsg').textContent = 'Offset out of range.'; return; }
+  hl = [off, off + 1]; page = Math.floor(off / HV_PAGE); show();
+});
+$('gotoIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('gotoBtn').click(); });
+$('findIn').addEventListener('input', () => { lastFind = -1; });
+$('findBtn').addEventListener('click', () => {
+  let needle;
+  try { needle = $('findMode').value === 'hex' ? hexToBytes($('findIn').value) : new TextEncoder().encode($('findIn').value); }
+  catch (e) { $('findMsg').textContent = e.message; return; }
+  if (!needle.length) return;
+  let at = findBytes(data, needle, lastFind + 1);
+  let wrapped = false;
+  if (at < 0 && lastFind >= 0) { at = findBytes(data, needle, 0); wrapped = true; }
+  if (at < 0) { $('findMsg').textContent = 'Not found.'; return; }
+  lastFind = at; hl = [at, at + needle.length]; page = Math.floor(at / HV_PAGE); show();
+  $('findMsg').textContent = 'Found at 0x' + at.toString(16).toUpperCase() + ' (' + at.toLocaleString() + ')' + (wrapped ? ' — wrapped to start' : '');
+});
+$('findIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('findBtn').click(); });
+</script>
+</body>
+</html>

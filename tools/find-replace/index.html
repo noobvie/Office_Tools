@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>Find &amp; Replace Text Online (Regex) + Extract Emails, URLs, Phones | Office Tools</title>
+  <meta name="description" content="Find and replace in any text with plain words or regular expressions — several rules in a row, live match highlighting. Extract every email, URL, phone number, IP, hashtag or number into a clean list. Runs locally.">
+  <meta name="keywords" content="find and replace online, regex replace, bulk find replace, text replace tool, extract emails from text, extract urls, extract phone numbers, email extractor, url extractor, extract numbers from text">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="Find &amp; Replace + Extract — Office Tools">
+  <meta property="og:description" content="Find and replace in any text with plain words or regular expressions — several rules in a row, live match highlighting. Extract every email, URL, phone number, IP, hashtag or number into a clean list. Runs locally.">
+  <meta property="og:url" content="https://tools.grin.money/tools/find-replace/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Find &amp; Replace + Extract — Office Tools">
+  <meta name="twitter:description" content="Find and replace in any text with plain words or regular expressions — several rules in a row, live match highlighting. Extract every email, URL, phone number, IP, hashtag or number into a clean list. Runs locally.">
+  <link rel="canonical" href="https://tools.grin.money/tools/find-replace/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Find & Replace + Extract","description":"Find and replace in any text with plain words or regular expressions — several rules in a row, live match highlighting. Extract every email, URL, phone number, IP, hashtag or number into a clean list. Runs locally.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/find-replace/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .ta { width: 100%; box-sizing: border-box; min-height: 190px; resize: vertical; font-family: 'Courier New', monospace; font-size: .88rem; line-height: 1.55; background: var(--bg-secondary); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem; outline: none; }
+    .ta:focus { border-color: var(--primary); }
+    .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin: .8rem 0 .35rem; }
+    .rule { display: grid; grid-template-columns: 1fr 1fr auto auto auto auto auto; gap: .4rem; align-items: center; margin-bottom: .45rem; }
+    @media (max-width: 760px) { .rule { grid-template-columns: 1fr 1fr; } }
+    .rule label { font-size: .78rem; display: inline-flex; gap: .25rem; align-items: center; white-space: nowrap; cursor: pointer; }
+    .rule .cnt { font-size: .78rem; color: var(--text-muted); min-width: 4.5rem; text-align: right; }
+    .rule .cnt.bad { color: var(--danger); }
+    .preview { font-family: 'Courier New', monospace; font-size: .86rem; line-height: 1.55; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem; white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow: auto; }
+    .preview mark { background: var(--warning-dim); color: var(--text); outline: 1px solid var(--warning); border-radius: 2px; }
+    .kinds { display: flex; flex-wrap: wrap; gap: .4rem .9rem; margin: .6rem 0; font-size: .86rem; }
+    .kinds label { display: inline-flex; gap: .3rem; align-items: center; cursor: pointer; }
+    .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin-top: .6rem; }
+    .muted { font-size: .84rem; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">Find &amp; Replace + Extract</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>🔎 Find &amp; Replace + Extract</h1>
+    <p>Bulk find & replace with plain text or regex — or pull every email, link or number out of a block of text.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p><strong>Replace</strong> runs one or more find → replace rules over your text, in order. Each rule can match plain text or a <strong>regular expression</strong> (with <code>$1</code>, <code>$2</code>… group references), match case or ignore it, and match whole words only. Matches are highlighted live, with a count for each rule.</p>
+    <p><strong>Extract</strong> scans text you paste (an email thread, a web page, a spreadsheet export) and lists every <strong>email address, URL, phone number, IP address, hashtag, @mention, date or number</strong> it finds. You can remove duplicates and sort the list before copying or downloading it. Everything runs in your browser.</p>
+  </section>
+
+<div class="card">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tRep">Find &amp; replace</button>
+      <button class="tab-btn" data-tab="tExt">Extract</button>
+    </div>
+
+    <div class="tab-pane active" id="tRep">
+      <label class="field-label" for="src">Text</label>
+      <textarea id="src" class="ta" spellcheck="false" placeholder="Paste your text here…">Contact John Smith at john.smith@example.com or 555-0134.
+Invoice INV-2024-001 was sent on 2024-03-15; INV-2024-002 on 2024-04-02.</textarea>
+      <label class="field-label">Rules (applied top to bottom)</label>
+      <div id="rules"></div>
+      <div class="row">
+        <button class="btn btn-sm" id="addRule">＋ Add rule</button>
+        <span class="muted">Regex tip: <code>INV-(\d{4})-(\d+)</code> → <code>$1/$2</code></span>
+      </div>
+      <label class="field-label">Matches of the first rule</label>
+      <div class="preview" id="preview"></div>
+      <label class="field-label" for="out">Result</label>
+      <textarea id="out" class="ta" readonly spellcheck="false"></textarea>
+      <div class="row">
+        <button class="btn btn-primary" id="copyOut">📋 Copy result</button>
+        <button class="btn" id="useOut">⇅ Result → text</button>
+        <span class="muted" id="repStat"></span>
+      </div>
+    </div>
+
+    <div class="tab-pane" id="tExt">
+      <label class="field-label" for="exSrc">Text to scan</label>
+      <textarea id="exSrc" class="ta" spellcheck="false" placeholder="Paste an email thread, web page or export…"></textarea>
+      <div class="kinds" id="kinds"></div>
+      <div class="kinds">
+        <label><input type="checkbox" id="exUniq" checked> Remove duplicates</label>
+        <label><input type="checkbox" id="exSort"> Sort A→Z</label>
+        <label><input type="checkbox" id="exLower"> Lowercase emails</label>
+        <label>Separator <select id="exSep" class="form-input" style="width:auto;padding:.2rem .4rem"><option value="nl">New line</option><option value="comma">Comma</option><option value="semi">Semicolon (Outlook)</option></select></label>
+      </div>
+      <label class="field-label" for="exOut">Found</label>
+      <textarea id="exOut" class="ta" readonly spellcheck="false"></textarea>
+      <div class="row">
+        <button class="btn btn-primary" id="exCopy">📋 Copy</button>
+        <button class="btn" id="exDl">⬇ Download .txt</button>
+        <span class="muted" id="exStat"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">find and replace</span>
+    <span class="page-tag">regex replace</span>
+    <span class="page-tag">extract emails</span>
+    <span class="page-tag">extract urls</span>
+    <span class="page-tag">text tools</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+function escapeRegex(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+// The 'u' flag is used only when needed: it rejects ordinary JS patterns such as \- or [\w-.].
+// Word mode prefers a Unicode letter boundary (needs 'u'); if the user's pattern only compiles without 'u',
+// it falls back to a boundary built from ASCII word characters plus the Latin-1+ letter range.
+function buildRegex(rule) {
+  if (!rule.find) return null;
+  const src = rule.regex ? rule.find : escapeRegex(rule.find);
+  const flags = 'g' + (rule.caseSens ? '' : 'i') + (rule.regex && rule.multiline ? 'm' : '');
+  const userNeedsU = rule.regex && /\\[pP]\{|\\u\{/.test(src);
+  if (!rule.word) return new RegExp(src, flags + (userNeedsU ? 'u' : ''));
+  try { return new RegExp('(?<![\\p{L}\\p{N}_])(?:' + src + ')(?![\\p{L}\\p{N}_])', flags + 'u'); }
+  catch (e) {
+    if (userNeedsU) throw e;
+    return new RegExp('(?<![A-Za-z0-9_\\u00C0-\\uFFFF])(?:' + src + ')(?![A-Za-z0-9_\\u00C0-\\uFFFF])', flags);
+  }
+}
+function applyRule(text, rule) {
+  const re = buildRegex(rule);
+  if (!re) return { text, count: 0 };
+  // Regex mode: \n and \t in the replacement mean newline/tab and $1… are groups. Plain mode: "$" is literal.
+  const repl = rule.regex ? rule.replace.replace(/\\n/g, '\n').replace(/\\t/g, '\t') : rule.replace.replace(/\$/g, '$$$$');
+  const count = (text.match(re) || []).length;
+  return count ? { text: text.replace(re, repl), count } : { text, count: 0 };
+}
+function applyRules(text, rules) {
+  const counts = [];
+  for (const r of rules) {
+    try { const res = applyRule(text, r); text = res.text; counts.push(res.count); }
+    catch (e) { counts.push(e); }
+  }
+  return { text, counts };
+}
+// The ipv6 regex only finds candidates; this decides. Without "::" all 8 groups must be present, which
+// also keeps clock times (10:30:00) out.
+function isIPv6(s) {
+  const dbl = s.split('::').length - 1;
+  if (dbl > 1 || !/[0-9a-f]/i.test(s)) return false;
+  const groups = s.split(':').filter(g => g !== '');
+  if (groups.some(g => g.length > 4)) return false;
+  return dbl ? groups.length <= 7 : groups.length === 8 && !/^:|:$/.test(s);
+}
+const EXTRACTORS = {
+  email:   { label: 'Emails', re: /[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}/g },
+  url:     { label: 'URLs', re: /\b(?:https?:\/\/|www\.)[^\s<>"'`()]+(?:\([^\s<>"'`()]*\)[^\s<>"'`()]*)*/gi, clean: s => s.replace(/[.,;:!?]+$/, '') },
+  phone:   { label: 'Phone numbers', re: /(?<![\w+])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,4}(?:[\s.-]?\d{2,4}){1,4}(?!\w)/g,
+             keep: s => { const d = s.replace(/\D/g, ''); return d.length >= 7 && d.length <= 15 && !/^\d{4}-\d{2}-\d{2}$/.test(s) && !/^(19|20)\d{2}$/.test(s); } },
+  ipv4:    { label: 'IPv4', re: /\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b/g },
+  ipv6:    { label: 'IPv6', re: /(?<![:\w])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![:\w])/gi, keep: isIPv6 },
+  hashtag: { label: 'Hashtags', re: /(?<![\w&#])#[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*/gu },
+  mention: { label: '@mentions', re: /(?<![\w.@])@[A-Za-z0-9_](?:[A-Za-z0-9_.]{0,28}[A-Za-z0-9_])?(?![\w@]|\.[A-Za-z])/g },
+  date:    { label: 'Dates', re: /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.? \d{1,2},? \d{4}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]* \d{4})\b/gi },
+  number:  { label: 'Numbers', re: /(?<![\w.])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w])|(?<![\w.])-?\d+(?:\.\d+)?(?![\w])/g },
+};
+function extract(text, kinds, opts) {
+  let all = [];
+  for (const k of kinds) {
+    const ex = EXTRACTORS[k];
+    let found = (text.match(ex.re) || []).map(s => ex.clean ? ex.clean(s) : s);
+    if (ex.keep) found = found.filter(ex.keep);
+    if (k === 'email' && opts.lower) found = found.map(s => s.toLowerCase());
+    all = all.concat(found);
+  }
+  if (opts.uniq) { const seen = new Set(); all = all.filter(s => { const key = s.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; }); }
+  if (opts.sort) all.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  return all;
+}
+
+const $ = id => document.getElementById(id);
+const rulesEl = $('rules');
+function addRule(r = {}) {
+  const row = document.createElement('div');
+  row.className = 'rule';
+  row.innerHTML = '<input type="text" class="form-input r-find" placeholder="Find" spellcheck="false">' +
+    '<input type="text" class="form-input r-rep" placeholder="Replace with" spellcheck="false">' +
+    '<label><input type="checkbox" class="r-re"> Regex</label>' +
+    '<label><input type="checkbox" class="r-case"> Aa</label>' +
+    '<label><input type="checkbox" class="r-word"> Word</label>' +
+    '<span class="cnt"></span>' +
+    '<button class="btn btn-sm r-del" title="Remove rule">✕</button>';
+  row.querySelector('.r-find').value = r.find || '';
+  row.querySelector('.r-rep').value = r.replace || '';
+  row.querySelector('.r-re').checked = !!r.regex;
+  rulesEl.appendChild(row);
+  return row;
+}
+function readRules() {
+  return [...rulesEl.querySelectorAll('.rule')].map(row => ({
+    find: row.querySelector('.r-find').value, replace: row.querySelector('.r-rep').value,
+    regex: row.querySelector('.r-re').checked, caseSens: row.querySelector('.r-case').checked,
+    word: row.querySelector('.r-word').checked, multiline: true }));
+}
+function highlight(text, rule) {
+  let re;
+  try { re = buildRegex(rule); } catch (e) { return escHtml(text); }
+  if (!re) return escHtml(text);
+  let html = '', last = 0, n = 0, m;
+  while ((m = re.exec(text)) && n < 2000) {
+    if (m[0] === '') { re.lastIndex++; continue; }
+    html += escHtml(text.slice(last, m.index)) + '<mark>' + escHtml(m[0]) + '</mark>';
+    last = m.index + m[0].length; n++;
+  }
+  return html + escHtml(text.slice(last));
+}
+let timer = null;
+function run() {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    const src = $('src').value;
+    const rules = readRules();
+    const res = applyRules(src, rules);
+    [...rulesEl.querySelectorAll('.cnt')].forEach((el, i) => {
+      const c = res.counts[i];
+      el.classList.toggle('bad', c instanceof Error);
+      el.textContent = c instanceof Error ? 'bad regex' : rules[i].find ? c + ' match' + (c === 1 ? '' : 'es') : '';
+      el.title = c instanceof Error ? c.message : '';
+    });
+    $('preview').innerHTML = src.length > 200000 ? escHtml('(Preview is off for text over 200,000 characters.)') : highlight(src, rules[0] || {});
+    $('out').value = res.text;
+    const total = res.counts.reduce((a, c) => a + (typeof c === 'number' ? c : 0), 0);
+    $('repStat').textContent = total + ' replacement' + (total === 1 ? '' : 's');
+  }, $('src').value.length > 50000 ? 400 : 60);
+}
+rulesEl.addEventListener('input', run);
+rulesEl.addEventListener('change', run);
+rulesEl.addEventListener('click', e => {
+  if (!e.target.closest('.r-del')) return;
+  e.target.closest('.rule').remove();
+  if (!rulesEl.children.length) addRule();
+  run();
+});
+$('src').addEventListener('input', run);
+$('addRule').addEventListener('click', () => { addRule().querySelector('.r-find').focus(); });
+$('copyOut').addEventListener('click', () => copyText($('out').value, $('copyOut')));
+$('useOut').addEventListener('click', () => { $('src').value = $('out').value; run(); });
+addRule({ find: 'INV-(\\d{4})-(\\d+)', replace: '$1/$2', regex: true });
+addRule({ find: 'John Smith', replace: 'J. Smith' });
+run();
+
+// Extract
+const DEFAULT_ON = new Set(['email', 'url']);
+$('kinds').innerHTML = Object.entries(EXTRACTORS).map(([k, ex]) =>
+  '<label><input type="checkbox" data-kind="' + escHtml(k) + '"' + (DEFAULT_ON.has(k) ? ' checked' : '') + '> ' + escHtml(ex.label) + '</label>').join('');
+function runExtract() {
+  const kinds = [...document.querySelectorAll('[data-kind]:checked')].map(c => c.dataset.kind);
+  const list = extract($('exSrc').value, kinds, { uniq: $('exUniq').checked, sort: $('exSort').checked, lower: $('exLower').checked });
+  const sep = { nl: '\n', comma: ', ', semi: '; ' }[$('exSep').value];
+  $('exOut').value = list.join(sep);
+  $('exStat').textContent = list.length + ' item' + (list.length === 1 ? '' : 's');
+}
+['exSrc', 'exUniq', 'exSort', 'exLower', 'exSep', 'kinds'].forEach(id => { $(id).addEventListener('input', runExtract); $(id).addEventListener('change', runExtract); });
+$('exCopy').addEventListener('click', () => copyText($('exOut').value, $('exCopy')));
+$('exDl').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([$('exOut').value], { type: 'text/plain' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'extracted.txt'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+});
+</script>
+</body>
+</html>

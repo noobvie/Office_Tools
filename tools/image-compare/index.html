@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>Image Compare — Before/After Slider &amp; Pixel Difference Online | Office Tools</title>
+  <meta name="description" content="Compare two images with a before/after slider, side by side, blink, opacity overlay or a pixel-difference map that highlights every change and counts the changed pixels. Runs locally — no upload.">
+  <meta name="keywords" content="image compare, compare two images, image diff, before after slider, pixel difference, visual diff, screenshot comparison, find differences between images, image difference checker, photo comparison">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="Image Compare — Office Tools">
+  <meta property="og:description" content="Compare two images with a before/after slider, side by side, blink, opacity overlay or a pixel-difference map that highlights every change and counts the changed pixels. Runs locally — no upload.">
+  <meta property="og:url" content="https://tools.grin.money/tools/image-compare/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Image Compare — Office Tools">
+  <meta name="twitter:description" content="Compare two images with a before/after slider, side by side, blink, opacity overlay or a pixel-difference map that highlights every change and counts the changed pixels. Runs locally — no upload.">
+  <link rel="canonical" href="https://tools.grin.money/tools/image-compare/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Image Compare","description":"Compare two images with a before/after slider, side by side, blink, opacity overlay or a pixel-difference map that highlights every change and counts the changed pixels. Runs locally — no upload.","applicationCategory":"MultimediaApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/image-compare/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+    @media (max-width: 640px) { .pair { grid-template-columns: 1fr; } }
+    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.3rem 1rem; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .15s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
+    .drop-zone input[type=file] { display: none; }
+    .dz-title { font-weight: 700; color: var(--text); margin-bottom: .2rem; }
+    .modes { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
+    .modes .btn.active { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+    .ctrl { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; font-size: .86rem; margin-bottom: .6rem; min-height: 2rem; }
+    .ctrl input[type=range] { width: 180px; }
+    .stage { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: .5rem; text-align: center; overflow: auto; }
+    .stage canvas { max-width: 100%; height: auto; }
+    .stage.slider canvas { cursor: ew-resize; touch-action: none; }
+    .stats { font-size: .88rem; margin-top: .6rem; color: var(--text-muted); }
+    .stats strong { color: var(--text); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">Image Compare</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>🔍 Image Compare</h1>
+    <p>Put two images head to head — slide, blink, overlay, or let the pixel diff show exactly what changed.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p>Check a retouched photo against the original, a new website screenshot against last week's, or two exports that should be identical. Load a <strong>before</strong> and an <strong>after</strong> image and switch between a <strong>drag slider</strong>, <strong>side by side</strong>, <strong>blink</strong> (flip between them, the fastest way to spot small changes), an <strong>opacity overlay</strong>, and a <strong>difference map</strong> that paints every changed pixel red and reports what share of the image changed.</p>
+    <p>Images of different sizes are scaled to match the first one. The difference threshold ignores tiny compression noise. You can save the current view as a PNG. Everything is processed in your browser; images are never uploaded.</p>
+  </section>
+
+<div class="card">
+    <div class="pair">
+      <label class="drop-zone" id="zoneA"><input type="file" id="fA" accept="image/*,.heic,.heif">
+        <div class="dz-title">Image A — before</div><div class="dz-prompt">Drop or click to choose</div></label>
+      <label class="drop-zone" id="zoneB"><input type="file" id="fB" accept="image/*,.heic,.heif">
+        <div class="dz-title">Image B — after</div><div class="dz-prompt">Drop or click to choose</div></label>
+    </div>
+  </div>
+  <div class="card" id="viewCard" hidden>
+    <div class="modes" id="modes">
+      <button class="btn btn-sm active" data-mode="slider">↔ Slider</button>
+      <button class="btn btn-sm" data-mode="side">▥ Side by side</button>
+      <button class="btn btn-sm" data-mode="diff">🟥 Difference</button>
+      <button class="btn btn-sm" data-mode="blink">👁 Blink</button>
+      <button class="btn btn-sm" data-mode="overlay">◐ Overlay</button>
+    </div>
+    <div class="ctrl" id="ctrl"></div>
+    <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+    <div class="stats" id="stats"></div>
+    <div class="mt-2" style="display:flex;gap:.6rem;flex-wrap:wrap">
+      <button class="btn btn-primary" id="saveBtn">⬇ Save view as PNG</button>
+      <button class="btn" id="swapBtn">⇄ Swap A and B</button>
+    </div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">image compare</span>
+    <span class="page-tag">image diff</span>
+    <span class="page-tag">before after slider</span>
+    <span class="page-tag">pixel difference</span>
+    <span class="page-tag">visual diff</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+// a, b: RGBA Uint8ClampedArray of equal length. Returns a visual map (changed = red over a faded copy of A) and stats.
+function pixelDiff(a, b, threshold) {
+  const out = new Uint8ClampedArray(a.length);
+  let changed = 0, maxDiff = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]), Math.abs(a[i + 3] - b[i + 3]));
+    if (d > maxDiff) maxDiff = d;
+    if (d > threshold) {
+      changed++;
+      out[i] = 255; out[i + 1] = 0; out[i + 2] = 40; out[i + 3] = 255;
+    } else {
+      const g = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2];
+      const v = 255 - (255 - g) * 0.25;
+      out[i] = out[i + 1] = out[i + 2] = v; out[i + 3] = 255;
+    }
+  }
+  return { out, changed, total: a.length / 4, maxDiff };
+}
+
+const $ = id => document.getElementById(id);
+const MAX_EDGE = 4000;
+let imgA = null, imgB = null, mode = 'slider', split = 0.5, blinkTimer = null, blinkShowB = false;
+let W = 0, H = 0, dataA = null, dataB = null, diffCache = null;
+const cv = $('cv'), ctx = cv.getContext('2d');
+
+async function toBitmap(file) {
+  const f = await otNormalizeImage(file);
+  return await createImageBitmap(f);
+}
+function prepare() {
+  if (!imgA || !imgB) return;
+  const scale = Math.min(1, MAX_EDGE / Math.max(imgA.width, imgA.height));
+  W = Math.round(imgA.width * scale); H = Math.round(imgA.height * scale);
+  const off = new OffscreenCanvas(W, H), o = off.getContext('2d', { willReadFrequently: true });
+  o.drawImage(imgA, 0, 0, W, H); dataA = o.getImageData(0, 0, W, H);
+  o.clearRect(0, 0, W, H); o.drawImage(imgB, 0, 0, W, H); dataB = o.getImageData(0, 0, W, H);
+  diffCache = null;
+  const note = [];
+  if (imgA.width !== imgB.width || imgA.height !== imgB.height) note.push('Sizes differ (' + imgA.width + '×' + imgA.height + ' vs ' + imgB.width + '×' + imgB.height + ') — B is stretched to A.');
+  if (scale < 1) note.push('Compared at ' + W + '×' + H + ' (scaled down for speed).');
+  $('stats').textContent = note.join(' ');
+  $('viewCard').hidden = false;
+  setMode(mode);
+}
+function drawSlider() {
+  cv.width = W; cv.height = H;
+  ctx.putImageData(dataA, 0, 0);
+  const x = Math.round(W * split);
+  ctx.putImageData(dataB, 0, 0, x, 0, W - x, H);
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillRect(x - 1, 0, 3, H);
+  ctx.beginPath(); ctx.arc(x + .5, H / 2, Math.max(10, W / 80), 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.font = 'bold ' + Math.max(12, Math.round(W / 60)) + 'px sans-serif';
+  ctx.textBaseline = 'top'; ctx.fillText('A', 10, 10); ctx.textAlign = 'right'; ctx.fillText('B', W - 10, 10); ctx.textAlign = 'left';
+}
+function drawSide() {
+  const gap = Math.round(W * 0.02);
+  cv.width = W * 2 + gap; cv.height = H;
+  ctx.putImageData(dataA, 0, 0); ctx.putImageData(dataB, W + gap, 0);
+}
+function drawDiff() {
+  const th = Number(($('thr') || {}).value || 16);
+  if (!diffCache || diffCache.th !== th) diffCache = { th, ...pixelDiff(dataA.data, dataB.data, th) };
+  cv.width = W; cv.height = H;
+  ctx.putImageData(new ImageData(diffCache.out, W, H), 0, 0);
+  const pct = diffCache.changed / diffCache.total * 100;
+  const pctText = pct < 0.01 && pct > 0 ? '<0.01' : pct.toFixed(2);
+  const tail = diffCache.changed === 0 ? ' — the images are identical at this threshold.' : '';
+  $('stats').innerHTML = '<strong>' + escHtml(diffCache.changed.toLocaleString()) + '</strong> of ' + escHtml(diffCache.total.toLocaleString()) + ' pixels changed (<strong>' +
+    escHtml(pctText) + '%</strong>) · largest channel difference ' + escHtml(String(diffCache.maxDiff)) + '/255' + escHtml(tail);
+}
+function drawOverlay() {
+  cv.width = W; cv.height = H;
+  ctx.putImageData(dataA, 0, 0);
+  ctx.globalAlpha = Number($('opac').value) / 100;
+  const t = new OffscreenCanvas(W, H); t.getContext('2d').putImageData(dataB, 0, 0);
+  ctx.drawImage(t, 0, 0); ctx.globalAlpha = 1;
+}
+function drawBlink() { cv.width = W; cv.height = H; ctx.putImageData(blinkShowB ? dataB : dataA, 0, 0); $('blinkLbl').textContent = blinkShowB ? 'Showing B' : 'Showing A'; }
+function draw() { ({ slider: drawSlider, side: drawSide, diff: drawDiff, blink: drawBlink, overlay: drawOverlay })[mode](); }
+function setMode(m) {
+  mode = m; clearInterval(blinkTimer);
+  document.querySelectorAll('#modes .btn').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  $('stage').classList.toggle('slider', m === 'slider');
+  const c = $('ctrl');
+  if (m === 'slider') c.textContent = 'Drag on the image to move the divider.';
+  else if (m === 'side') c.textContent = 'A on the left, B on the right.';
+  else if (m === 'diff') { c.innerHTML = '<label>Ignore differences up to <input type="range" id="thr" min="0" max="128" value="16"> <span id="thrV">16</span>/255</label>'; $('thr').addEventListener('input', () => { $('thrV').textContent = $('thr').value; draw(); }); }
+  else if (m === 'overlay') { c.innerHTML = '<label>B opacity <input type="range" id="opac" min="0" max="100" value="50"></label>'; $('opac').addEventListener('input', draw); }
+  else if (m === 'blink') {
+    c.innerHTML = '<label>Speed <input type="range" id="blinkMs" min="150" max="1500" value="600" step="50"></label> <span id="blinkLbl"></span> <button class="btn btn-sm" id="blinkPause">⏸ Pause</button>';
+    const start = () => { clearInterval(blinkTimer); blinkTimer = setInterval(() => { blinkShowB = !blinkShowB; draw(); }, Number($('blinkMs').value)); };
+    $('blinkMs').addEventListener('input', start);
+    $('blinkPause').addEventListener('click', () => { if (blinkTimer) { clearInterval(blinkTimer); blinkTimer = null; $('blinkPause').textContent = '▶ Play'; } else { start(); $('blinkPause').textContent = '⏸ Pause'; } });
+    start();
+  }
+  if (m !== 'diff' && dataA) { const s = $('stats'); if (s.innerHTML.includes('pixels changed')) s.textContent = ''; }
+  draw();
+}
+$('modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b && dataA) setMode(b.dataset.mode); });
+let dragging = false;
+function moveSplit(e) {
+  const r = cv.getBoundingClientRect();
+  split = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); draw();
+}
+cv.addEventListener('pointerdown', e => { if (mode !== 'slider') return; dragging = true; cv.setPointerCapture(e.pointerId); moveSplit(e); });
+cv.addEventListener('pointermove', e => { if (dragging) moveSplit(e); });
+cv.addEventListener('pointerup', () => { dragging = false; });
+function bindZone(zoneId, inputId, setter) {
+  const zone = $(zoneId);
+  const handle = async f => { if (!f) return; try { setter(await toBitmap(f)); prepare(); } catch (e) { $('stats').textContent = 'Could not open ' + f.name + ': ' + e.message; $('viewCard').hidden = false; } };
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); handle(e.dataTransfer.files[0]); });
+  $(inputId).addEventListener('change', () => handle($(inputId).files[0]));
+}
+bindZone('zoneA', 'fA', b => { imgA = b; });
+bindZone('zoneB', 'fB', b => { imgB = b; });
+$('swapBtn').addEventListener('click', () => { [imgA, imgB] = [imgB, imgA]; prepare(); });
+$('saveBtn').addEventListener('click', () => cv.toBlob(b => {
+  const url = URL.createObjectURL(b); const a = document.createElement('a'); a.href = url; a.download = 'compare-' + mode + '.png'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}, 'image/png'));
+</script>
+</body>
+</html>

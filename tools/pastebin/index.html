@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <title>Pastebin — Office Tools</title>
   <meta name="description" content="Share text and code snippets via a private link. Supports 18 syntax types, configurable expiry (1 day to forever), and burn-after-read mode for one-time private sharing.">
   <meta name="keywords" content="pastebin, code sharing, share code online, syntax highlight paste, private paste, burn after read, self-hosted pastebin">
@@ -202,6 +203,7 @@
       <button class="btn btn-secondary" id="copyContentBtn">Copy Content</button>
       <button class="btn btn-secondary" id="downloadTxtBtn">Download .txt</button>
       <a href="index.html" class="btn btn-secondary">New Paste</a>
+      <button class="btn btn-ghost" id="reportBtn" type="button">Report abuse</button>
     </div>
 
     <div id="viewError" class="card mt-2 hidden">
@@ -231,18 +233,13 @@
 </main>
 
 <script src="../../js/config.js"></script>
-<script src="../../js/common.js"></script>
+<script src="../../js/common.js?v=captcha2"></script>
 <script>
-const API = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+const API = otApiBase();
 
 /* ── CAPTCHA ─────────────────────────────────────────────── */
-let _ca = 0, _cb = 0;
-function refreshCaptcha() {
-  _ca = Math.floor(Math.random() * 9) + 1;
-  _cb = Math.floor(Math.random() * 9) + 1;
-  document.getElementById('captchaLabel').textContent = `What is ${_ca} + ${_cb}?`;
-  document.getElementById('captchaInput').value = '';
-}
+const captcha = otCaptchaCreate(document.getElementById('captchaLabel'), document.getElementById('captchaInput'));
+function refreshCaptcha() { return captcha.refresh(); }
 
 /* ── Helpers ─────────────────────────────────────────────── */
 function genCode(len = 10) {
@@ -303,18 +300,22 @@ document.getElementById('createBtn').addEventListener('click', async () => {
   const btn = document.getElementById('createBtn');
   btn.textContent = 'Creating…'; btn.disabled = true;
 
+  let sentToken = false;
   try {
+    const cs = await captcha.ensureFresh();
+    if (cs !== 'ok') throw new Error(cs === 'renewed' ? OT_CAPTCHA_EXPIRED_MSG : OT_CAPTCHA_DOWN_MSG);
     const code    = genCode(10);
     const expires = calcExpiry(expDays);
 
+    sentToken = true;
     const r = await fetch(`${API}/api/tools/p`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, title, content, syntax, expires, burn_after_read: burn,
-        ca: _ca, cb: _cb, ans: captchaAns }),
+        ans: captchaAns, ctoken: captcha.token }),
     });
     const d = await r.json();
-    if (!r.ok) { refreshCaptcha(); throw new Error(d.error || 'Server error'); }
+    if (!r.ok) throw new Error(d.error || 'Server error');
 
     const shareUrl = `${location.origin}/tools/pastebin/?id=${code}`;
     document.getElementById('pasteShareUrl').textContent = shareUrl;
@@ -330,6 +331,7 @@ document.getElementById('createBtn').addEventListener('click', async () => {
     errBox.textContent = err.message || 'Something went wrong. Please try again.';
     errBox.classList.remove('hidden');
   } finally {
+    if (sentToken) refreshCaptcha();   // the token is single use, whatever the outcome
     btn.textContent = 'Create Paste'; btn.disabled = false;
   }
 });
@@ -369,6 +371,7 @@ async function loadPaste(id) {
       // Server already deleted the paste on GET when burn_after_read=true
     }
 
+    document.getElementById('reportBtn').onclick = () => otReportAbuse('paste', id);
     document.getElementById('copyContentBtn').onclick = () =>
       copyText(rec.content, document.getElementById('copyContentBtn'));
 

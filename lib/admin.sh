@@ -12,32 +12,39 @@ opt_6_admin_tasks() {
         section "Option 6 — Admin Tasks"
 
         echo -e "    ${BOLD}a)${RESET}  Service Status       ${DIM}detailed status for all services${RESET}"
-        echo -e "    ${BOLD}b)${RESET}  Restart All Services ${DIM}nginx · api · pot-provider · yt-server${RESET}"
+        echo -e "    ${BOLD}b)${RESET}  Restart All Services ${DIM}nginx · api · admin · pot-provider · yt-server${RESET}"
         echo -e "    ${BOLD}c)${RESET}  URLs & Ports         ${DIM}list all tool URLs, APIs, and listening ports${RESET}"
         echo -e "    ${BOLD}d)${RESET}  Backup Database      ${DIM}back up SQLite DB → /opt/office-tools/backups/${RESET}"
         echo -e "    ${BOLD}e)${RESET}  Restore Database     ${DIM}restore from a previous backup${RESET}"
         echo -e "    ${BOLD}f)${RESET}  Clean Old Logs       ${DIM}delete deploy logs older than 30 days${RESET}"
         echo -e "    ${BOLD}g)${RESET}  Purge Temp Files     ${DIM}file-share uploads${RESET}"
-        echo -e "    ${BOLD}h)${RESET}  Update yt-server     ${DIM}sync from repo, update yt-dlp + PO-token provider, restart${RESET}"
+        echo -e "    ${BOLD}h)${RESET}  Update yt-server     ${DIM}VPS download engine + yt-dlp + PO-token provider, with the page, backend and nginx it needs${RESET}"
         echo -e "    ${BOLD}i)${RESET}  Feedback emails      ${DIM}set / update notification email addresses${RESET}"
-        echo -e "    ${BOLD}j)${RESET}  YouTube cookies      ${DIM}install / test / remove cookies.txt for yt-server${RESET}"
+        echo -e "    ${BOLD}k)${RESET}  Web admin            ${DIM}break-glass: password · unlock · allow my IP · gate status${RESET}"
+        echo -e "    ${BOLD}l)${RESET}  Cloudflare origin lock ${DIM}Authenticated Origin Pulls: upload · verify · enforce · break-glass${RESET}"
+        echo -e "    ${BOLD}m)${RESET}  Offline library      ${DIM}publish uploads · list · remove · download host${RESET}"
+        echo -e "    ${BOLD}n)${RESET}  YouTube downloads    ${DIM}on/off · engine (home worker or this VPS)${RESET}"
         echo -e "  ${DIM}  ──────────────────────────────────────────────${RESET}"
         echo -e "    ${BOLD}0)${RESET}  Back"
         echo ""
-        echo -ne "  Choose [a-j / 0]: "; read -r _sub
+        echo -ne "  Choose [a-n / 0]: "; read -r _sub
         echo ""
 
         case "${_sub,,}" in
-            a)  _admin_service_status   ;;
-            b)  _admin_restart_all      ;;
-            c)  _admin_list_urls        ;;
-            d)  _admin_backup_db        ;;
-            e)  _admin_restore_db       ;;
-            f)  _admin_clean_logs       ;;
-            g)  _admin_purge_temp       ;;
-            h)  _admin_update_yt_server  ;;
-            i)  _admin_feedback_email   ;;
-            j)  _admin_configure_cookies ;;
+            a)  _admin_service_status   || true ;;
+            b)  _admin_restart_all      || true ;;
+            c)  _admin_list_urls        || true ;;
+            d)  _admin_backup_db        || true ;;
+            e)  _admin_restore_db       || true ;;
+            f)  _admin_clean_logs       || true ;;
+            g)  _admin_purge_temp       || true ;;
+            h)  _admin_update_yt_server  || true ;;
+            i)  _admin_feedback_email   || true ;;
+            j)  _admin_yt_cookies_retired || true ;;
+            k)  admin_service_menu       || true ;;
+            l)  origin_pull_menu         || true ;;
+            m)  library_menu || true     ;;
+            n)  _admin_yt_download_switch || true ;;
             0)  return 0                ;;
             *)  warn "Invalid: $_sub"   ;;
         esac
@@ -46,7 +53,7 @@ opt_6_admin_tasks() {
 
 _admin_service_status() {
     section "Service Status"
-    local svcs=("nginx" "office-tools-api" "office-tools-cobalt" "office-tools-pot")
+    local svcs=("nginx" "office-tools-api" "office-tools-admin" "office-tools-cobalt" "office-tools-pot")
     for svc in "${svcs[@]}"; do
         if ! systemctl list-unit-files "${svc}.service" &>/dev/null 2>&1 \
            || ! systemctl list-unit-files "${svc}.service" 2>/dev/null | grep -q "^${svc}"; then
@@ -80,7 +87,7 @@ _admin_service_status() {
     # Port listener table
     echo -e "  ${BOLD}Listening ports:${RESET}"
     echo -e "  ────────────────────────────────────────"
-    for port_svc in "80:nginx (HTTP)" "443:nginx (HTTPS)" "3001:api-server" "9000:yt-server (YouTube downloads)" "${POT_PORT}:PO-token provider (bgutil)"; do
+    for port_svc in "80:nginx (HTTP)" "443:nginx (HTTPS)" "3001:api-server" "3002:admin-server" "9000:yt-server (VPS download engine, loopback)" "${POT_PORT}:PO-token provider (bgutil)"; do
         local port="${port_svc%%:*}" label="${port_svc#*:}"
         if ss -tlnp 2>/dev/null | grep -q ":${port}\b"; then
             echo -e "  ${GREEN}●${RESET} :${port}  ${label}"
@@ -94,7 +101,7 @@ _admin_service_status() {
 
 _admin_restart_all() {
     section "Restarting All Services"
-    local svcs=("nginx" "office-tools-api" "office-tools-pot" "office-tools-cobalt")
+    local svcs=("nginx" "office-tools-api" "office-tools-admin" "office-tools-pot" "office-tools-cobalt")
     local any=false
     for svc in "${svcs[@]}"; do
         if systemctl list-unit-files "${svc}.service" 2>/dev/null | grep -q "^${svc}"; then
@@ -131,15 +138,16 @@ _admin_list_urls() {
 
     echo -e "  ${BOLD}Reverse-proxy routes (nginx)${RESET}"
     echo -e "  ${CYAN}·${RESET} API             : ${base}/tools-api/          → 127.0.0.1:3001"
-    [[ -d "$YT_SERVER_DIR" ]] && \
-    echo -e "  ${CYAN}·${RESET} YT Download API : ${base}/yt-api/             → 127.0.0.1:9000"
+    echo -e "  ${CYAN}·${RESET} Web admin       : ${base}/admin/  +  /tools-admin-api/  → 127.0.0.1:3002  ${DIM}(gated; 404 elsewhere)${RESET}"
+    echo -e "  ${CYAN}·${RESET} YT Download API : ${base}/yt-api/             → 127.0.0.1:3001/api/yt/  ${DIM}(backend queue)${RESET}"
     echo ""
 
     echo -e "  ${BOLD}Internal services${RESET}"
     echo -e "  ${DIM}·${RESET} nginx           : :80 (HTTP) / :443 (HTTPS)"
     echo -e "  ${DIM}·${RESET} api server      : 127.0.0.1:3001"
+    echo -e "  ${DIM}·${RESET} admin server    : 127.0.0.1:3002"
     [[ -d "$YT_SERVER_DIR" ]] && \
-    echo -e "  ${DIM}·${RESET} yt-server       : 127.0.0.1:9000"
+    echo -e "  ${DIM}·${RESET} yt-server       : 127.0.0.1:9000  ${DIM}(VPS download engine; the backend is its only client)${RESET}"
     [[ -d "$POT_SERVER_DIR" ]] && \
     echo -e "  ${DIM}·${RESET} PO-token provider: 127.0.0.1:${POT_PORT}  ${DIM}(bgutil — YouTube bot-check bypass)${RESET}"
     echo ""
@@ -165,8 +173,7 @@ _admin_list_urls() {
 
     echo -e "  ${BOLD}API health checks${RESET}"
     echo -e "  ${DIM}·${RESET} api server      : ${base}/tools-api/health"
-    [[ -d "$YT_SERVER_DIR" ]] && \
-    echo -e "  ${DIM}·${RESET} yt-server       : ${base}/yt-api/health"
+    echo -e "  ${DIM}·${RESET} YouTube queue   : ${base}/yt-api/status"
     echo ""
 
     press_enter
@@ -175,8 +182,14 @@ _admin_list_urls() {
 _admin_backup_db() {
     local backup_dir="/opt/office-tools/backups"
     local db_file="/opt/office-tools/data/tools.db"
-    mkdir -p "$backup_dir"
     section "Backup Database"
+
+    # Backups hold every paste, short URL and share record: root-only directory and files.
+    if ! mkdir -p "$backup_dir" || ! chmod 700 "$backup_dir"; then
+        warn "Could not create $backup_dir with mode 700 — backup not taken."
+        press_enter; return 0
+    fi
+    chmod 600 "${backup_dir}"/tools_backup_*.db 2>/dev/null || true
 
     if [[ ! -f "$db_file" ]]; then
         warn "SQLite database not found at $db_file — backend not installed or not yet started."
@@ -185,11 +198,45 @@ _admin_backup_db() {
 
     local ts; ts=$(date +%Y%m%d_%H%M%S)
     local backup_file="${backup_dir}/tools_backup_${ts}.db"
+    local ok=false
 
-    info "Copying SQLite database (tools.db)…"
-    cp "$db_file" "$backup_file" \
-        && success "Backup saved: $backup_file" \
-        || warn "Backup failed — check disk space and permissions"
+    # A plain cp of a live WAL database can miss committed pages still in -wal, so a
+    # backup is never a cp: sqlite3's .backup and SQLite's VACUUM INTO (run through the
+    # node the services use, so the sqlite3 CLI is optional) both take a consistent copy
+    # while the servers keep running.
+    if command -v sqlite3 &>/dev/null; then
+        info "Backing up SQLite database (sqlite3 .backup)…"
+        if ( umask 077; sqlite3 "$db_file" ".backup '${backup_file}'" ); then
+            ok=true
+        else
+            warn "sqlite3 .backup failed — trying node's VACUUM INTO"
+            rm -f "$backup_file"
+        fi
+    fi
+    if [[ "$ok" != true ]] && command -v node &>/dev/null; then
+        info "Backing up SQLite database (node VACUUM INTO)…"
+        if ( umask 077; node --no-warnings -e '
+            const { DatabaseSync } = require("node:sqlite");
+            const db = new DatabaseSync(process.argv[1]);
+            db.prepare("VACUUM INTO ?").run(process.argv[2]);
+            db.close();' "$db_file" "$backup_file" ); then
+            ok=true
+        else
+            rm -f "$backup_file"
+        fi
+    fi
+    # Both run as root: if one had to create -wal/-shm, give them back to the database's
+    # owner so the services can still open the database.
+    local _side
+    for _side in "${db_file}-wal" "${db_file}-shm"; do
+        if [[ -e "$_side" ]]; then chown --reference="$db_file" "$_side" 2>/dev/null || true; fi
+    done
+    if [[ "$ok" == true ]]; then
+        chmod 600 "$backup_file" 2>/dev/null || true
+        success "Backup saved: $backup_file"
+    else
+        warn "Backup failed — check disk space and permissions (no sqlite3 CLI and node:sqlite unavailable? apt install sqlite3)"
+    fi
 
     # Show last 5 backups
     echo ""
@@ -241,22 +288,79 @@ _admin_restore_db() {
     echo ""
     ask_proceed "Proceed" || return 0
 
-    info "Stopping API server…"
-    systemctl stop office-tools-api 2>/dev/null || true
-    sleep 1
+    # The database must stay owned by the user the API unit runs as, or the service
+    # can open it read-only at best. Read that user from the unit itself.
+    local svc_user svc_group
+    svc_user=$(systemctl show -p User --value office-tools-api 2>/dev/null) || true
+    svc_group=$(systemctl show -p Group --value office-tools-api 2>/dev/null) || true
+    svc_user="${svc_user:-www-data}"
+    svc_group="${svc_group:-$svc_user}"
 
+    # The copy is made beside the database first, so a failing copy (disk full, unreadable
+    # backup) leaves the current database and its -wal untouched.
+    local staged="${db_file}.restore.$$"
+    info "Preparing the backup copy…"
+    if ! ( umask 077; cp "$chosen" "$staged" ); then
+        rm -f "$staged"
+        warn "Restore cancelled — could not copy $(basename "$chosen") next to the database (disk space? backup readable?). Nothing was changed."
+        press_enter; return 0
+    fi
+
+    _admin_db_services stop
     info "Restoring backup…"
-    cp "$chosen" "$db_file" \
-        && success "Restore complete" \
-        || warn "Restore failed — check the backup file integrity"
+    # A -wal left by the replaced database would be replayed onto the restored file and
+    # corrupt it; both services are stopped, so these belong to the database being discarded.
+    if ! rm -f "${db_file}-wal" "${db_file}-shm"; then
+        rm -f "$staged"
+        warn "Could not remove ${db_file}-wal/-shm — database NOT restored"
+    elif ! mv -f "$staged" "$db_file"; then
+        rm -f "$staged"
+        warn "Could not move the backup into place — database NOT restored"
+    else
+        success "Restore complete"
+        chown "${svc_user}:${svc_group}" "$db_file" 2>/dev/null \
+            || warn "Could not chown $db_file to ${svc_user}:${svc_group} — the services may not be able to write it"
+        chmod 640 "$db_file" 2>/dev/null || warn "Could not chmod 640 $db_file"
+    fi
 
-    chown root:root "$db_file" 2>/dev/null || true
-
-    info "Restarting API server…"
-    systemctl start office-tools-api 2>/dev/null \
-        && success "API server running" \
-        || warn "API server failed to restart — check: journalctl -u office-tools-api -n 20"
+    # The admin server rebuilds the tool-state markers and the sitemap from the restored
+    # rows when it starts.
+    _admin_db_services start
     press_enter
+}
+
+# Both the API and the admin server hold tools.db open in WAL mode. Anything that replaces
+# or copies the main file must have BOTH stopped, or the survivor keeps the old file's
+# -wal/-shm and the two processes stop sharing one WAL index.
+# stop: stops whichever of the two units are running and remembers them;
+# start: starts those again (and the API even when it was not running, as it always did).
+_ADMIN_DB_WAS_ACTIVE=()
+_admin_db_services() {
+    local action="$1" unit
+    case "$action" in
+        stop)
+            _ADMIN_DB_WAS_ACTIVE=()
+            info "Stopping the admin and API servers…"
+            for unit in office-tools-admin office-tools-api; do
+                if systemctl is-active --quiet "$unit" 2>/dev/null; then
+                    _ADMIN_DB_WAS_ACTIVE+=("$unit")
+                    systemctl stop "$unit" 2>/dev/null || warn "Could not stop ${unit}"
+                fi
+            done
+            sleep 1
+            ;;
+        start)
+            info "Restarting the API and admin servers…"
+            for unit in office-tools-api office-tools-admin; do
+                if [[ "$unit" == "office-tools-api" ]] || [[ " ${_ADMIN_DB_WAS_ACTIVE[*]:-} " == *" ${unit} "* ]]; then
+                    systemctl start "$unit" 2>/dev/null \
+                        && success "${unit} running" \
+                        || warn "${unit} failed to start — check: journalctl -u ${unit} -n 20"
+                fi
+            done
+            ;;
+    esac
+    return 0
 }
 
 _admin_clean_logs() {
@@ -368,9 +472,20 @@ _admin_update_yt_server() {
 
     ask_proceed "Sync yt-server from repo, update yt-dlp + PO-token provider, and restart services" || return 0
 
-    install_ytdlp
-    setup_pot_provider
-    sync_yt_server
+    # yt-server is only an internal engine of the backend's download queue: it answers only
+    # the backend (shared YT_ENGINE_SECRET), and visitors reach the queue through the /yt-api/
+    # nginx locations and the page. Updating yt-server alone against an older backend, page or
+    # vhost leaves the page down, so this applies the same pieces Option 5 does, from the repo
+    # copy already on this box (no git pull): page, backend (secrets + env), yt-server, nginx.
+    install_ytdlp || warn "yt-dlp update incomplete — see the warnings above"
+    setup_pot_provider || warn "PO-token provider update incomplete — see the warnings above"
+    (
+        load_conf
+        sync_frontend "${DOMAIN:-}"
+        if [[ -d "$BACKEND_DIR" ]]; then sync_backend; fi
+        sync_yt_server
+        refresh_nginx_config
+    ) || warn "Part of the update failed — see the messages above, then run Option 5"
 
     systemctl is-active --quiet office-tools-cobalt \
         && success "yt-server updated and running" \
@@ -379,3 +494,66 @@ _admin_update_yt_server() {
 }
 
 
+
+# ─── Option 6 → n: YouTube downloads — on/off and engine ────────────────────────
+# The same switches as the web admin (Settings and the YouTube page; cli.js yt-download and
+# cli.js yt-engine, audited as the CLI).
+#   on/off   Off = nginx answers the page's /yt-api/ paths with 503 server_off from a marker
+#            file, and the page sends visitors to its app and offline-library tabs. Use this
+#            rather than pausing the tool: a paused tool takes those tabs down too.
+#   engine   home = the operator's own computer downloads (residential IP, pulls jobs over
+#            HTTPS); vps = yt-server on this box. Switching moves the waiting queue over.
+# Codes, the worker key, the proxy and the cache are managed in the web admin only.
+_admin_yt_download_switch() {
+    local _ans
+    section "YouTube downloads"
+    if ! _admin_cli yt-download status; then
+        warn "Could not read the switch (the web admin is installed by Option 5)."
+        press_enter; return 0
+    fi
+    echo ""
+    if ! _admin_cli yt-engine status; then
+        warn "Could not read the engine and worker state — run Option 5 so the admin CLI is current."
+    fi
+    if [[ ! -f "$OT_NGINX_SNIPPET_DIR/yt-api.conf" ]] \
+        || ! grep -q 'yt-download\.off' "$OT_NGINX_SNIPPET_DIR/yt-api.conf" 2>/dev/null \
+        || { [[ -n "${NGINX_CONF_PATH:-}" && -f "$NGINX_CONF_PATH" ]] && ! grep -q 'yt-api\.conf' "$NGINX_CONF_PATH" 2>/dev/null; }; then
+        warn "The nginx config predates the download queue — run Option 5 once so /yt-api/ reaches it."
+    fi
+    echo ""
+    echo -e "  ${BOLD}on${RESET} / ${BOLD}off${RESET}    server downloads"
+    echo -e "  ${BOLD}home${RESET} / ${BOLD}vps${RESET}  engine: your home download computer, or yt-server on this box"
+    echo -ne "  Choose [on / off / home / vps / 0 to cancel]: "; read -r _ans
+    _ans="${_ans,,}"
+    case "$_ans" in
+        on|off)
+            if _admin_cli yt-download "$_ans"; then
+                success "Server downloads are ${_ans}."
+            else
+                warn "The switch did not apply — see the message above."
+            fi ;;
+        home|vps)
+            if _admin_cli yt-engine "$_ans"; then
+                success "Download engine: ${_ans}."
+            else
+                warn "The engine did not change — see the message above."
+            fi ;;
+        ""|0) info "Nothing changed." ;;
+        *)    warn "Answer on, off, home or vps." ;;
+    esac
+    press_enter
+    return 0
+}
+
+# ─── Option 6 → j: retired ────────────────────────────────────────────────────
+# YouTube login cookies are gone: downloads come from the home worker's residential IP (or
+# yt-server with the PO-token provider), and every deploy deletes what the cookie support
+# left behind (yt_cookie_cleanup in lib/youtube.sh). The key answers instead of "Invalid"
+# so an operator following old notes learns where the feature went.
+_admin_yt_cookies_retired() {
+    section "YouTube cookies"
+    info "YouTube cookies were removed — downloads now use the home worker (web admin → YouTube)."
+    echo -e "  ${DIM}Any cookie file, keep-alive cron and .env keys left from before are deleted by Options 1, 5 and 6 → h.${RESET}"
+    press_enter
+    return 0
+}

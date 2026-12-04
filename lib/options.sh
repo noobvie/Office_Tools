@@ -4,6 +4,20 @@
 # shellcheck shell=bash
 # =============================================================================
 
+# Bash runs the in-memory copy of deploy.sh and lib/*.sh it loaded at launch. When this
+# run pulled a new commit into the directory deploy.sh lives in, everything it just applied
+# came from the OLD code, so say so (Option 5 stops at that point instead; Option 1 has
+# already installed packages and cannot).
+_warn_if_deploy_code_changed() {
+    local before="$1" after
+    [[ "$before" != none ]] || return 0
+    after=$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null || echo none)
+    [[ "$after" != "$before" ]] || return 0
+    warn "Deploy code changed during this run (${before:0:7} → ${after:0:7}) but bash used the old copy."
+    echo -e "  Re-launch deploy.sh and run this option again so the new deploy code applies its changes (nginx, services)."
+    return 0
+}
+
 # ─── Option 1: Install / Update ───────────────────────────────────────────────
 opt_1_install_update() {
     show_banner
@@ -16,6 +30,8 @@ opt_1_install_update() {
     echo -e "    ${CYAN}·${RESET} Install / update:    ffmpeg · yt-dlp · PO-token provider · yt-server ${DIM}(YouTube downloader backend)${RESET}"
     echo -e "    ${CYAN}·${RESET} Pull latest code     ${DIM}(Office Tools GitHub)${RESET}"
     echo -e "    ${CYAN}·${RESET} Sync frontend files  ${DIM}→ $WEB_ROOT${RESET}"
+    echo -e "    ${CYAN}·${RESET} Sync backend + admin ${DIM}(if a domain is configured)${RESET}"
+    echo -e "    ${CYAN}·${RESET} Rewrite nginx config ${DIM}(if a domain is configured — the same refresh as Option 5)${RESET}"
     echo -e "    ${CYAN}·${RESET} Restart services     ${DIM}(if already configured)${RESET}"
     echo ""
     ask_proceed "Proceed" || return 0
@@ -23,6 +39,8 @@ opt_1_install_update() {
     mkdir -p "$LOG_DIR"
     local logf="$LOG_DIR/install_$(date +%Y%m%d_%H%M%S).log"
     info "Logging to: $logf"
+    local _code_before
+    _code_before=$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null || echo none)
 
     (
         set -euo pipefail
@@ -42,11 +60,19 @@ opt_1_install_update() {
         setup_yt_server
         if [[ -n "$DOMAIN" ]]; then
             [[ -d "$BACKEND_DIR" ]] && sync_backend || true
-            systemctl reload nginx 2>/dev/null || true
+            # The vhost and its snippets are rewritten here too (as Option 5 does), so an
+            # update from this option never leaves the old nginx config in front of new code.
+            refresh_nginx_config
+        else
+            # No vhost to refresh yet; the offline library's folders and manifest still are
+            # (refresh_nginx_config does this itself in the branch above).
+            library_refresh || true
         fi
     ) || warn "Some steps had errors — check $logf"
+    _warn_if_deploy_code_changed "$_code_before"
 
     load_conf
+    admin_first_run_prompt
     if [[ -n "$DOMAIN" ]]; then
         success "Update complete — https://${DOMAIN}"
     else
@@ -88,7 +114,10 @@ opt_2_add_domain() {
         echo -ne "$_prompt"
         read -r _new
         [[ "$_new" == "0" ]] && return 0
-        if [[ -n "$_new" ]]; then DOMAIN="$_new"; break
+        _new="${_new,,}"
+        if [[ -n "$_new" ]]; then
+            if valid_domain "$_new"; then DOMAIN="$_new"; break; fi
+            warn "Not a valid hostname: '${_new}' (e.g. tools.example.com)"
         elif [[ -n "$DOMAIN" ]]; then break
         else warn "Domain cannot be empty."; fi
     done
@@ -101,7 +130,9 @@ opt_2_add_domain() {
         echo -ne "$_eprompt"
         read -r _new
         [[ "$_new" == "0" ]] && return 0
-        if [[ -n "$_new" ]]; then EMAIL="$_new"; break
+        if [[ -n "$_new" ]]; then
+            if valid_email "$_new"; then EMAIL="$_new"; break; fi
+            warn "Not a valid email address: '${_new}'"
         elif [[ -n "$EMAIL" ]]; then break
         else warn "Email cannot be empty."; fi
     done
@@ -110,12 +141,26 @@ opt_2_add_domain() {
     local _do_backend=false
     if [[ ! -d "$BACKEND_DIR" ]] || [[ ! -f "$BACKEND_DIR/.env" ]]; then
         echo ""
-        echo -e "  ${DIM}Backend service (API server) is optional.${RESET}"
-        echo -ne "  Set up backend? [Y/n]: "
+        echo -e "  ${DIM}Backend service (API server + web admin) is optional; the web admin needs it.${RESET}"
+        echo -ne "  Set up backend + web admin? [Y/n]: "
         read -r _b; _b="${_b:-Y}"
         [[ "${_b,,}" == "y" ]] && _do_backend=true && SETUP_BACKEND="y"
     else
         info "Backend already installed — will sync files only"
+    fi
+
+    # Web admin at /admin/ — on unless the operator says no. Asked only when a backend will
+    # exist; when the admin is already running there is nothing to ask.
+    local _do_admin=""
+    if [[ "$_do_backend" == true || -f "$BACKEND_DIR/.env" ]]; then
+        if systemctl is-active --quiet "$OT_ADMIN_UNIT" 2>/dev/null; then
+            _do_admin=on
+        else
+            echo -ne "  Turn on the web admin at https://${DOMAIN}/admin/? [Y/n]: "
+            read -r _b
+            [[ "$_b" == "0" ]] && return 0
+            if [[ "${_b,,}" == "n" ]]; then _do_admin=off; else _do_admin=on; fi
+        fi
     fi
 
     # Notify emails for feedback submissions
@@ -147,6 +192,7 @@ opt_2_add_domain() {
         echo -e "  Notify        : ${DIM}(disabled)${RESET}"
     fi
     echo -e "  Web root      : $WEB_ROOT"
+    [[ -n "$_do_admin" ]] && echo -e "  Web admin     : ${_do_admin} ${DIM}(https://${DOMAIN}/admin/)${RESET}"
     echo ""
     ask_proceed "Proceed" || return 0
 
@@ -176,6 +222,10 @@ opt_2_add_domain() {
     ) || { warn "Errors during setup — check $logf"; press_enter; return 0; }
 
     save_conf
+    if [[ -n "$_do_admin" ]]; then
+        admin_service_set_enabled "$_do_admin" || true
+        [[ "$_do_admin" == on ]] && admin_first_run_prompt
+    fi
     print_summary "$DOMAIN"
     press_enter
 }
@@ -227,12 +277,13 @@ opt_3_remove_switch() {
             warn "nginx config test failed — check /etc/nginx/ manually"
         fi
 
-        # Remove SSL cert
-        if [[ -d "/etc/letsencrypt/live/${DOMAIN}" ]]; then
-            certbot delete --cert-name "$DOMAIN" --non-interactive 2>/dev/null || {
-                rm -rf "/etc/letsencrypt/live/${DOMAIN}"
-                rm -f  "/etc/letsencrypt/renewal/${DOMAIN}.conf"
-            }
+        # Remove SSL cert. The manual fallback deletes a path built from DOMAIN, so it runs
+        # only for a validated, non-empty name (an empty one would be live/ itself).
+        if valid_domain "$DOMAIN" && [[ -d "/etc/letsencrypt/live/${DOMAIN}" ]]; then
+            if ! certbot delete --cert-name "$DOMAIN" --non-interactive 2>/dev/null; then
+                rm -rf "/etc/letsencrypt/live/${DOMAIN:?}"
+                rm -f  "/etc/letsencrypt/renewal/${DOMAIN:?}.conf"
+            fi
             success "SSL certificate removed for $DOMAIN"
         fi
 
@@ -247,11 +298,17 @@ opt_3_remove_switch() {
         while true; do
             echo -ne "  ${BOLD}New domain name${RESET}: "
             read -r _new
-            [[ -n "$_new" ]] && break
-            warn "Domain cannot be empty."
+            _new="${_new,,}"
+            if valid_domain "$_new"; then break; fi
+            warn "Not a valid hostname: '${_new}' (e.g. tools.example.com)"
         done
-        echo -ne "  ${BOLD}Email for SSL${RESET} (Enter = keep [$EMAIL]): "
-        read -r _em; [[ -n "$_em" ]] && EMAIL="$_em"
+        while true; do
+            echo -ne "  ${BOLD}Email for SSL${RESET} (Enter = keep [$EMAIL]): "
+            read -r _em
+            if [[ -z "$_em" && -n "$EMAIL" ]]; then break; fi
+            if valid_email "$_em"; then EMAIL="$_em"; break; fi
+            warn "Not a valid email address: '${_em}'"
+        done
 
         echo ""
         echo -e "  Will remove: ${BOLD}${DOMAIN}${RESET}"

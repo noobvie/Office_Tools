@@ -75,14 +75,28 @@ no-tcp-relay
 no-multicast-peers
 min-port=49152
 max-port=65535
-# SSRF hardening — never relay to loopback/private/link-local ranges
+# Abuse limits, sized so File Drop never meets them in normal use. The backend mints the
+# TURN username as the credential's expiry second, so one user-quota bucket is one page's
+# credential (plus anyone who fetched in the same second). Each RTCPeerConnection holds
+# up to 2 allocations (udp + tcp transport): user-quota=64 still allows ~30 peers on one
+# page at once. total-quota=1200 bounds relay ports in use box-wide (range above = 16k).
+# max-bps is BYTES per second per session: 12500000 = 100 Mbit/s, above typical home
+# uplinks, so a relayed transfer is not slowed. stale-nonce makes nonces expire.
+user-quota=64
+total-quota=1200
+max-bps=12500000
+stale-nonce
+# SSRF hardening — never relay to loopback/private/link-local/reserved ranges
 denied-peer-ip=0.0.0.0-0.255.255.255
 denied-peer-ip=10.0.0.0-10.255.255.255
 denied-peer-ip=100.64.0.0-100.127.255.255
 denied-peer-ip=127.0.0.0-127.255.255.255
 denied-peer-ip=169.254.0.0-169.254.255.255
 denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.0.0.0-192.0.0.255
 denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=198.18.0.0-198.19.255.255
+denied-peer-ip=240.0.0.0-255.255.255.255
 denied-peer-ip=::1
 denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
@@ -183,6 +197,76 @@ _provision_turn() {
     setup_turn "$domain" "$secret" "$ext_ip"
 }
 
+# The database directory: owned by the service user and closed to every other local account.
+# tools.db holds the admin's password hash, the security log and full feedback addresses, and
+# SQLite gives -wal/-shm the mode of the main file, so the directory is the one control that
+# covers all three. nginx reads nothing here except finished YouTube files, through an
+# internal-only location (lib/nginx.sh). Idempotent, called by every install and update.
+_backend_ensure_data_dir() {
+    local d=/opt/office-tools/data f rc=0
+    local yd
+    yd="$(backend_yt_data_dir)"
+    mkdir -p "$d/uploads" || { warn "Could not create $d/uploads"; return 1; }
+    # YouTube download cache (YT_DATA_DIR): finished files in files/, uploads in progress in
+    # staging/. Written by the backend only; nginx reads files/ through the internal
+    # /_ot_yt_files/ location when it runs as the same user (see _backend_yt_env).
+    mkdir -p "$yd/files" "$yd/staging" || { warn "Could not create $yd/{files,staging}"; return 1; }
+    chown -R www-data:www-data "$d" || { warn "Could not chown $d to www-data"; rc=1; }
+    chown -R www-data:www-data "$yd" || { warn "Could not chown $yd to www-data"; rc=1; }
+    chmod 750 "$d" || { warn "Could not chmod 750 $d — tools.db may be readable by other local users"; rc=1; }
+    chmod 750 "$yd" "$yd/files" "$yd/staging" || { warn "Could not chmod 750 $yd"; rc=1; }
+    for f in "$d"/tools.db "$d"/tools.db-wal "$d"/tools.db-shm; do
+        if [[ -e "$f" ]]; then chmod 640 "$f" || { warn "Could not chmod 640 $f"; rc=1; }; fi
+    done
+    return "$rc"
+}
+
+# ─── YouTube downloads: backend settings ───────────────────────────────────────
+# The default cache location. An operator value of YT_DATA_DIR in the backend .env wins.
+OT_YT_DATA_DIR="/opt/office-tools/data/yt-cache"
+
+# The cache directory in effect: YT_DATA_DIR from the backend .env, else the default. Also
+# read by the nginx writer for the /_ot_yt_files/ alias, so only a plain absolute path is
+# accepted (it lands in nginx config and in mkdir/chown).
+backend_yt_data_dir() {
+    local v
+    v="$(_admin_env_value "$BACKEND_DIR/.env" YT_DATA_DIR)"
+    if [[ -n "$v" && "$v" =~ ^/[A-Za-z0-9._/-]+$ && "$v" != *..* ]]; then
+        printf '%s' "${v%/}"
+    else
+        if [[ -n "$v" ]]; then
+            warn "YT_DATA_DIR='$v' in $BACKEND_DIR/.env is not a plain absolute path — using $OT_YT_DATA_DIR" >&2
+        fi
+        printf '%s' "$OT_YT_DATA_DIR"
+    fi
+}
+
+# The user nginx's workers run as ('' when unknown), from the `user` directive.
+_nginx_worker_user() {
+    local u
+    u=$(awk '$1 == "user" { gsub(/;/, "", $2); print $2; exit }' /etc/nginx/nginx.conf 2>/dev/null) || u=""
+    printf '%s' "$u"
+}
+
+# Keys the YouTube queue needs in the backend .env, added only when absent. Finished files
+# are handed to nginx with X-Accel-Redirect (sendfile, Range requests) only when nginx runs
+# as www-data, the owner of the 0750 data directory; otherwise (RHEL's `nginx` user, which
+# SELinux would block there as well) the prefix is left empty and the backend streams the
+# file itself. Then mirrors YT_ENGINE_SECRET into yt-server's .env.
+_backend_yt_env() {
+    local envf="$BACKEND_DIR/.env" accel="/_ot_yt_files/"
+    [[ -f "$envf" ]] || return 0
+    if [[ "$(_nginx_worker_user)" != "www-data" ]]; then
+        accel=""
+    fi
+    env_ensure "$envf" YT_DATA_DIR "$OT_YT_DATA_DIR" || warn "Could not add YT_DATA_DIR to $envf"
+    env_ensure "$envf" YT_ACCEL_PREFIX "$accel"      || warn "Could not add YT_ACCEL_PREFIX to $envf"
+    env_ensure "$envf" YT_SERVER_PORT 9000           || warn "Could not add YT_SERVER_PORT to $envf"
+    chmod 600 "$envf" || warn "Could not chmod 600 $envf"
+    yt_engine_secret_apply || warn "yt-server does not have the engine secret — run Option 6 → h"
+    return 0
+}
+
 setup_backend_first() {
     local domain="$1"
     local notify_email="${2:-}"
@@ -191,13 +275,16 @@ setup_backend_first() {
     section "Backend setup — API server"
 
     mkdir -p "$BACKEND_DIR"
-    mkdir -p /opt/office-tools/data/uploads
-    chown -R www-data:www-data /opt/office-tools/data
+    _backend_ensure_data_dir || warn "Data directory permissions incomplete — see the warning above"
     rsync -a "$REPO_DIR/backend/" "$BACKEND_DIR/"
 
     cat > "$BACKEND_DIR/.env" << ENVEOF
 # Office Tools backend config
 PORT=3001
+# Loopback only: nginx is the sole client (proxy_pass http://127.0.0.1:3001), and the
+# server trusts X-Real-IP only from a loopback peer.
+HOST=127.0.0.1
+NODE_ENV=production
 CORS_ORIGINS=https://${domain}
 NOTIFY_EMAIL=${notify_email}
 NOTIFY_EMAIL_2=${notify_email2}
@@ -211,8 +298,14 @@ ENVEOF
     # sync_backend so existing deployments get it on update, not just here.
     _provision_turn "$domain"
 
-    cd "$BACKEND_DIR" && npm install --omit=dev && cd /
+    cd "$BACKEND_DIR" && npm_install_prod && cd /
     success "Backend files ready at $BACKEND_DIR"
+
+    # Admin server (lib/admin_service.sh): secrets in .env, state dir, UI, unit. The same
+    # call runs on every sync_backend, so an update provisions what a fresh install does.
+    admin_service_provision || warn "Admin server setup incomplete — re-run Option 5, or see the warnings above"
+    # After the secrets exist: the YouTube keys, and the engine secret copied to yt-server.
+    _backend_yt_env
 
     # Systemd service
     section "Creating systemd service"
@@ -235,11 +328,14 @@ StandardError=journal
 [Install]
 WantedBy=multi-user.target
 PAYEOF
+    svc_write_hardening office-tools-api
 
     systemctl daemon-reload
     systemctl enable office-tools-api
     systemctl start office-tools-api || \
         warn "API server failed to start — check: journalctl -u office-tools-api"
+    svc_verify_hardening office-tools-api
+    nginx_toolstate_selftest || true
 
     success "Backend service enabled and started"
 }
@@ -247,15 +343,28 @@ PAYEOF
 sync_backend() {
     section "Syncing backend files"
     rsync -a --exclude='.env' "$REPO_DIR/backend/" "$BACKEND_DIR/"
-    cd "$BACKEND_DIR" && npm install --omit=dev && cd /
+    cd "$BACKEND_DIR" && npm_install_prod && cd /
+    # Installs whose .env predates these keys get them here; an operator-set value is kept.
+    # Loopback bind: nginx is the sole client and X-Real-IP is trusted only from loopback.
+    if [[ -f "$BACKEND_DIR/.env" ]]; then
+        env_ensure "$BACKEND_DIR/.env" HOST 127.0.0.1 \
+            || warn "Could not add HOST to $BACKEND_DIR/.env — the API keeps listening on all interfaces"
+        env_ensure "$BACKEND_DIR/.env" NODE_ENV production \
+            || warn "Could not add NODE_ENV to $BACKEND_DIR/.env"
+    fi
     # Ensure SQLite data directory exists and is owned by the service user
-    mkdir -p /opt/office-tools/data/uploads
-    chown -R www-data:www-data /opt/office-tools/data
+    _backend_ensure_data_dir || warn "Data directory permissions incomplete — see the warning above"
     # Ensure the File Drop TURN relay is provisioned (idempotent). Runs here so
     # existing deployments pick up TURN on a normal update, before the restart
     # below so the API loads the freshly-seeded TURN_SECRET/TURN_URLS.
     _provision_turn "${DOMAIN:-}"
+    # Before the API restart, so the API also starts with the admin-generated secrets.
+    admin_service_provision || warn "Admin server setup incomplete — re-run Option 5, or see the warnings above"
+    _backend_yt_env
+    svc_write_hardening office-tools-api
     systemctl restart office-tools-api 2>/dev/null || true
+    svc_verify_hardening office-tools-api
+    nginx_toolstate_selftest || true
     success "Backend synced and service restarted"
 }
 

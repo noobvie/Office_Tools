@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>PDF Compare — Find Differences Between Two PDFs (Text &amp; Visual) | Office Tools</title>
+  <meta name="description" content="Compare two PDF versions page by page: a change summary for every page, word-level text differences (added / removed), a visual difference map, overlay and side-by-side view. Runs in your browser — files are not uploaded.">
+  <meta name="keywords" content="pdf compare, compare two pdfs, pdf diff, find differences in pdf, compare pdf versions, pdf text compare, visual pdf comparison, contract comparison, document compare online, pdf difference checker">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="PDF Compare — Office Tools">
+  <meta property="og:description" content="Compare two PDF versions page by page: a change summary for every page, word-level text differences (added / removed), a visual difference map, overlay and side-by-side view. Runs in your browser — files are not uploaded.">
+  <meta property="og:url" content="https://tools.grin.money/tools/pdf-compare/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="PDF Compare — Office Tools">
+  <meta name="twitter:description" content="Compare two PDF versions page by page: a change summary for every page, word-level text differences (added / removed), a visual difference map, overlay and side-by-side view. Runs in your browser — files are not uploaded.">
+  <link rel="canonical" href="https://tools.grin.money/tools/pdf-compare/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PDF Compare","description":"Compare two PDF versions page by page: a change summary for every page, word-level text differences (added / removed), a visual difference map, overlay and side-by-side view. Runs in your browser — files are not uploaded.","applicationCategory":"BusinessApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/pdf-compare/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+    @media (max-width: 640px) { .pair { grid-template-columns: 1fr; } }
+    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.3rem 1rem; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .15s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
+    .drop-zone input[type=file] { display: none; }
+    .dz-title { font-weight: 700; color: var(--text); margin-bottom: .2rem; }
+    .layout { display: grid; grid-template-columns: 220px 1fr; gap: 1rem; }
+    @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+    .plist { max-height: 620px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+    .pitem { display: flex; justify-content: space-between; gap: .4rem; padding: .45rem .6rem; border-bottom: 1px solid var(--border); cursor: pointer; font-size: .84rem; }
+    .pitem:hover { background: var(--bg-secondary); }
+    .pitem.sel { background: var(--primary-dim); }
+    .badge-s { font-size: .72rem; padding: .05rem .45rem; border-radius: 999px; white-space: nowrap; }
+    .b-same { background: var(--success-dim); color: var(--success); }
+    .b-text { background: var(--danger-dim); color: var(--danger); }
+    .b-vis { background: var(--warning-dim); color: var(--warning); }
+    .b-only { background: var(--primary-dim); color: var(--primary); }
+    .b-wait { color: var(--text-muted); }
+    .modes { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+    .modes .btn.active { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+    .stage { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: .5rem; text-align: center; overflow: auto; min-height: 200px; }
+    .stage canvas { max-width: 100%; height: auto; }
+    .txtdiff { font-size: .9rem; line-height: 1.75; white-space: pre-wrap; word-break: break-word; text-align: left; padding: .6rem .8rem; max-height: 620px; overflow: auto; }
+    .txtdiff del { background: var(--danger-dim); color: var(--danger); }
+    .txtdiff ins { background: var(--success-dim); color: var(--success); text-decoration: none; }
+    .legend { font-size: .82rem; color: var(--text-muted); margin-top: .5rem; }
+    .progress { font-size: .86rem; color: var(--text-muted); margin: .6rem 0; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">PDF Compare</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>📑 PDF Compare</h1>
+    <p>Spot what changed between two versions of a PDF — in the words and on the page.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p>Got a "final_v3.pdf" back and need to know what changed since v2? Load both versions. Every page is scanned and the list shows which pages are <strong>identical</strong>, which have <strong>text changes</strong> and which only <strong>look different</strong> (a moved logo, a new signature, a changed chart). Open a page to see the <strong>word-level text diff</strong> (removed words struck through in red, new words in green), a <strong>visual difference map</strong>, a colour <strong>overlay</strong>, or the two pages <strong>side by side</strong>.</p>
+    <p>Pages are matched by number, so a page inserted near the start shifts everything after it. The text comparison then still shows the real edits. Scanned PDFs (images without a text layer) can be compared visually only. Rendering uses Mozilla's pdf.js inside your browser; the documents are not uploaded.</p>
+  </section>
+
+<div class="card">
+    <div class="pair">
+      <label class="drop-zone" id="zoneA"><input type="file" id="fA" accept="application/pdf,.pdf">
+        <div class="dz-title">Original PDF (A)</div><div class="dz-prompt">Drop or click to choose</div></label>
+      <label class="drop-zone" id="zoneB"><input type="file" id="fB" accept="application/pdf,.pdf">
+        <div class="dz-title">Changed PDF (B)</div><div class="dz-prompt">Drop or click to choose</div></label>
+    </div>
+    <div class="progress" id="progress"></div>
+  </div>
+  <div class="card" id="viewCard" hidden>
+    <div class="layout">
+      <div>
+        <div style="font-size:.8rem;font-weight:700;color:var(--text-muted);margin-bottom:.35rem">PAGES</div>
+        <div class="plist" id="plist"></div>
+      </div>
+      <div>
+        <div class="modes" id="modes">
+          <button class="btn btn-sm active" data-mode="text">📝 Text changes</button>
+          <button class="btn btn-sm" data-mode="diff">🟥 Visual difference</button>
+          <button class="btn btn-sm" data-mode="overlay">◐ Overlay</button>
+          <button class="btn btn-sm" data-mode="side">▥ Side by side</button>
+        </div>
+        <div class="stage" id="stage"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">pdf compare</span>
+    <span class="page-tag">pdf diff</span>
+    <span class="page-tag">compare documents</span>
+    <span class="page-tag">contract comparison</span>
+    <span class="page-tag">pdf versions</span>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+function pixelDiff(a, b, threshold) {
+  const out = new Uint8ClampedArray(a.length);
+  let changed = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
+    if (d > threshold) { changed++; out[i] = 255; out[i + 1] = 0; out[i + 2] = 40; out[i + 3] = 255; }
+    else { const g = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; out[i] = out[i + 1] = out[i + 2] = 255 - (255 - g) * 0.25; out[i + 3] = 255; }
+  }
+  return { out, changed, total: a.length / 4 };
+}
+// Word-level diff. Returns [{op:'=', '-', '+', text}], merged runs. Common prefix/suffix are trimmed first;
+// a remainder too large for the LCS table is reported as one removal plus one addition.
+function wordDiff(aText, bText) {
+  const A = aText.split(/(\s+)/).filter(Boolean), B = bText.split(/(\s+)/).filter(Boolean);
+  let p = 0; while (p < A.length && p < B.length && A[p] === B[p]) p++;
+  let s = 0; while (s < A.length - p && s < B.length - p && A[A.length - 1 - s] === B[B.length - 1 - s]) s++;
+  const a = A.slice(p, A.length - s), b = B.slice(p, B.length - s);
+  const ops = [];
+  const push = (op, t) => { const l = ops[ops.length - 1]; if (l && l.op === op) l.text += t; else ops.push({ op, text: t }); };
+  if (p) push('=', A.slice(0, p).join(''));
+  if (a.length * b.length > 4e6) { if (a.length) push('-', a.join('')); if (b.length) push('+', b.join('')); }
+  else {
+    const n = a.length, m = b.length, W = m + 1;
+    const L = new Uint16Array((n + 1) * (m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+      L[i * W + j] = a[i] === b[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { push('=', a[i]); i++; j++; }
+      else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) push('-', a[i++]);
+      else push('+', b[j++]);
+    }
+    while (i < n) push('-', a[i++]);
+    while (j < m) push('+', b[j++]);
+  }
+  if (s) push('=', A.slice(A.length - s).join(''));
+  return ops;
+}
+function diffWordCount(ops) {
+  return ops.filter(o => o.op !== '=').reduce((n, o) => n + (o.text.match(/\S+/g) || []).length, 0);
+}
+
+const $ = id => document.getElementById(id);
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const SCAN_W = 360, VIEW_W = 1100, THRESH = 40;
+let docA = null, docB = null, results = [], sel = 0, mode = 'text', scanId = 0;
+const textCache = new Map();
+
+async function pageText(doc, n, key) {
+  const k = key + n;
+  if (textCache.has(k)) return textCache.get(k);
+  const tc = await (await doc.getPage(n)).getTextContent();
+  let out = '', lastY = null;
+  for (const it of tc.items) {
+    if (!('str' in it)) continue;
+    const y = it.transform ? Math.round(it.transform[5]) : null;
+    if (lastY !== null && y !== null && Math.abs(y - lastY) > 2) out += '\n';
+    else if (out && !/\s$/.test(out) && it.str && !/^\s/.test(it.str)) out += ' ';
+    out += it.str; if (it.hasEOL) out += '\n';
+    lastY = y;
+  }
+  out = out.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
+  textCache.set(k, out);
+  return out;
+}
+async function renderPage(doc, n, width, forceH) {
+  const page = await doc.getPage(n);
+  const vp0 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: width / vp0.width });
+  const c = document.createElement('canvas');
+  c.width = Math.round(vp.width); c.height = forceH || Math.round(vp.height);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: g, viewport: vp }).promise;
+  return c;
+}
+async function pair(n, width) {
+  const ca = await renderPage(docA, n, width);
+  const cb = await renderPage(docB, n, width, ca.height);
+  return [ca, cb];
+}
+function badge(r) {
+  if (!r) return '<span class="badge-s b-wait">…</span>';
+  if (r.error) return '<span class="badge-s b-text">unreadable</span>';
+  if (r.only) return '<span class="badge-s b-only">only in ' + r.only + '</span>';
+  if (r.words) return '<span class="badge-s b-text">' + r.words + ' word' + (r.words === 1 ? '' : 's') + '</span>';
+  if (r.pct > 0.05) return '<span class="badge-s b-vis">visual ' + (r.pct < 1 ? r.pct.toFixed(1) : Math.round(r.pct)) + '%</span>';
+  return '<span class="badge-s b-same">same</span>';
+}
+function renderList() {
+  const n = Math.max(docA.numPages, docB.numPages);
+  let html = '';
+  for (let i = 1; i <= n; i++) html += '<div class="pitem' + (i === sel ? ' sel' : '') + '" data-p="' + i + '"><span>Page ' + i + '</span>' + badge(results[i]) + '</div>';
+  $('plist').innerHTML = html;
+}
+async function scan() {
+  const id = ++scanId;
+  results = []; textCache.clear(); sel = 1;
+  const n = Math.max(docA.numPages, docB.numPages);
+  $('viewCard').hidden = false; renderList(); show();
+  let changedPages = 0;
+  for (let i = 1; i <= n; i++) {
+    if (id !== scanId) return;
+    $('progress').textContent = 'Comparing page ' + i + ' of ' + n + '…';
+    if (i > docA.numPages) results[i] = { only: 'B' };
+    else if (i > docB.numPages) results[i] = { only: 'A' };
+    else {
+      try {
+        const [ta, tb] = await Promise.all([pageText(docA, i, 'A'), pageText(docB, i, 'B')]);
+        const words = ta === tb ? 0 : diffWordCount(wordDiff(ta, tb));
+        const [ca, cb] = await pair(i, SCAN_W);
+        const d = pixelDiff(ca.getContext('2d').getImageData(0, 0, ca.width, ca.height).data, cb.getContext('2d').getImageData(0, 0, cb.width, cb.height).data, THRESH);
+        results[i] = { words, pct: d.changed / d.total * 100 };
+      } catch (e) {
+        if (id !== scanId) return;   // a newer scan replaced (and destroyed) the documents this one was reading
+        results[i] = { error: true };
+      }
+    }
+    const r = results[i];
+    if (r.only || r.words || r.pct > 0.05 || r.error) changedPages++;
+    renderList();
+  }
+  if (id !== scanId) return;
+  const pc = docA.numPages === docB.numPages ? docA.numPages + ' pages each' : 'A has ' + docA.numPages + ' pages, B has ' + docB.numPages;
+  $('progress').textContent = '✓ Done — ' + pc + '. ' + (changedPages ? changedPages + (changedPages === 1 ? ' page differs.' : ' pages differ.') : 'No differences found.');
+  const first = results.findIndex((r, i) => i > 0 && r && (r.only || r.words || r.pct > 0.05 || r.error));
+  if (first > 0) { sel = first; renderList(); show(); }
+}
+// Renders go into detached nodes and are swapped in only if no newer show() started meanwhile:
+// otherwise a slow page could land on screen after the user has already moved to another page or mode.
+let showId = 0;
+async function show() {
+  const my = ++showId;
+  $('stage').textContent = 'Rendering…'; $('legend').textContent = '';
+  const stage = document.createElement('div'), leg = document.createElement('div');
+  await renderView(stage, leg, sel);
+  if (my !== showId) return;
+  $('stage').replaceChildren(...stage.childNodes);
+  $('legend').textContent = leg.textContent;
+}
+async function renderView(stage, leg, n) {
+  const inA = n <= docA.numPages, inB = n <= docB.numPages;
+  try {
+    if (!inA || !inB) {
+      stage.textContent = '';
+      const c = await renderPage(inA ? docA : docB, n, VIEW_W);
+      stage.appendChild(c); leg.textContent = 'This page exists only in ' + (inA ? 'A (it was removed)' : 'B (it was added)') + '.';
+      return;
+    }
+    if (mode === 'text') {
+      const [ta, tb] = await Promise.all([pageText(docA, n, 'A'), pageText(docB, n, 'B')]);
+      if (!ta && !tb) { stage.textContent = 'No text layer on this page (a scan?) — use Visual difference.'; return; }
+      const ops = wordDiff(ta, tb);
+      const box = document.createElement('div'); box.className = 'txtdiff';
+      box.innerHTML = ops.map(o => o.op === '=' ? escHtml(o.text) : o.op === '-' ? '<del>' + escHtml(o.text) + '</del>' : '<ins>' + escHtml(o.text) + '</ins>').join('');
+      stage.textContent = ''; stage.appendChild(box);
+      leg.textContent = ta === tb ? 'The text on this page is identical.' : 'Struck-through red = only in A (removed). Green = only in B (added).';
+      return;
+    }
+    const [ca, cb] = await pair(n, VIEW_W);
+    const W = ca.width, H = ca.height;
+    const out = document.createElement('canvas');
+    const g = out.getContext('2d');
+    if (mode === 'side') {
+      out.width = W * 2 + 16; out.height = H; g.fillStyle = 'rgba(128,128,128,.25)'; g.fillRect(0, 0, out.width, H);
+      g.drawImage(ca, 0, 0); g.drawImage(cb, W + 16, 0);
+      leg.textContent = 'A on the left, B on the right.';
+    } else if (mode === 'diff') {
+      out.width = W; out.height = H;
+      const d = pixelDiff(ca.getContext('2d').getImageData(0, 0, W, H).data, cb.getContext('2d').getImageData(0, 0, W, H).data, THRESH);
+      g.putImageData(new ImageData(d.out, W, H), 0, 0);
+      leg.textContent = 'Red = pixels that differ (' + (d.changed / d.total * 100).toFixed(2) + '% of the page). Grey = unchanged.';
+    } else {
+      out.width = W; out.height = H;
+      const a = ca.getContext('2d').getImageData(0, 0, W, H).data, b = cb.getContext('2d').getImageData(0, 0, W, H).data;
+      const o = new Uint8ClampedArray(a.length);
+      for (let i = 0; i < a.length; i += 4) {
+        const la = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2], lb = 0.299 * b[i] + 0.587 * b[i + 1] + 0.114 * b[i + 2];
+        o[i] = lb; o[i + 1] = Math.min(la, lb); o[i + 2] = la; o[i + 3] = 255;
+      }
+      g.putImageData(new ImageData(o, W, H), 0, 0);
+      // Red channel carries B, blue carries A: ink only in A leaves red lit, ink only in B leaves blue lit.
+      leg.textContent = 'Black = in both. Red = only in A (removed). Blue = only in B (added).';
+    }
+    stage.textContent = ''; stage.appendChild(out);
+  } catch (e) { stage.textContent = 'Could not render this page: ' + e.message; }
+}
+$('plist').addEventListener('click', e => { const it = e.target.closest('[data-p]'); if (!it) return; sel = Number(it.dataset.p); renderList(); show(); });
+$('modes').addEventListener('click', e => {
+  const b = e.target.closest('[data-mode]'); if (!b) return;
+  mode = b.dataset.mode;
+  document.querySelectorAll('#modes .btn').forEach(x => x.classList.toggle('active', x === b));
+  if (docA && docB) show();
+});
+async function openPdf(file, which) {
+  try {
+    // isEvalSupported:false closes CVE-2024-4367 (font code run via eval) in this pdf.js line; every PDF page here sets it.
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    const old = which === 'A' ? docA : docB;
+    if (old) old.destroy();
+    if (which === 'A') docA = doc; else docB = doc;
+    $('progress').textContent = which + ': ' + file.name + ' — ' + doc.numPages + ' page' + (doc.numPages === 1 ? '' : 's') + (docA && docB ? '' : '. Now load the other PDF.');
+    if (docA && docB) scan().catch(e => { $('progress').textContent = 'Comparison stopped: ' + (e && e.message); });
+  } catch (e) {
+    $('progress').textContent = 'Could not open ' + file.name + (e && e.name === 'PasswordException' ? ' — it is password-protected. Unlock it first with the PDF Toolkit.' : ': ' + (e && e.message));
+  }
+}
+function bindZone(zoneId, inputId, which) {
+  const zone = $(zoneId);
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); if (e.dataTransfer.files[0]) openPdf(e.dataTransfer.files[0], which); });
+  $(inputId).addEventListener('change', () => { if ($(inputId).files[0]) openPdf($(inputId).files[0], which); });
+}
+bindZone('zoneA', 'fA', 'A');
+bindZone('zoneB', 'fB', 'B');
+</script>
+</body>
+</html>

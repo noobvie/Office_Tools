@@ -1,97 +1,66 @@
 /**
- * yt-dlp Server — Self-hosted YouTube download backend
- * Default "Local" backend for the yt-downloader tool. deploy.sh installs and manages this.
+ * yt-server — the VPS download engine of the YouTube Downloader.
+ *
+ * The backend (backend/, port 3001) owns everything a visitor touches: download codes, the
+ * job queue, the cache, /yt-api/. When the operator picks the "vps" engine, the backend
+ * pushes each job here over 127.0.0.1 and fetches the finished file. nginx never proxies to
+ * this server, and every route except /health answers 404 unless the request carries the
+ * shared engine secret, so nothing reaches yt-dlp without passing the backend's codes,
+ * limits and caps first.
  *
  * ═══════════════════════════════════════════════════════════════════
- *  PREREQUISITES
+ *  PREREQUISITES  (deploy.sh installs all of them)
  * ═══════════════════════════════════════════════════════════════════
- *
- *  1. Node.js 18+
- *     https://nodejs.org/
- *
- *  2. yt-dlp  (the actual downloader engine)
- *     Linux:    sudo pip3 install yt-dlp          ← deploy.sh handles this automatically
- *               (also sets up a weekly cron job to keep yt-dlp current)
- *     Windows:  winget install yt-dlp  OR  pip install yt-dlp
- *     macOS:    brew install yt-dlp
- *
- *  3. FFmpeg  (required for: MP3 audio conversion, 1080p+ video muxing)
- *     Without ffmpeg: video is limited to a single-file stream (usually 720p),
- *     and audio export will be M4A/WEBM instead of MP3.
- *     Windows:  winget install ffmpeg
- *               OR: https://ffmpeg.org/download.html (add to PATH)
- *     Linux:    sudo apt install ffmpeg
- *     macOS:    brew install ffmpeg
+ *  Node.js 18+ · yt-dlp with yt-dlp-ejs and a JS runtime (pip "yt-dlp[default,deno]",
+ *  nightly) · ffmpeg (mp3 conversion, merging separate video + audio) · the bgutil
+ *  PO-token provider (office-tools-pot), which the yt-dlp plugin finds by itself.
  *
  * ═══════════════════════════════════════════════════════════════════
- *  SETUP & RUN
+ *  ENVIRONMENT  (yt-server/.env; only YT_ENGINE_SECRET is required)
  * ═══════════════════════════════════════════════════════════════════
- *
- *   cd yt-server
- *   npm install
- *   node server.js
- *
- *   Then in the yt-downloader tool, select the "Local" backend (default).
- *   For local dev the URL defaults to http://localhost:9000/ automatically.
- *
- *   To expose on a VPS without nginx (not recommended — use deploy.sh instead):
- *     PORT=9000 node server.js
- *     → in Advanced → Local yt-server URL, set http://YOUR-SERVER-IP:9000/
- *
- * ═══════════════════════════════════════════════════════════════════
- *  ENVIRONMENT VARIABLES  (all optional)
- * ═══════════════════════════════════════════════════════════════════
- *
- *   PORT                HTTP port to listen on          (default: 9000)
- *   HOST                Interface to bind to            (default: 0.0.0.0)
- *   YTDLP               Path to yt-dlp binary           (default: "yt-dlp")
- *   FFMPEG              Path to ffmpeg binary           (default: "ffmpeg")
- *   CORS_ORIGIN         Allowed CORS origin             (default: "*")
- *   MAX_QUALITY         Hard cap on video height        (default: "1080")
- *                       Applies to "Best available" too — set "max" (or "none"/"0")
- *                       to lift the cap entirely.
- *   MAX_CONCURRENT      Simultaneous downloads allowed  (default: 2)
- *                       Each one is a yt-dlp + ffmpeg pair writing a full file to
- *                       TEMP_DIR, so this is the CPU/disk guard. Over the cap →
- *                       { error: { code: "server_busy" } }.
- *   RATE_MAX            Downloads per IP per window     (default: 6)
- *   RATE_WINDOW_MS      Rate-limit window in ms         (default: 300000 = 5 min)
- *                       Over the limit → HTTP 429 { error: { code: "rate_limit" } }.
- *   TEMP_DIR            Directory for temp files        (default: OS temp dir)
- *   JOB_TTL_MS          Job expiry in ms                (default: 600000 = 10 min)
- *   YTDLP_PLAYER_CLIENT  YouTube player clients to try  (default: "" = yt-dlp's own defaults)
- *                        Leave EMPTY. YouTube now requires PO (Proof of Origin) tokens for
- *                        most clients (web, android, ios all need them) — hardcoding a client
- *                        list works against the PO-token plugin. The real bot-detection fix is
- *                        the bgutil-ytdlp-pot-provider plugin + its token server (see below).
- *                        Set only as a temporary emergency override.
- *   POT_PROVIDER_URL    bgutil PO-token provider server (default: "http://127.0.0.1:4416")
- *                       deploy.sh installs this as the office-tools-pot service. The yt-dlp
- *                       plugin auto-detects it at the default URL — this setting is only used
- *                       by /health to report provider reachability.
- *   YTDLP_COOKIES       Path to Netscape cookies.txt    (optional fallback for age-restricted
- *                       videos or severe IP bans where PO tokens alone aren't enough)
- *                       Export from browser with "Get cookies.txt LOCALLY" extension.
- *   YTDLP_COOKIES_BROWSER  Browser name for live cookie extraction (e.g. "chrome").
- *                          Only works if the browser is installed on the same machine.
+ *   YT_ENGINE_SECRET     shared with the backend (deploy copies the backend's value here);
+ *                        sent as the X-OT-Engine header. Unset or shorter than 32
+ *                        characters → the internal API is off (every route 404).
+ *   PORT / HOST          listen address (default 9000 / 127.0.0.1)
+ *   YTDLP / FFMPEG       binaries (default "yt-dlp" / "ffmpeg")
+ *   TEMP_DIR             work directory (default: OS temp dir; systemd gives the unit a
+ *                        private /tmp). Files named ytdl-<32 hex>* there belong to this
+ *                        server and are removed at start-up.
+ *   MAX_CONCURRENT       jobs at once (default 2; 0 = no limit). Over it → 503 server_busy.
+ *   JOB_TTL_MS           how long a settled job waits for the backend (default 30 min)
+ *   YTDLP_INFO_TIMEOUT_MS  metadata lookup limit (default 90 s)
+ *   Fallbacks when a job carries no limits of its own:
+ *   YTDLP_MAX_RUNTIME_MS (30 min) · MAX_DURATION_S (4 h; 0 = none) · MAX_FILESIZE ("4G")
+ *   MAX_QUALITY          optional height ceiling on top of the job's own (default: none — the
+ *                        backend's maxHeight setting is the one cap, and the cache key is built
+ *                        from it, so a second cap here would store the wrong resolution)
+ *   YTDLP_PLAYER_CLIENT  emergency player-client override; leave EMPTY (the PO-token plugin
+ *                        needs yt-dlp's own defaults)
+ *   YTDLP_JS_RUNTIMES    fallback JS runtime as RUNTIME[:PATH] (default: this Node; "none")
+ *   POT_PROVIDER_URL     PO-token provider, for /health only (default http://127.0.0.1:4416)
  *
  * ═══════════════════════════════════════════════════════════════════
- *  API (cobalt-compatible)
+ *  API  (header X-OT-Engine: <YT_ENGINE_SECRET>; without it every route is a 404)
  * ═══════════════════════════════════════════════════════════════════
- *
- *  POST /
- *    Body: { url, downloadMode, videoQuality, audioFormat, audioBitrate }
- *    Returns: { status: "tunnel", url: "/stream/:id", filename }
- *          or { status: "error",  error: { code } }
- *
- *  GET /stream/:id
- *    Waits for download to finish, then streams the file.
- *    Deletes temp file after sending.
- *
- *  GET /health  (GET / returns the same, plus a cobalt-style { cobalt: { version } })
- *    Returns: { ok: true, ytdlp: "version string", ffmpeg: boolean,
- *               pot: "provider version" | false,
- *               cookies: "none" | "file:ok" | "file:unchecked" | "file:expired" | "file:missing" | "browser:<name>" }
+ *  POST   /internal/jobs        {id, url, spec, limits?, proxy?}
+ *           id      32 lowercase hex, chosen by the backend
+ *           url     a single YouTube video; re-checked here (url-guard) and rebuilt
+ *           spec    {mode:'video',height} | {mode:'audio',format:'mp3',bitrate} |
+ *                   {mode:'audio',format:'m4a'}   (ytdlp-core validateSpec)
+ *           limits  {maxDurationS, maxFilesize, maxRuntimeMs}
+ *           proxy   http(s)/socks5(h) URL; handed to yt-dlp in a 0600 config file that
+ *                   is deleted when the job's processes end; never echoed or logged
+ *         → 202 {id, state, phase, progress, …}  (same id again → 202, same job)
+ *           400 invalid_id | invalid_url | unsupported_host | unsupported_url |
+ *               invalid_spec | invalid_proxy ;  503 server_busy
+ *  GET    /internal/jobs/:id    → {state:'running'|'ready'|'failed', phase, progress, size,
+ *                                  ext, title, durationS, error?:{code, message}}
+ *  GET    /internal/jobs/:id/file   the finished file (409 not_ready before that)
+ *  DELETE /internal/jobs/:id    kills a running job, deletes its files, forgets it
+ *  GET    /health               {ok, ytdlp, ffmpeg, pot} — also without the header, from
+ *                               loopback only; computed at most once a minute
+ *  Error codes of a failed job: video_refused, youtube_blocked, video_unavailable,
+ *  too_large, timeout, tool_missing, ytdlp_error, cancelled.
  */
 
 'use strict';
@@ -102,474 +71,516 @@ const path      = require('path');
 const crypto    = require('crypto');
 const fs        = require('fs');
 const os        = require('os');
-const EventEmitter = require('events');
 const { checkVideoUrl } = require('./url-guard');
+const core = require('./ytdlp-core');
+
+const IS_WIN = process.platform === 'win32';
+const JOB_ID_RE = /^[0-9a-f]{32}$/;
+// A -j dump for one video is a few hundred KB to ~2 MB (format and caption lists); far
+// beyond that is not one video, and buffering it unbounded costs memory.
+const INFO_MAX_BYTES  = 16 * 1024 * 1024;
+const HEALTH_CACHE_MS = 60 * 1000;
+const MAX_RUNTIME_CAP_MS = 6 * 60 * 60 * 1000;
 
 /* ── Config ─────────────────────────────────────────────────── */
-const PORT       = parseInt(process.env.PORT    || '9000', 10);
-const HOST       = process.env.HOST             || '0.0.0.0';
-const YTDLP      = process.env.YTDLP            || 'yt-dlp';
-const FFMPEG     = process.env.FFMPEG           || 'ffmpeg';
-const CORS_ORIG  = process.env.CORS_ORIGIN      || '*';
-const MAX_QUAL   = process.env.MAX_QUALITY      || '1080';
-// Abuse guards — this endpoint is public through nginx /yt-api/ and every request
-// spawns yt-dlp (+ffmpeg) and writes a full video to TEMP_DIR.
-const MAX_CONCURRENT  = parseInt(process.env.MAX_CONCURRENT || '2', 10);
-const RATE_MAX        = parseInt(process.env.RATE_MAX       || '6', 10);
-const RATE_WINDOW_MS  = parseInt(process.env.RATE_WINDOW_MS || '300000', 10);
-const TEMP_DIR   = process.env.TEMP_DIR         || os.tmpdir();
-const JOB_TTL    = parseInt(process.env.JOB_TTL_MS || '600000', 10);
-// Player client override — default EMPTY so yt-dlp picks its own current defaults.
-// YouTube now requires PO (Proof of Origin) tokens for most clients (web/android/ios);
-// the old 'android,tv_embedded,web' pin is what broke downloads on server IPs.
-// Bot detection is handled by the bgutil-ytdlp-pot-provider plugin (installed by
-// deploy.sh), which yt-dlp auto-detects — keep this empty unless firefighting.
-const YTDLP_PLAYER_CLIENT   = process.env.YTDLP_PLAYER_CLIENT   || '';
-// bgutil PO-token provider server — used only for the /health reachability probe.
-const POT_PROVIDER_URL      = process.env.POT_PROVIDER_URL      || 'http://127.0.0.1:4416';
-// Optional cookie fallback for age-restricted videos or IP bans.
-// See deploy.sh → Option 6 → j) YouTube cookies.
-const YTDLP_COOKIES         = process.env.YTDLP_COOKIES         || '';  // path to cookies.txt
-const YTDLP_COOKIES_BROWSER = process.env.YTDLP_COOKIES_BROWSER || '';  // e.g. "chrome"
-
-/* Returns player client args — empty by default (yt-dlp defaults + PO-token plugin) */
-function clientArgs() {
-  if (!YTDLP_PLAYER_CLIENT) return [];
-  return ['--extractor-args', `youtube:player_client=${YTDLP_PLAYER_CLIENT}`];
+// Non-negative integer from the environment; unset, empty or unparsable → the default.
+function intEnv(env, name, def) {
+  const raw = env[name];
+  if (raw === undefined || String(raw).trim() === '') return def;
+  const n = parseInt(raw, 10);
+  if (!Number.isFinite(n) || n < 0) {
+    console.warn(`[config] ${name}="${raw}" is not a non-negative integer - using ${def}`);
+    return def;
+  }
+  return n;
 }
 
-/* Operator height cap. MAX_QUALITY="max"|"none"|"0"|"" lifts it; anything else is a
-   number that also clamps the "Best available" choice (which used to bypass it). */
-function qualityCap() {
-  const raw = String(MAX_QUAL).trim().toLowerCase();
-  if (!raw || raw === 'max' || raw === 'none' || raw === '0') return 0;
-  const n = parseInt(raw, 10);
-  // A typo must not fail open (uncapped) or produce a nonsense cap: parseInt('1o80')
-  // is 1, which would filter every format away. Anything below the smallest real
-  // YouTube height falls back to the documented default.
+/* Optional operator height ceiling. Unset, "", "max", "none" or "0" = no cap of its own (the
+   backend caps the spec before it builds the cache key). A typo in an explicit value must not
+   fail open or give a nonsense cap: parseInt('1o80') is 1, which would filter every format
+   away, so anything below the smallest real height falls back to 1080. */
+function qualityCap(raw) {
+  const s = String(raw ?? '').trim().toLowerCase();
+  if (!s || s === 'max' || s === 'none' || s === '0') return 0;
+  const n = parseInt(s, 10);
   if (!Number.isFinite(n) || n < 144) {
-    console.warn(`[config] MAX_QUALITY="${MAX_QUAL}" is not a usable height - using 1080`);
+    console.warn(`[config] MAX_QUALITY="${raw}" is not a usable height - using 1080`);
     return 1080;
   }
   return n;
 }
 
-/* Returns extra cookie auth args — fallback for age-restricted / IP-banned videos */
-function authArgs() {
-  if (YTDLP_COOKIES_BROWSER) return ['--cookies-from-browser', YTDLP_COOKIES_BROWSER];
-  if (YTDLP_COOKIES && fs.existsSync(YTDLP_COOKIES)) return ['--cookies', YTDLP_COOKIES];
-  return [];
+function configFromEnv(env = process.env) {
+  return {
+    engineSecret:  env.YT_ENGINE_SECRET || '',
+    ytdlp:         env.YTDLP  || 'yt-dlp',
+    ytdlpPrefixArgs: [],
+    ffmpeg:        env.FFMPEG || 'ffmpeg',
+    tempDir:       env.TEMP_DIR || os.tmpdir(),
+    maxConcurrent: intEnv(env, 'MAX_CONCURRENT', 2),
+    jobTtlMs:      intEnv(env, 'JOB_TTL_MS', 30 * 60 * 1000) || 30 * 60 * 1000,
+    infoTimeoutMs: intEnv(env, 'YTDLP_INFO_TIMEOUT_MS', 90 * 1000) || 90 * 1000,
+    maxRuntimeMs:  intEnv(env, 'YTDLP_MAX_RUNTIME_MS', 30 * 60 * 1000) || 30 * 60 * 1000,
+    maxDurationS:  intEnv(env, 'MAX_DURATION_S', 4 * 60 * 60),
+    maxFilesize:   core.parseFilesizeLimit(env.MAX_FILESIZE),
+    heightCap:     qualityCap(env.MAX_QUALITY),
+    playerClient:  env.YTDLP_PLAYER_CLIENT || '',
+    runtimeArgs:   core.jsRuntimeArgs(env.YTDLP_JS_RUNTIMES, process.execPath),
+    potUrl:        env.POT_PROVIDER_URL || 'http://127.0.0.1:4416',
+  };
 }
 
-/* ── App ─────────────────────────────────────────────────────── */
-const app = express();
-app.use(express.json({ limit: '1mb' }));
-
-/* ── CORS ────────────────────────────────────────────────────── */
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin',  CORS_ORIG);
-  res.header('Access-Control-Allow-Headers', 'Content-Type, Accept');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  if (req.method === 'OPTIONS') return res.sendStatus(200);
-  next();
-});
-
-/* ── Abuse guards ─────────────────────────────────────── */
-// nginx proxies from loopback and sets X-Forwarded-For; trusting only loopback means
-// req.ip is the real client behind nginx but cannot be spoofed by a direct caller.
-app.set('trust proxy', 'loopback');
-
-// Sliding-window per-IP counter. Deliberately dependency-free — this server has no
-// npm deps beyond express, unlike backend/ which uses lib/rate-limit.js.
-const rateHits = new Map();   // ip -> number[] (hit timestamps)
-function rateAllow(ip) {
-  if (RATE_MAX <= 0) return true;
-  const now  = Date.now();
-  const hits = (rateHits.get(ip) || []).filter(t => now - t < RATE_WINDOW_MS);
-  if (hits.length >= RATE_MAX) { rateHits.set(ip, hits); return false; }
-  hits.push(now);
-  rateHits.set(ip, hits);
-  return true;
+/* ── Temp files ─────────────────────────────────────────────── */
+// Files this server owns: ytdl-<32 hex job id>, then anything yt-dlp adds (.mp4, .part,
+// .f137.mp4, .ytdl, .temp.mp4 …) and the job's .proxy.conf. With a jobId, only that job's.
+const TEMP_NAME_RE = /^ytdl-([0-9a-f]{32})(?![0-9a-f])/;
+function isJobTempFile(name, jobId) {
+  const m = TEMP_NAME_RE.exec(String(name));
+  if (!m) return false;
+  if (jobId === undefined) return true;
+  return JOB_ID_RE.test(jobId) && m[1] === jobId;
 }
 
-// Active yt-dlp downloads. Incremented when a job starts, decremented exactly once when
-// its process settles (see startDownload) — never derived from jobs.size, which also
-// counts finished jobs still waiting to be streamed.
-let activeDownloads = 0;
-
-/* ── Job store ───────────────────────────────────────────────── */
-// Each job: { tmpPath, filename, status ('pending'|'ready'|'error'), error, emitter, expires }
-const jobs = new Map();
-
-/* ══════════════════════════════════════════════════════════════
-   POST /  — start a download (cobalt-compatible request format)
-══════════════════════════════════════════════════════════════ */
-app.post('/', async (req, res) => {
-  const {
-    url,
-    downloadMode  = 'auto',  // 'auto' | 'audio' | 'mute'
-    videoQuality  = '1080',  // 'max' | '1080' | '720' | '480' | '360' | '240' | '144'
-    audioFormat   = 'mp3',   // 'mp3' | 'm4a' | 'best'
-    audioBitrate  = '128',   // kbps: '320' | '256' | '128' | '96'
-  } = req.body || {};
-
-  /* ── Abuse guards (before any yt-dlp spawn) ── */
-  if (!rateAllow(req.ip)) {
-    return res.status(429).json({ status: 'error', error: { code: 'rate_limit' } });
-  }
-  if (MAX_CONCURRENT > 0 && activeDownloads >= MAX_CONCURRENT) {
-    return res.status(503).json({ status: 'error', error: { code: 'server_busy' } });
-  }
-
-  /* ── Validate ── */
-  if (!url) return res.json({ status: 'error', error: { code: 'missing_url' } });
-  // SSRF guard (url-guard.js): exact host allowlist, and yt-dlp only ever gets the
-  // canonical href of what was checked — never the raw `url`.
-  const checked = checkVideoUrl(url);
-  if (checked.error) return res.json({ status: 'error', error: { code: checked.error } });
-  const videoUrl = checked.href;
-
-  /* ── Fetch video metadata (title) ── */
-  let title = 'download';
-  try {
-    title = await getTitle(videoUrl);
-  } catch (e) {
-    return res.json({ status: 'error', error: { code: e.message.slice(0, 200) } });
-  }
-
-  /* ── Determine output format + path ── */
-  const isAudio  = downloadMode === 'audio';
-  const wantMp3  = isAudio && audioFormat === 'mp3';
-  const ext      = isAudio ? (wantMp3 ? 'mp3' : 'm4a') : 'mp4';
-  const safeTitle = title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 120);
-  const filename  = `${safeTitle}.${ext}`;
-  const jobId     = crypto.randomBytes(16).toString('hex');
-  const tmpPath   = path.join(TEMP_DIR, `ytdl-${jobId}.${ext}`);
-
-  /* ── Register job ── */
-  const emitter = new EventEmitter();
-  jobs.set(jobId, { tmpPath, filename, status: 'pending', error: null, emitter, expires: Date.now() + JOB_TTL });
-
-  /* ── Start download in background ── */
-  startDownload({ jobId, url: videoUrl, tmpPath, isAudio, wantMp3, videoQuality, audioBitrate });
-
-  /* ── Respond immediately ── */
-  res.json({ status: 'tunnel', url: `/stream/${jobId}`, filename });
-});
-
-/* ══════════════════════════════════════════════════════════════
-   GET /stream/:id  — wait for download, stream file, clean up
-══════════════════════════════════════════════════════════════ */
-app.get('/stream/:id', (req, res) => {
-  const job = jobs.get(req.params.id);
-  if (!job || job.expires < Date.now()) {
-    return streamError(req, res, 404, 'Stream not found or expired');
-  }
-
-  /* Already finished? */
-  if (job.status === 'ready') return serveFile(job, req, res);
-  if (job.status === 'error') {
-    jobs.delete(req.params.id);
-    return streamError(req, res, 500, job.error || 'Download failed');
-  }
-
-  /* Wait for the download to complete (event-based, no polling) */
-  const timer = setTimeout(() => {
-    job.emitter.off('done', onDone);
-    jobs.delete(req.params.id);
-    cleanTemp(job.tmpPath);
-    streamError(req, res, 504, 'Download timed out');
-  }, JOB_TTL);
-
-  function onDone() {
-    clearTimeout(timer);
-    if (job.status === 'ready') serveFile(job, req, res);
-    else {
-      jobs.delete(req.params.id);
-      streamError(req, res, 500, job.error || 'Download failed');
+function removeTempFiles(dir, jobId) {
+  fs.readdir(dir, (err, names) => {
+    if (err) return;
+    for (const name of names) {
+      if (isJobTempFile(name, jobId)) fs.unlink(path.join(dir, name), () => {});
     }
-  }
-  job.emitter.once('done', onDone);
-});
-
-/* ══════════════════════════════════════════════════════════════
-   GET /health  — dependency check
-   GET /        — same payload + cobalt-style { cobalt: { version } }
-                  (the yt-downloader frontend probes GET / for its
-                  status indicator, cobalt-API style)
-══════════════════════════════════════════════════════════════ */
-async function healthPayload() {
-  const [ytdlpVer, ffmpegOk, potVer] = await Promise.all([getYtdlpVersion(), hasFfmpeg(), getPotStatus()]);
-  let cookiesOk;
-  if (YTDLP_COOKIES_BROWSER) {
-    cookiesOk = 'browser:' + YTDLP_COOKIES_BROWSER;
-  } else if (!YTDLP_COOKIES) {
-    cookiesOk = 'none';
-  } else if (!fs.existsSync(YTDLP_COOKIES)) {
-    cookiesOk = 'file:missing';
-  } else {
-    // Check keep-alive status file written by ytcookie-keepalive.sh cron
-    const statusFile = path.join(path.dirname(YTDLP_COOKIES), 'cookies.status');
-    if (fs.existsSync(statusFile)) {
-      const line = fs.readFileSync(statusFile, 'utf8').trim().split('\n')[0] || '';
-      cookiesOk = line.startsWith('expired') ? 'file:expired' : 'file:ok';
-    } else {
-      cookiesOk = 'file:unchecked'; // file exists, keep-alive cron not yet run
-    }
-  }
-  return { ok: !!ytdlpVer, ytdlp: ytdlpVer || 'not found', ffmpeg: ffmpegOk, pot: potVer, cookies: cookiesOk };
+  });
 }
 
-app.get('/health', async (req, res) => {
-  res.json(await healthPayload());
-});
+/* ── Child processes ─────────────────────────────────────────── */
+// On Linux every tool runs in its own process group so a kill also reaches the ffmpeg
+// that yt-dlp starts. Windows has no process groups; there the direct child is killed.
+function killTree(proc) {
+  if (!proc) return;
+  if (!IS_WIN && proc.pid) {
+    try { process.kill(-proc.pid, 'SIGKILL'); return; } catch { /* fall through */ }
+  }
+  try { proc.kill('SIGKILL'); } catch { /* already gone */ }
+}
 
-app.get('/', async (req, res) => {
-  const h = await healthPayload();
-  res.json({ cobalt: { version: h.ytdlp, services: ['youtube'] }, ...h });
-});
+function sha256(s) { return crypto.createHash('sha256').update(String(s)).digest(); }
+
+function isLoopback(addr) {
+  const a = String(addr || '');
+  return a === '::1' || a.startsWith('127.') || a.startsWith('::ffff:127.');
+}
+
+function jsonError(res, status, code) {
+  return res.status(status).json({ status: 'error', error: { code } });
+}
+
+function cleanTitle(t) {
+  if (typeof t !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return t.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 200);
+}
 
 /* ══════════════════════════════════════════════════════════════
-   INTERNAL HELPERS
+   createApp(cfg) — the express app plus its job engine.
+   cfg: configFromEnv() output; tests inject ytdlp + ytdlpPrefixArgs (a fake yt-dlp run by
+   node) and their own tempDir. app.ytEngine = { jobs, shutdown() }.
 ══════════════════════════════════════════════════════════════ */
+function createApp(cfgIn = {}) {
+  const cfg = { ...configFromEnv({}), ...cfgIn };
+  const secretHash = typeof cfg.engineSecret === 'string' && cfg.engineSecret.length >= 32
+    ? sha256(cfg.engineSecret) : null;
+  const jobs = new Map();
+  let activeSlots = 0;
 
-/**
- * Get video title from yt-dlp JSON info.
- * Uses --no-playlist to avoid fetching entire playlist metadata.
- */
-function getTitle(url) {
-  return new Promise((resolve, reject) => {
-    let out = '', err = '';
-    const proc = spawn(YTDLP, ['--no-playlist', '-j', '--no-warnings', ...clientArgs(), ...authArgs(), url]);
-    proc.stdout.on('data', d => out += d);
-    proc.stderr.on('data', d => err += d);
-    proc.on('close', code => {
-      if (code !== 0) {
-        // Surface the actual yt-dlp error line (last non-empty stderr line)
-        const detail = err.trim().split('\n').filter(Boolean).pop()?.trim() || `exit ${code}`;
-        return reject(new Error(detail));
-      }
-      try {
-        const info = JSON.parse(out);
-        resolve(info.title || 'download');
-      } catch { reject(new Error('Could not parse yt-dlp JSON output')); }
+  function spawnTool(args) {
+    return spawn(cfg.ytdlp, [...(cfg.ytdlpPrefixArgs || []), ...args], { detached: !IS_WIN, windowsHide: true });
+  }
+
+  /* ── Job lifecycle ── */
+  function view(job) {
+    const v = {
+      id: job.id, state: job.state, phase: job.phase, progress: job.progress,
+      size: job.size, ext: job.ext, title: job.title, durationS: job.durationS,
+    };
+    if (job.error) v.error = job.error;
+    return v;
+  }
+
+  function settle(job) {
+    job.phase = null;
+    job.expires = Date.now() + cfg.jobTtlMs;
+    clearTimeout(job.runTimer);
+  }
+
+  function fail(job, code, message) {
+    if (job.cancelled || job.state !== 'running') return;
+    const msg = core.scrubSecrets(core.scrubPaths(message || code), job.secrets).slice(0, 300);
+    job.state = 'failed';
+    job.error = { code, message: msg };
+    settle(job);
+    removeTempFiles(cfg.tempDir, job.id);
+  }
+
+  function ready(job, size) {
+    if (job.cancelled || job.state !== 'running') return;
+    job.state = 'ready';
+    job.progress = 100;
+    job.size = size;
+    settle(job);
+  }
+
+  // Drop a job and its files (deleted by the backend, or expired).
+  function forget(job) {
+    job.cancelled = true;
+    if (job.proc) killTree(job.proc);
+    clearTimeout(job.runTimer);
+    removeTempFiles(cfg.tempDir, job.id);
+    if (jobs.get(job.id) === job) jobs.delete(job.id);
+  }
+
+  // Run one yt-dlp process for `job`. Resolves { code, out, err, killed, spawnError }.
+  // stdout lines go to onLine; the tails of both streams are kept for the error message.
+  function runTool(job, args, { onStdout, timeoutMs } = {}) {
+    return new Promise(resolve => {
+      let proc;
+      try { proc = spawnTool(args); } catch (e) { return resolve({ spawnError: e }); }
+      job.proc = proc;
+      let err = '', done = false, timer = null, timedOut = false;
+      const finish = r => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (job.proc === proc) job.proc = null;
+        resolve({ ...r, err, timedOut });
+      };
+      if (timeoutMs) timer = setTimeout(() => { timedOut = true; killTree(proc); }, timeoutMs);
+      proc.stdout.on('data', d => { if (onStdout && onStdout(d) === false) killTree(proc); });
+      proc.stderr.on('data', d => { err = (err + d).slice(-8192); });
+      proc.on('close', code => finish({ code }));
+      proc.on('error', e => finish({ spawnError: e }));
     });
-    proc.on('error', e => reject(new Error('yt-dlp not found — install: pip3 install yt-dlp  (' + e.message + ')')));
-  });
-}
-
-/**
- * Build yt-dlp arguments and start the download subprocess.
- * Downloads to a temp file. Emits 'done' on the job's emitter when finished.
- *
- * Video (mp4):  bestvideo[height<=Q]+bestaudio → merged with ffmpeg to .mp4
- * Audio (mp3):  bestaudio → extracted + converted to .mp3 via ffmpeg
- * Audio (m4a):  bestaudio[ext=m4a]/bestaudio → saved as .m4a
- */
-function startDownload({ jobId, url, tmpPath, isAudio, wantMp3, videoQuality, audioBitrate }) {
-  const job = jobs.get(jobId);
-  if (!job) return;
-
-  let args;
-  if (isAudio) {
-    if (wantMp3) {
-      /*
-       * Extract audio and convert to MP3 via FFmpeg.
-       * PREREQUISITE: ffmpeg must be installed and in PATH.
-       * Without ffmpeg, yt-dlp will skip conversion and save as .webm/.m4a.
-       */
-      args = [
-        '--no-playlist', '--no-warnings',
-        ...clientArgs(), ...authArgs(),
-        '-x',
-        '--audio-format', 'mp3',
-        '--audio-quality', `${audioBitrate}K`,
-        '--ffmpeg-location', FFMPEG,
-        '-o', tmpPath,
-        url,
-      ];
-    } else {
-      /* M4A — no conversion needed if source is already m4a */
-      args = [
-        '--no-playlist', '--no-warnings',
-        ...clientArgs(), ...authArgs(),
-        '-f', 'bestaudio[ext=m4a]/bestaudio/best',
-        '-o', tmpPath,
-        url,
-      ];
-    }
-  } else {
-    /*
-     * Video: download best video + best audio and merge into mp4.
-     * PREREQUISITE: ffmpeg must be installed for merging separate streams.
-     * Without ffmpeg, falls back to a single pre-merged stream (usually ≤720p).
-     */
-    // "max" is capped too: MAX_QUALITY is an operator limit, not just a default.
-    const cap     = qualityCap();
-    const want    = videoQuality === 'max' ? 0 : (parseInt(videoQuality) || 1080);
-    const height  = (cap && want) ? Math.min(want, cap) : (cap || want);   // 0 = uncapped
-    const q       = height ? `[height<=${height}]` : '';
-    const format  = `bestvideo${q}[ext=mp4]+bestaudio[ext=m4a]/bestvideo${q}+bestaudio/best${q}/best`;
-    args = [
-      '--no-playlist', '--no-warnings',
-      ...clientArgs(), ...authArgs(),
-      '-f', format,
-      '--merge-output-format', 'mp4',
-      '--ffmpeg-location', FFMPEG,
-      '-o', tmpPath,
-      url,
-    ];
   }
 
-  activeDownloads++;
-  let settled = false;
-  const release = () => { if (!settled) { settled = true; activeDownloads--; } };
-
-  // Keep the tail of stderr so a failure reports the real yt-dlp line ("Sign in to
-  // confirm you're not a bot", "Video unavailable", …) instead of a bare exit code.
-  // Without this the reason exists only in the journal and the user is told nothing.
-  let errTail = '';
-  const proc = spawn(YTDLP, args);
-  proc.stdout.on('data', () => {});
-  proc.stderr.on('data', d => {
-    process.stderr.write(`[yt-dlp ${jobId.slice(0,8)}] ${d}`);
-    errTail = (errTail + d).slice(-4096);
-  });
-
-  proc.on('close', code => {
-    release();
-    if (!jobs.has(jobId)) return;
-    if (code === 0 && fs.existsSync(tmpPath)) {
-      job.status = 'ready';
-    } else {
-      const detail = errTail.trim().split('\n')
-        .map(l => l.trim())
-        .filter(l => l && !l.startsWith('[download]'))
-        .pop();
-      job.status = 'error';
-      job.error  = detail ? detail.slice(0, 300) : `yt-dlp exited with code ${code}`;
-    }
-    job.emitter.emit('done');
-  });
-
-  proc.on('error', e => {
-    release();
-    if (!jobs.has(jobId)) return;
-    job.status = 'error';
-    job.error  = 'yt-dlp spawn error: ' + e.message;
-    job.emitter.emit('done');
-  });
-
-  /* Kill download if client disconnects during the wait */
-  // (handled in serveFile for the streaming phase)
-}
-
-/**
- * Report a /stream failure. The browser reaches this URL through a plain navigation
- * (the frontend's hidden <a download>), so a JSON body would render as raw JSON in a
- * fresh tab — HTML for browsers, JSON for anything asking for it.
- */
-function streamError(req, res, status, message) {
-  res.status(status);
-  if (!req.accepts('html')) return res.json({ error: message });
-  const safe = String(message)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  res.type('html').send(`<!doctype html>
-<html><head><meta charset="utf-8"><title>Download failed</title>
-<meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-             background:#0f1115;color:#e5e7eb;font:15px/1.55 system-ui,sans-serif;padding:1.5rem">
-  <div style="max-width:36rem;background:#171a21;border:1px solid #2a2f3a;border-radius:12px;padding:1.5rem">
-    <h1 style="margin:0 0 .6rem;font-size:1.15rem">❌ Download failed</h1>
-    <p style="margin:0 0 .9rem;color:#9ca3af">The server could not produce this file.</p>
-    <pre style="margin:0;padding:.8rem;background:#0f1115;border-radius:8px;white-space:pre-wrap;
-                word-break:break-word;font-size:.85rem;color:#fca5a5">${safe}</pre>
-  </div>
-</body></html>`);
-}
-
-/**
- * Stream the downloaded temp file to the HTTP response, then delete it.
- */
-function serveFile(job, req, res) {
-  if (!fs.existsSync(job.tmpPath)) {
-    return res.status(410).json({ error: 'File no longer available' });
+  function lastErrorLine(text) {
+    return String(text).trim().split(/\r?\n/).map(l => l.trim())
+      .filter(l => l && !l.startsWith('[download]')).pop() || '';
   }
 
-  const stat = fs.statSync(job.tmpPath);
-  res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(job.filename)}"`);
-  res.setHeader('Content-Type',        'application/octet-stream');
-  res.setHeader('Content-Length',      stat.size);
-  res.setHeader('Cache-Control',       'no-store');
-
-  const stream = fs.createReadStream(job.tmpPath);
-  stream.pipe(res);
-  stream.on('end',   () => cleanTemp(job.tmpPath));
-  stream.on('error', () => { cleanTemp(job.tmpPath); res.destroy(); });
-  req.on('close',    () => { stream.destroy(); cleanTemp(job.tmpPath); });
-}
-
-function cleanTemp(filePath) {
-  fs.unlink(filePath, () => {}); // ignore errors (file may already be gone)
-}
-
-/* ── Version checks (for /health) ─────────────────────────── */
-function getYtdlpVersion() {
-  return new Promise(resolve => {
-    let out = '';
-    const proc = spawn(YTDLP, ['--version']);
-    proc.stdout.on('data', d => out += d);
-    proc.on('close', code => resolve(code === 0 ? out.trim() : null));
-    proc.on('error', () => resolve(null));
-  });
-}
-function hasFfmpeg() {
-  return new Promise(resolve => {
-    const proc = spawn(FFMPEG, ['-version']);
-    proc.on('close', code => resolve(code === 0));
-    proc.on('error', () => resolve(false));
-  });
-}
-/* Probe the bgutil PO-token provider (GET /ping → { version, server_uptime }).
-   Returns the provider version string, or false when unreachable. */
-async function getPotStatus() {
-  try {
-    const r = await fetch(`${POT_PROVIDER_URL}/ping`, { signal: AbortSignal.timeout(3000) });
-    if (!r.ok) return false;
-    const d = await r.json();
-    return d.version || 'unknown';
-  } catch {
-    return false;
+  function failFromTool(job, r, fallback) {
+    if (job.killReason) return fail(job, job.killCode || 'timeout', job.killReason);
+    if (r.spawnError) return fail(job, 'tool_missing', 'yt-dlp could not be started on the server.');
+    const line = lastErrorLine(r.err) || fallback;
+    const code = core.classifyYtdlpError(line);
+    // YouTube's bot-check text names login workarounds this server does not use.
+    if (code === 'youtube_blocked') return fail(job, code, 'YouTube refused this server (bot check). Try again later.');
+    return fail(job, code, line);
   }
-}
 
-/* ── Periodic cleanup of expired jobs ──────────────────────── */
-setInterval(() => {
-  const now = Date.now();
-  for (const [id, job] of jobs) {
-    if (job.expires < now) {
-      cleanTemp(job.tmpPath);
-      jobs.delete(id);
+  async function lookupInfo(job) {
+    const chunks = [];
+    let len = 0, overflow = false;
+    const r = await runTool(job, core.buildInfoArgs(job.url, {
+      runtimeArgs: cfg.runtimeArgs, configFile: job.configFile, playerClient: cfg.playerClient,
+    }), {
+      timeoutMs: cfg.infoTimeoutMs,
+      onStdout: d => {
+        len += d.length;
+        if (len > INFO_MAX_BYTES) { overflow = true; return false; }
+        chunks.push(d);
+        return true;
+      },
+    });
+    if (job.killReason || r.spawnError) { failFromTool(job, r); return null; }
+    if (r.timedOut) { fail(job, 'timeout', 'Reading the video information timed out - try again in a moment.'); return null; }
+    if (overflow) { fail(job, 'ytdlp_error', 'yt-dlp returned more video information than expected for one video.'); return null; }
+    if (r.code !== 0) { failFromTool(job, r, `yt-dlp exited with code ${r.code}`); return null; }
+    try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch {
+      fail(job, 'ytdlp_error', 'Could not parse yt-dlp JSON output');
+      return null;
     }
   }
-  // Drop rate-limit entries whose whole window has passed, so the map cannot grow
-  // unbounded across every IP that ever touched the server.
-  for (const [ip, hits] of rateHits) {
-    if (!hits.some(t => now - t < RATE_WINDOW_MS)) rateHits.delete(ip);
+
+  async function download(job) {
+    let outTail = '', partial = '';
+    const r = await runTool(job, core.buildDownloadArgs(job.spec, job.outPath, job.limits, {
+      url: job.url, ffmpeg: cfg.ffmpeg, runtimeArgs: cfg.runtimeArgs,
+      configFile: job.configFile, playerClient: cfg.playerClient,
+    }), {
+      onStdout: d => {
+        const text = partial + d.toString('utf8');
+        outTail = (outTail + d).slice(-4096);
+        const lines = text.split(/[\r\n]/);
+        partial = lines.pop();
+        for (const line of lines) {
+          const p = core.parseProgress(line);
+          if (!p) continue;
+          job.phase = p.phase;
+          if (p.progress !== undefined) job.progress = p.progress;
+        }
+        return true;
+      },
+    });
+    if (job.cancelled) return;
+    if (job.killReason || r.spawnError) return failFromTool(job, r);
+    if (r.code === 0) {
+      let st = null;
+      try { st = fs.statSync(job.outPath); } catch { /* not produced */ }
+      if (st && st.isFile()) return ready(job, st.size);
+    }
+    if (/max-filesize/i.test(outTail + r.err)) {
+      const lim = core.normalizeFilesize(job.limits.maxFilesize);
+      return fail(job, 'too_large', `This file is larger than this server's limit${lim ? ` of ${lim}B` : ''}.`);
+    }
+    return failFromTool(job, r, `yt-dlp exited with code ${r.code}`);
   }
-}, 60_000);
+
+  // The proxy goes to yt-dlp in a config file only the service user can read, created
+  // exclusively (wx) so an existing file or link is never written through.
+  function writeProxyConfig(job) {
+    const p = path.join(cfg.tempDir, `ytdl-${job.id}.proxy.conf`);
+    fs.writeFileSync(p, `--proxy ${job.proxy}\n`, { mode: 0o600, flag: 'wx' });
+    return p;
+  }
+
+  async function runJob(job, release) {
+    try {
+      if (job.proxy) {
+        try { job.configFile = writeProxyConfig(job); } catch {
+          return fail(job, 'ytdlp_error', 'The proxy setting could not be prepared on the server.');
+        }
+      }
+      const info = await lookupInfo(job);
+      if (!info || job.cancelled || job.state !== 'running') return;
+      const refusal = core.infoRefusal(info, job.limits.maxDurationS);
+      if (refusal) return fail(job, 'video_refused', refusal);
+      job.title = cleanTitle(info.title) || 'download';
+      job.durationS = typeof info.duration === 'number' ? Math.round(info.duration) : null;
+      job.phase = 'download';
+      job.progress = 0;
+      await download(job);
+    } catch (e) {
+      fail(job, 'ytdlp_error', (e && e.message) || 'internal error');
+    } finally {
+      if (job.configFile) fs.unlink(job.configFile, () => {});
+      job.configFile = null;
+      job.proxy = null;
+      release();
+    }
+  }
+
+  function normalizeLimits(raw) {
+    const l = raw && typeof raw === 'object' ? raw : {};
+    const maxDurationS = Number.isInteger(l.maxDurationS) && l.maxDurationS >= 0 ? l.maxDurationS : cfg.maxDurationS;
+    const maxRuntimeMs = Number.isInteger(l.maxRuntimeMs) && l.maxRuntimeMs > 0
+      ? Math.min(l.maxRuntimeMs, MAX_RUNTIME_CAP_MS) : cfg.maxRuntimeMs;
+    const maxFilesize = l.maxFilesize !== undefined ? core.normalizeFilesize(l.maxFilesize, cfg.maxFilesize) : cfg.maxFilesize;
+    return { maxDurationS, maxRuntimeMs, maxFilesize };
+  }
+
+  function capSpec(spec) {
+    if (spec.mode !== 'video' || !cfg.heightCap) return spec;
+    return { ...spec, height: spec.height ? Math.min(spec.height, cfg.heightCap) : cfg.heightCap };
+  }
+
+  /* ── Health ── */
+  function probe(args, onClose) {
+    return new Promise(resolve => {
+      let out = '', proc, settled = false, timer = null;
+      const done = v => { if (!settled) { settled = true; clearTimeout(timer); resolve(v); } };
+      try { proc = spawn(args[0], args.slice(1), { detached: !IS_WIN, windowsHide: true }); } catch { return resolve(onClose(null, '')); }
+      timer = setTimeout(() => { killTree(proc); done(onClose(null, '')); }, 10_000);
+      proc.stdout.on('data', d => { out = (out + d).slice(0, 4096); });
+      proc.stderr.on('data', () => {});
+      proc.on('close', code => done(onClose(code, out)));
+      proc.on('error', () => done(onClose(null, '')));
+    });
+  }
+  async function potStatus() {
+    try {
+      const r = await fetch(`${cfg.potUrl}/ping`, { signal: AbortSignal.timeout(3000) });
+      if (!r.ok) return false;
+      const d = await r.json();
+      return (d && d.version) || 'unknown';
+    } catch { return false; }
+  }
+  async function healthPayload() {
+    const [ytdlpVer, ffmpegOk, pot] = await Promise.all([
+      probe([cfg.ytdlp, ...(cfg.ytdlpPrefixArgs || []), '--ignore-config', '--version'],
+        (code, out) => (code === 0 ? out.trim().split(/\r?\n/)[0] : null)),
+      probe([cfg.ffmpeg, '-version'], code => code === 0),
+      potStatus(),
+    ]);
+    return { ok: !!ytdlpVer, ytdlp: ytdlpVer || 'not found', ffmpeg: ffmpegOk, pot };
+  }
+  let healthCache = null;   // { at, promise }
+  function cachedHealth() {
+    const now = Date.now();
+    if (healthCache && now - healthCache.at < HEALTH_CACHE_MS) return healthCache.promise;
+    const promise = healthPayload();
+    healthCache = { at: now, promise };
+    promise.catch(() => { if (healthCache && healthCache.promise === promise) healthCache = null; });
+    return promise;
+  }
+
+  /* ── Routes ── */
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('etag', false);
+
+  function hasEngineHeader(req) {
+    if (!secretHash) return false;
+    const v = req.get('x-ot-engine');
+    if (typeof v !== 'string' || !v) return false;
+    return crypto.timingSafeEqual(sha256(v), secretHash);
+  }
+  // Without the header the server looks absent: the same 404 as an unknown path.
+  const absent = (req, res) => res.status(404).type('text/plain').send('Not Found');
+
+  app.get('/health', (req, res, next) => {
+    if (!hasEngineHeader(req) && !isLoopback(req.socket.remoteAddress)) return absent(req, res);
+    cachedHealth().then(h => res.json(h), next);
+  });
+
+  // The header is checked before any body is parsed.
+  app.use('/internal', (req, res, next) => (hasEngineHeader(req) ? next() : absent(req, res)));
+  app.use('/internal', express.json({ limit: '16kb' }));
+
+  app.post('/internal/jobs', (req, res) => {
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    if (typeof b.id !== 'string' || !JOB_ID_RE.test(b.id)) return jsonError(res, 400, 'invalid_id');
+    const existing = jobs.get(b.id);
+    if (existing) return res.status(202).json(view(existing));
+    const checked = checkVideoUrl(b.url);
+    if (checked.error) return jsonError(res, 400, checked.error);
+    const v = core.validateSpec(b.spec);
+    if (v.error) return res.status(400).json({ status: 'error', error: { code: v.error, field: v.field } });
+    let proxy = null;
+    if (b.proxy !== undefined && b.proxy !== null && b.proxy !== '') {
+      const p = core.checkProxyUrl(b.proxy);
+      if (p.error) return jsonError(res, 400, p.error);
+      proxy = p.url;
+    }
+    if (cfg.maxConcurrent > 0 && activeSlots >= cfg.maxConcurrent) return jsonError(res, 503, 'server_busy');
+
+    const spec = capSpec(v.spec);
+    const ext = core.specExt(spec);
+    const limits = normalizeLimits(b.limits);
+    const job = {
+      id: b.id, url: checked.href, spec, limits, ext,
+      outPath: path.join(cfg.tempDir, `ytdl-${b.id}.${ext}`),
+      proxy, secrets: proxy ? core.proxySecretParts(proxy) : [], configFile: null,
+      state: 'running', phase: 'info', progress: 0, size: null, title: null, durationS: null,
+      error: null, proc: null, killReason: null, killCode: null, cancelled: false,
+      runTimer: null, expires: Date.now() + limits.maxRuntimeMs + cfg.jobTtlMs,
+    };
+    job.runTimer = setTimeout(() => {
+      job.killCode = 'timeout';
+      job.killReason = `The download took longer than ${core.formatDuration(limits.maxRuntimeMs / 1000)} and was stopped.`;
+      killTree(job.proc);
+    }, limits.maxRuntimeMs);
+    jobs.set(job.id, job);
+    activeSlots++;
+    let released = false;
+    const release = () => { if (!released) { released = true; activeSlots--; } };
+    runJob(job, release);
+    res.status(202).json(view(job));
+  });
+
+  function jobParam(req, res) {
+    const id = req.params.id;
+    const job = JOB_ID_RE.test(id) ? jobs.get(id) : null;
+    if (!job) { jsonError(res, 404, 'not_found'); return null; }
+    return job;
+  }
+
+  app.get('/internal/jobs/:id', (req, res) => {
+    const job = jobParam(req, res);
+    if (job) res.json(view(job));
+  });
+
+  // Express routes HEAD here too: headers only.
+  app.get('/internal/jobs/:id/file', (req, res) => {
+    const job = jobParam(req, res);
+    if (!job) return;
+    if (job.state !== 'ready') return jsonError(res, 409, 'not_ready');
+    let st;
+    try { st = fs.statSync(job.outPath); } catch { return jsonError(res, 410, 'gone'); }
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Length', st.size);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'HEAD') return res.end();
+    const stream = fs.createReadStream(job.outPath);
+    stream.on('error', () => res.destroy());
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
+  });
+
+  app.delete('/internal/jobs/:id', (req, res) => {
+    const id = req.params.id;
+    const job = JOB_ID_RE.test(id) ? jobs.get(id) : null;
+    if (!job) return res.json({ ok: true, existed: false });
+    if (job.state === 'running') {
+      job.killCode = 'cancelled';
+      job.killReason = 'The download was cancelled.';
+    }
+    forget(job);
+    res.json({ ok: true, existed: true });
+  });
+
+  app.use(absent);
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err && (err.type === 'entity.parse.failed' || err.type === 'entity.too.large')) {
+      return jsonError(res, err.type === 'entity.too.large' ? 413 : 400, 'bad_body');
+    }
+    console.error('[route]', (err && err.stack) || err);
+    if (!res.headersSent) jsonError(res, 500, 'internal_error');
+    else res.destroy();
+  });
+
+  /* ── Housekeeping ── */
+  if (cfg.sweepOnStart !== false) removeTempFiles(cfg.tempDir);
+  const sweep = setInterval(() => {
+    const now = Date.now();
+    for (const job of jobs.values()) if (job.expires < now) forget(job);
+  }, 60_000);
+  sweep.unref();
+
+  function shutdown() {
+    clearInterval(sweep);
+    for (const job of [...jobs.values()]) forget(job);
+  }
+
+  app.ytEngine = { jobs, shutdown, enabled: !!secretHash, cachedHealth };
+  return app;
+}
 
 /* ══════════════════════════════════════════════════════════════
    START
 ══════════════════════════════════════════════════════════════ */
-app.listen(PORT, HOST, async () => {
-  console.log(`\n  yt-dlp server  →  http://localhost:${PORT}/`);
-  console.log(`  In the yt-downloader tool, select "Local" backend (default when deployed via nginx /yt-api/).\n`);
+function main() {
+  // Backstop: one bad request must not take the whole service down.
+  process.on('unhandledRejection', err => console.error('[unhandledRejection]', (err && err.stack) || err));
+  process.on('uncaughtException',  err => console.error('[uncaughtException]',  (err && err.stack) || err));
 
-  const [ver, ffmpegOk, potVer] = await Promise.all([getYtdlpVersion(), hasFfmpeg(), getPotStatus()]);
-  console.log(`  yt-dlp  : ${ver  ? `✓ ${ver}` : '✗ NOT FOUND — install: pip install yt-dlp'}`);
-  console.log(`  ffmpeg  : ${ffmpegOk ? '✓ found'  : '✗ NOT FOUND — MP3 and 1080p will not work (install ffmpeg)'}`);
-  console.log(`  PO-token: ${potVer ? `✓ provider v${potVer} at ${POT_PROVIDER_URL}` : `✗ provider NOT reachable at ${POT_PROVIDER_URL} — YouTube may serve bot-check 403s (deploy.sh installs office-tools-pot)`}`);
-  console.log(`  Limits  : ${MAX_CONCURRENT > 0 ? MAX_CONCURRENT : '∞'} concurrent · ${RATE_MAX > 0 ? `${RATE_MAX} per IP / ${Math.round(RATE_WINDOW_MS / 1000)}s` : 'no rate limit'} · height cap ${qualityCap() || 'none'}`);
-  console.log('');
-});
+  const cfg = configFromEnv(process.env);
+  const port = parseInt(process.env.PORT || '9000', 10);
+  const host = process.env.HOST || '127.0.0.1';
+  const app = createApp(cfg);
+
+  app.listen(port, host, async () => {
+    console.log(`\n  yt-server (VPS download engine)  →  http://${host}:${port}/`);
+    if (!app.ytEngine.enabled) {
+      console.warn('  ✗ YT_ENGINE_SECRET is unset or shorter than 32 characters — the internal API is OFF (deploy.sh copies it from the backend .env)');
+    }
+    const { ytdlp, ffmpeg: ffmpegOk, pot, ok } = await app.ytEngine.cachedHealth();
+    console.log(`  yt-dlp  : ${ok ? `✓ ${ytdlp}` : '✗ NOT FOUND — install: pip install -U --pre "yt-dlp[default,deno]"'}`);
+    console.log(`  JS run. : Deno when installed${cfg.runtimeArgs.length ? `, else ${cfg.runtimeArgs[1]}` : ' (no fallback: YTDLP_JS_RUNTIMES=none)'}`);
+    console.log(`  ffmpeg  : ${ffmpegOk ? '✓ found' : '✗ NOT FOUND — MP3 and 1080p will not work (install ffmpeg)'}`);
+    console.log(`  PO-token: ${pot ? `✓ provider v${pot} at ${cfg.potUrl}` : `✗ provider NOT reachable at ${cfg.potUrl} — YouTube may serve bot-check 403s`}`);
+    console.log(`  Limits  : ${cfg.maxConcurrent > 0 ? cfg.maxConcurrent : '∞'} concurrent · height cap ${cfg.heightCap || 'none'} · fallback run ≤ ${core.formatDuration(cfg.maxRuntimeMs / 1000)}`);
+    console.log('');
+  });
+}
+
+if (require.main === module) main();
+
+module.exports = { createApp, configFromEnv, isJobTempFile, qualityCap };

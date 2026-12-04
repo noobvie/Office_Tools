@@ -3,20 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PDF Toolkit — Office Tools</title>
-  <meta name="description" content="Merge multiple PDFs, split or extract pages, reorder with drag-and-drop, and compress PDF file size. Free, runs entirely in your browser.">
-  <meta name="keywords" content="PDF merger, merge PDF online, split PDF, extract PDF pages, reorder PDF pages, compress PDF, reduce PDF size, combine PDF, PDF tools free">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>PDF Toolkit — Merge, Split, Rotate, Compress, Protect &amp; Unlock PDF — Office Tools</title>
+  <meta name="description" content="Merge, split, reorder, rotate and delete PDF pages, compress, add an AES-256 password or remove one you know. Free, runs entirely in your browser — files are never uploaded.">
+  <meta name="keywords" content="PDF merger, merge PDF online, split PDF, extract PDF pages, reorder PDF pages, compress PDF, reduce PDF size, combine PDF, PDF tools free, rotate PDF, delete PDF pages, password protect PDF, encrypt PDF, AES-256 PDF, unlock PDF, remove PDF password, decrypt PDF">
   <meta name="robots" content="index, follow">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Office Tools">
-  <meta property="og:title" content="Free PDF Toolkit — Merge, Split, Extract &amp; Reorder Pages Online">
-  <meta property="og:description" content="Merge multiple PDFs into one file, extract specific page ranges, split a PDF into individual pages, or reorder pages with drag-and-drop thumbnails. Free, runs in your browser.">
+  <meta property="og:title" content="Free PDF Toolkit — Merge, Split, Rotate, Compress, Protect &amp; Unlock PDF">
+  <meta property="og:description" content="Merge, split, reorder, rotate and delete PDF pages, compress, add an AES-256 password or remove one you know. Free, runs entirely in your browser — files are never uploaded.">
   <meta property="og:url" content="https://tools.grin.money/tools/pdf-toolkit/">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Free PDF Toolkit — Merge, Split, Extract &amp; Reorder Pages Online">
-  <meta name="twitter:description" content="Merge multiple PDFs into one file, extract specific page ranges, split a PDF into individual pages, or reorder pages with drag-and-drop thumbnails. Free, runs in your browser.">
+  <meta name="twitter:title" content="Free PDF Toolkit — Merge, Split, Rotate, Compress, Protect &amp; Unlock PDF">
+  <meta name="twitter:description" content="Merge, split, reorder, rotate and delete PDF pages, compress, add an AES-256 password or remove one you know. Free, runs entirely in your browser — files are never uploaded.">
   <link rel="canonical" href="https://tools.grin.money/tools/pdf-toolkit/">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PDF Toolkit","description":"Merge multiple PDFs into one file, extract specific page ranges, split a PDF into individual pages, or reorder pages with drag-and-drop thumbnails. Free, runs in your browser.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/pdf-toolkit/"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PDF Toolkit","description":"Merge, split, reorder, rotate and delete PDF pages, compress, add an AES-256 password or remove one you know. Free, runs entirely in your browser — files are never uploaded.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["Merge PDFs and images","Reorder pages","Rotate pages 90/180/270","Delete pages","Split and extract page ranges","Compress PDF","Password-protect PDF (AES-256)","Remove a known PDF password"],"url":"https://tools.grin.money/tools/pdf-toolkit/"}</script>
   <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
   <link rel="stylesheet" href="../../css/style.css">
   <style>
@@ -84,7 +85,7 @@
     .thumb-nav span { color: #fff; font-size: .68rem; flex: 1; text-align: center; }
     .thumb-mv {
       background: none; border: none; color: #fff; cursor: pointer;
-      font-size: .7rem; padding: 1px 4px; line-height: 1;
+      font-size: .75rem; padding: 4px 6px; line-height: 1;
       border-radius: 3px; flex-shrink: 0; opacity: .85;
     }
     .thumb-mv:hover:not(:disabled) { background: rgba(255,255,255,.2); opacity: 1; }
@@ -98,7 +99,59 @@
       display: none; align-items: center; justify-content: center;
       line-height: 1;
     }
-    .thumb-item:hover .thumb-del { display: flex; }
+    .thumb-item:hover .thumb-del, .thumb-item:focus-within .thumb-del { display: flex; }
+    /* Touch screens have no hover, so the remove button is always shown there, and the
+       per-page buttons grow to finger size. */
+    @media (hover: none), (pointer: coarse) {
+      .thumb-item .thumb-del { display: flex; width: 32px; height: 32px; font-size: .85rem; top: 4px; right: 4px; }
+      .thumb-mv { min-width: 32px; min-height: 32px; font-size: .9rem; }
+      .thumb-check { width: 24px; height: 24px; line-height: 24px; font-size: .85rem; }
+    }
+
+    /* Build grid selection + rotation */
+    .thumb-item { cursor: pointer; }
+    .thumb-item.sel { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+    .thumb-check {
+      position: absolute; top: 3px; left: 3px;
+      width: 19px; height: 19px; border-radius: 50%;
+      background: var(--primary); color: var(--on-primary);
+      font-size: .72rem; font-weight: 800; line-height: 19px; text-align: center;
+      pointer-events: none;
+    }
+    .thumb-item img { transition: transform .15s; }
+    .thumb-item img.r90  { transform: rotate(90deg) scale(.77); }
+    .thumb-item img.r180 { transform: rotate(180deg); }
+    .thumb-item img.r270 { transform: rotate(270deg) scale(.77); }
+    .build-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .6rem; }
+    .build-tools-hint { font-size: .78rem; color: var(--text-muted); flex-basis: 100%; }
+    .build-edit-msg { font-size: .8rem; color: var(--danger); margin-top: .35rem; }
+
+    /* Protect / Unlock */
+    .pw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; margin-top: 1rem; }
+    .pw-grid .form-group { margin: 0; }
+    .pw-note { font-size: .78rem; color: var(--text-muted); margin-top: .3rem; }
+    .pw-warn { color: var(--danger); }
+    .pw-details { margin-top: 1rem; border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .85rem; }
+    .pw-details summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--text); }
+    .pw-details[open] summary { margin-bottom: .6rem; }
+    .op-status { font-size: .84rem; color: var(--text-muted); margin-top: .6rem; }
+    /* A result line is shown as the site .alert box (style.css) once it holds an outcome. */
+    .op-status.err:not(:empty), .op-status.ok:not(:empty) { padding: .65rem .85rem; border-radius: var(--radius); }
+    .op-status.err { color: var(--danger); background: var(--danger-dim); }
+    .op-status.ok  { color: var(--success); background: var(--success-dim); }
+    #unlockPwRow .pw-grid { max-width: 420px; }
+    .build-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .75rem; }
+
+    /* Touch: buttons and tabs at least 44px tall, a checkbox's whole label row is its hit area,
+       and fields use 16px text so iOS does not zoom the page on focus. */
+    @media (pointer: coarse) {
+      .btn, .tab-btn { min-height: 44px; }
+      .checkbox-row { min-height: 44px; margin-bottom: 0; }
+      .checkbox-row input { width: 1.2rem; height: 1.2rem; flex-shrink: 0; }
+      .checkbox-row label { flex: 1; padding: .6rem 0; }
+      input[type="text"], input[type="password"] { font-size: 16px; }
+      .merge-del { min-width: 40px; min-height: 40px; }
+    }
 
     /* Split range badges */
     .range-list { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
@@ -151,11 +204,11 @@
 <main class="tool-main">
   <div class="tool-header">
     <h1>📑 PDF Toolkit</h1>
-    <p>Build PDFs from files and images, split or extract pages, and compress — everything runs locally in your browser.</p>
+    <p>Build PDFs from files and images, rotate, delete and reorder pages, split or extract pages, compress, and add or remove a password — everything runs locally in your browser.</p>
     <p style="font-size:.8rem;color:var(--text-muted);margin-top:.5rem;display:flex;align-items:center;gap:.4rem">
       <span style="color:var(--success)">🔒</span>
       <span>Your documents are never uploaded to any server — all processing happens in your browser.
-      Library files are served locally by this server.</span>
+      Libraries load from public CDNs with integrity checks; your documents never leave your browser.</span>
     </p>
   </div>
 
@@ -163,19 +216,22 @@
   <h2>About PDF Toolkit</h2>
   <p>This is your all-in-one <strong>browser-based PDF workspace</strong>. Merge multiple PDFs and images into a single document, split a PDF to extract specific pages, or compress an oversized PDF to a smaller file size &mdash; all without anything leaving your device. No Adobe Acrobat subscription, no paid tools, no uploads to a cloud service.</p>
   <p>Perfect for <strong>office workers, students, accountants, and freelancers</strong> who regularly need to combine invoices and supporting documents into one file, pull out a few pages from a large report, or shrink PDFs before emailing them to clients. Fast, private, and free &mdash; the way tools should be.</p>
+  <p>In <strong>Build / Edit PDF</strong> you can also rotate pages by 90, 180 or 270 degrees and delete the pages you do not need &mdash; click thumbnails to select several at once. In Original quality the text stays selectable. <strong>Protect</strong> adds an AES-256 password that anyone must enter to open the file, with optional print, copy and edit restrictions; <strong>Unlock</strong> removes a password you know, or the restrictions of a file that opens without one. A forgotten password cannot be recovered &mdash; this tool does not crack passwords.</p>
 </section>
 
   <div class="card" data-tabs>
     <div class="tabs">
-      <button class="tab-btn active" data-tab="buildTab">Build PDF</button>
+      <button class="tab-btn active" data-tab="buildTab">Build / Edit PDF</button>
       <button class="tab-btn" data-tab="splitTab">Split / Extract</button>
       <button class="tab-btn" data-tab="compressTab">Compress</button>
+      <button class="tab-btn" data-tab="protectTab">Protect</button>
+      <button class="tab-btn" data-tab="unlockTab">Unlock</button>
     </div>
 
     <!-- ═══════════════════ BUILD PDF TAB ════════════════════════ -->
     <div class="tab-pane active" id="buildTab">
       <p style="font-size:.84rem;color:var(--text-muted);margin-bottom:.6rem">
-        Combine PDFs and images into one PDF, reorder pages freely, then download.
+        Combine PDFs and images into one PDF, reorder, rotate or delete pages, then download.
         Supports <strong>PDF · JPG · PNG · WebP · HEIC/HEIF (iPhone)</strong>.
       </p>
 
@@ -193,10 +249,20 @@
       </div>
 
       <div id="buildPageArea" style="display:none">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:.75rem">
+        <div class="build-head">
           <div id="buildPageCount" style="font-size:.84rem;color:var(--text-muted)"></div>
           <button class="btn btn-secondary btn-sm" id="buildClearBtn">Clear All</button>
         </div>
+        <div class="build-tools" id="buildTools">
+          <button class="btn btn-secondary btn-sm" id="buildSelAll">Select all</button>
+          <button class="btn btn-secondary btn-sm" id="buildSelNone">None</button>
+          <button class="btn btn-secondary btn-sm" id="buildRotL" title="Rotate left">&#8634; 90&deg;</button>
+          <button class="btn btn-secondary btn-sm" id="buildRotR" title="Rotate right">&#8635; 90&deg;</button>
+          <button class="btn btn-secondary btn-sm" id="buildRot180">180&deg;</button>
+          <button class="btn btn-secondary btn-sm" id="buildDelSel" disabled>Delete selected</button>
+          <span class="build-tools-hint" id="buildSelHint"></span>
+        </div>
+        <p class="build-edit-msg" id="buildEditMsg"></p>
         <div class="thumb-grid" id="buildThumbGrid"></div>
       </div>
 
@@ -266,7 +332,7 @@
       <div id="splitControls" style="display:none">
         <div class="alert alert-info mt-2" id="splitInfo" style="font-size:.84rem;padding:.45rem .85rem"></div>
 
-        <div class="card mt-2" data-tabs>
+        <div class="card mt-2" data-tabs id="splitActions">
           <div class="tabs">
             <button class="tab-btn active" data-tab="splitExtract">Extract range</button>
             <button class="tab-btn" data-tab="splitAll">Split all pages</button>
@@ -371,6 +437,84 @@
       </div>
     </div>
 
+    <!-- ═══════════════════ PROTECT TAB ═════════════════════════ -->
+    <div class="tab-pane" id="protectTab">
+      <p style="font-size:.84rem;color:var(--text-muted);margin-bottom:.6rem">
+        Add a password with <strong>AES-256</strong> encryption — anyone opening the file must enter it.
+        The encryption engine (qpdf, about 1.4 MB) downloads the first time you open this tab.
+      </p>
+      <div class="drop-zone" id="protectDrop">
+        Drop a PDF here or <strong>click to browse</strong>
+        <input type="file" id="protectFile" accept=".pdf,application/pdf">
+      </div>
+
+      <div id="protectControls" style="display:none">
+        <div class="alert alert-info mt-2" id="protectInfo" style="font-size:.84rem;padding:.45rem .85rem"></div>
+
+        <div class="pw-grid">
+          <div class="form-group">
+            <label for="protectPw">Password</label>
+            <input type="password" id="protectPw" autocomplete="new-password" spellcheck="false">
+          </div>
+          <div class="form-group">
+            <label for="protectPw2">Confirm password</label>
+            <input type="password" id="protectPw2" autocomplete="new-password" spellcheck="false">
+          </div>
+        </div>
+        <p class="pw-note" id="protectPwNote">A forgotten password cannot be recovered — keep it somewhere safe.</p>
+        <div class="checkbox-row mt-1"><input type="checkbox" id="protectShow"><label for="protectShow">Show passwords</label></div>
+
+        <details class="pw-details">
+          <summary>Permissions &amp; owner password (optional)</summary>
+          <div class="checkbox-row"><input type="checkbox" id="protectPrint" checked><label for="protectPrint">Allow printing</label></div>
+          <div class="checkbox-row"><input type="checkbox" id="protectCopy" checked><label for="protectCopy">Allow copying text and images</label></div>
+          <div class="checkbox-row"><input type="checkbox" id="protectEdit" checked><label for="protectEdit">Allow editing</label></div>
+          <div class="form-group mt-1" style="margin-bottom:0">
+            <label for="protectOwner">Owner password</label>
+            <input type="password" id="protectOwner" autocomplete="new-password" spellcheck="false" placeholder="Leave empty for a random one">
+          </div>
+          <p class="pw-note">Left empty, the owner password is a random one nobody knows. Permissions are a request that PDF readers honour, not a lock: someone with the open password can still remove them.</p>
+        </details>
+
+        <div class="btn-group mt-3">
+          <button class="btn btn-primary" id="protectBtn">Protect &amp; Download PDF</button>
+        </div>
+        <p class="op-status" id="protectStatus" role="status"></p>
+      </div>
+    </div>
+
+    <!-- ═══════════════════ UNLOCK TAB ══════════════════════════ -->
+    <div class="tab-pane" id="unlockTab">
+      <p style="font-size:.84rem;color:var(--text-muted);margin-bottom:.6rem">
+        Remove a password <strong>you know</strong> from a PDF, or the print/copy/edit restrictions of a file that opens without one.
+        Forgotten passwords cannot be recovered. The decryption engine (qpdf, about 1.4 MB) downloads the first time you open this tab.
+      </p>
+      <div class="drop-zone" id="unlockDrop">
+        Drop a PDF here or <strong>click to browse</strong>
+        <input type="file" id="unlockFile" accept=".pdf,application/pdf">
+      </div>
+
+      <div id="unlockControls" style="display:none">
+        <div class="alert alert-info mt-2" id="unlockInfo" style="font-size:.84rem;padding:.45rem .85rem"></div>
+
+        <div id="unlockPwRow" style="display:none">
+          <div class="pw-grid">
+            <div class="form-group">
+              <label for="unlockPw">Password</label>
+              <input type="password" id="unlockPw" autocomplete="current-password" spellcheck="false">
+            </div>
+          </div>
+          <div class="checkbox-row mt-1"><input type="checkbox" id="unlockShow"><label for="unlockShow">Show password</label></div>
+        </div>
+
+        <div class="btn-group mt-3">
+          <button class="btn btn-primary" id="unlockBtn" style="display:none">Unlock &amp; Download PDF</button>
+          <button class="btn btn-secondary" id="unlockToBuild" style="display:none">Edit in Build tab</button>
+        </div>
+        <p class="op-status" id="unlockStatus" role="status"></p>
+      </div>
+    </div>
+
   </div>
 
 <div class="page-tags">
@@ -379,12 +523,16 @@
   <span class="page-tag">compress PDF</span>
   <span class="page-tag">extract pages</span>
   <span class="page-tag">reorder pages</span>
+  <span class="page-tag">rotate PDF</span>
+  <span class="page-tag">delete PDF pages</span>
+  <span class="page-tag">password protect PDF</span>
+  <span class="page-tag">unlock PDF</span>
 </div>
 </main>
 
-<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
 <script src="../../js/common.js"></script>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -413,6 +561,22 @@ function setProgress(fillId, pct, statusId, msg) {
   document.getElementById(fillId).style.width = pct + '%';
   if (statusId) document.getElementById(statusId).textContent = msg || '';
 }
+// pdf.js throws PasswordException for a file that needs an open password; pdf-lib refuses any
+// encrypted file (owner-password-only ones too) with "...is encrypted". Both get one plain message.
+// Callers render the result with textContent.
+function pdfErr(e, name) {
+  if (e && (e.name === 'PasswordException' || /encrypted/i.test(e.message || '')))
+    return `"${name}" is password-protected or encrypted. Open it in the Unlock tab first: it removes a password you know, and removes print/copy/edit restrictions without asking for one.`;
+  return 'Error: ' + ((e && e.message) || e);
+}
+// pdf.js 3.11 starts a Web Worker per document and ends it only on destroy(). A rejected load
+// (needs a password, not a PDF) keeps its worker and the file bytes alive, so it is destroyed here.
+// The data buffer is transferred to the worker: pass a copy if the caller still needs the bytes.
+async function pdfjsOpen(data) {
+  const task = pdfjsLib.getDocument({ data, isEvalSupported: false });
+  try { return await task.promise; }
+  catch (e) { task.destroy().catch(() => {}); throw e; }
+}
 
 // ══════════════════════════════════════════════════════════════════
 // BUILD PDF TAB  (combine PDFs + images → reorder → output)
@@ -421,7 +585,9 @@ function setProgress(fillId, pct, statusId, msg) {
 let buildSources   = [];
 // buildPdfjsDocs[i] = pdf.js document (PDFs only, null for images)
 let buildPdfjsDocs = [];
-// buildPages[i]   = { srcIdx, pageIdx, thumbSrc }
+// buildPages[i]   = { srcIdx, pageIdx, thumbSrc, rot, sel }
+//   rot = extra clockwise turn the user added (0/90/180/270), on top of the page's own /Rotate
+//   sel = selected in the grid for the toolbar actions
 let buildPages     = [];
 
 const BUILD_QUALITY = {
@@ -464,8 +630,8 @@ function renderBuildSourceList() {
   listEl.innerHTML = buildSources.map((s, i) => `
     <div class="merge-row" data-si="${i}">
       <span class="merge-name">${escHtml(s.file.name)}</span>
-      <span class="merge-size">${s.type === 'pdf' ? (s.pageCount || '…') + ' p · ' : '1 img · '}${fmtSz(s.file.size)}</span>
-      <button class="merge-del" data-si="${i}" title="Remove">&#10005;</button>
+      <span class="merge-size">${escHtml(s.type === 'pdf' ? (s.pageCount || '…') + ' p · ' : '1 img · ')}${fmtSz(s.file.size)}</span>
+      <button class="merge-del" data-si="${i}" title="Remove" aria-label="Remove ${escHtml(s.file.name)}">&#10005;</button>
     </div>`).join('');
   listEl.querySelectorAll('.merge-del').forEach(btn =>
     btn.addEventListener('click', () => removeBuildSource(+btn.dataset.si))
@@ -484,53 +650,70 @@ function removeBuildSource(si) {
 
 async function loadBuildThumbnails(startFrom) {
   const loadProg = document.getElementById('buildLoadProgress');
+  const loadStatus = document.getElementById('buildLoadStatus');
   loadProg.style.display = '';
+  loadStatus.style.color = '';
+  const failed = [];
   for (let si = startFrom; si < buildSources.length; si++) {
     const src = buildSources[si];
-    if (src.type === 'pdf') {
-      if (!buildPdfjsDocs[si]) {
-        const buf = await src.file.arrayBuffer();
-        buildPdfjsDocs[si] = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
-      }
-      const pdfDoc = buildPdfjsDocs[si];
-      src.pageCount = pdfDoc.numPages;
-      const limit = Math.min(pdfDoc.numPages, 100);
-      for (let pi = 0; pi < pdfDoc.numPages; pi++) {
-        setProgress('buildLoadPFill',
-          Math.round(5 + 90 * pi / pdfDoc.numPages), 'buildLoadStatus',
-          `Loading "${src.file.name}" — page ${pi + 1} of ${pdfDoc.numPages}…`);
-        let thumbSrc = null;
-        if (pi < limit) {
-          const page   = await pdfDoc.getPage(pi + 1);
-          const vp     = page.getViewport({ scale: 0.25 });
-          const canvas = document.createElement('canvas');
-          canvas.width = vp.width; canvas.height = vp.height;
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-          thumbSrc = canvas.toDataURL('image/jpeg', 0.7);
+    try {
+      if (src.type === 'pdf') {
+        if (!buildPdfjsDocs[si]) {
+          const buf = await src.file.arrayBuffer();
+          buildPdfjsDocs[si] = await pdfjsOpen(new Uint8Array(buf));
         }
-        buildPages.push({ srcIdx: si, pageIdx: pi, thumbSrc });
+        const pdfDoc = buildPdfjsDocs[si];
+        src.pageCount = pdfDoc.numPages;
+        const limit = Math.min(pdfDoc.numPages, 100);
+        for (let pi = 0; pi < pdfDoc.numPages; pi++) {
+          setProgress('buildLoadPFill',
+            Math.round(5 + 90 * pi / pdfDoc.numPages), 'buildLoadStatus',
+            `Loading "${src.file.name}" — page ${pi + 1} of ${pdfDoc.numPages}…`);
+          let thumbSrc = null;
+          if (pi < limit) {
+            const page   = await pdfDoc.getPage(pi + 1);
+            const vp     = page.getViewport({ scale: 0.25 });
+            const canvas = document.createElement('canvas');
+            canvas.width = vp.width; canvas.height = vp.height;
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+            thumbSrc = canvas.toDataURL('image/jpeg', 0.7);
+          }
+          buildPages.push({ srcIdx: si, pageIdx: pi, thumbSrc, rot: 0, sel: false });
+        }
+      } else {
+        setProgress('buildLoadPFill', 50, 'buildLoadStatus', `Loading "${src.file.name}"…`);
+        const thumbSrc = await new Promise((res, rej) => {
+          const img = new Image();
+          const url = URL.createObjectURL(src.file);
+          img.onload = () => {
+            const MAX = 200, sc = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+            const c = document.createElement('canvas');
+            c.width  = Math.round(img.naturalWidth  * sc);
+            c.height = Math.round(img.naturalHeight * sc);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            URL.revokeObjectURL(url);
+            res(c.toDataURL('image/jpeg', 0.75));
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); rej(new Error(`Cannot read image "${src.file.name}"`)); };
+          img.src = url;
+        });
+        buildPages.push({ srcIdx: si, pageIdx: 0, thumbSrc, rot: 0, sel: false });
       }
-    } else {
-      setProgress('buildLoadPFill', 50, 'buildLoadStatus', `Loading "${src.file.name}"…`);
-      const thumbSrc = await new Promise(res => {
-        const img = new Image();
-        const url = URL.createObjectURL(src.file);
-        img.onload = () => {
-          const MAX = 200, sc = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
-          const c = document.createElement('canvas');
-          c.width  = Math.round(img.naturalWidth  * sc);
-          c.height = Math.round(img.naturalHeight * sc);
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          URL.revokeObjectURL(url);
-          res(c.toDataURL('image/jpeg', 0.75));
-        };
-        img.src = url;
-      });
-      buildPages.push({ srcIdx: si, pageIdx: 0, thumbSrc });
+    } catch (e) {
+      // Drop the unreadable source (and any pages it already added), keep loading the rest.
+      failed.push(pdfErr(e, src.file.name));
+      if (buildPdfjsDocs[si]) buildPdfjsDocs[si].destroy().catch(() => {});
+      removeBuildSource(si);
+      si--;
     }
   }
-  setProgress('buildLoadPFill', 100, 'buildLoadStatus', 'Ready');
-  setTimeout(() => { loadProg.style.display = 'none'; }, 300);
+  if (failed.length) {
+    setProgress('buildLoadPFill', 100, 'buildLoadStatus', failed.join(' '));
+    loadStatus.style.color = 'var(--danger)';
+  } else {
+    setProgress('buildLoadPFill', 100, 'buildLoadStatus', 'Ready');
+    setTimeout(() => { loadProg.style.display = 'none'; }, 300);
+  }
   renderBuildSourceList();
   renderBuildThumbGrid();
 }
@@ -546,24 +729,29 @@ function renderBuildThumbGrid() {
   }
   pageArea.style.display = ''; outputArea.style.display = '';
   document.getElementById('buildPageCount').textContent =
-    `${buildPages.length} page${buildPages.length !== 1 ? 's' : ''} — drag or use ◀ ▶ to reorder`;
+    `${buildPages.length} page${buildPages.length !== 1 ? 's' : ''} — drag or use ◀ ▶ to reorder, click to select`;
+  updateBuildToolbar();
 
   const total = buildPages.length;
   grid.innerHTML = buildPages.map((pg, di) => {
     const src   = buildSources[pg.srcIdx];
-    const label = src.type === 'pdf' ? `p${pg.pageIdx + 1}` : src.file.name.slice(0, 8);
+    const rot   = Number(pg.rot) || 0;
+    const label = src.type === 'pdf' ? `p${Number(pg.pageIdx) + 1}` : src.file.name.slice(0, 8);
+    // A placeholder (pages past the first 100 have no thumbnail) states its turn in text instead.
     const inner = pg.thumbSrc
-      ? `<img src="${pg.thumbSrc}" alt="${label}" draggable="false">`
-      : `<div style="aspect-ratio:0.77;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:.75rem;color:var(--text-muted)">${label}</div>`;
+      ? `<img src="${escHtml(pg.thumbSrc)}" alt="${escHtml(label)}" draggable="false"${rot ? ` class="r${Number(rot)}"` : ''}>`
+      : `<div style="aspect-ratio:0.77;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:.75rem;color:var(--text-muted)">${escHtml(label)}${rot ? ` &#8635;${Number(rot)}&deg;` : ''}</div>`;
     return `
-      <div class="thumb-item" draggable="true" data-di="${di}">
+      <div class="thumb-item${pg.sel ? ' sel' : ''}" draggable="true" data-di="${Number(di)}">
         ${inner}
+        ${pg.sel ? '<span class="thumb-check" aria-hidden="true">&#10003;</span>' : ''}
         <div class="thumb-nav">
-          <button class="thumb-mv thumb-mv-l" data-di="${di}" title="Move left" ${di === 0 ? 'disabled' : ''}>&#9664;</button>
-          <span>${di + 1}</span>
-          <button class="thumb-mv thumb-mv-r" data-di="${di}" title="Move right" ${di === total - 1 ? 'disabled' : ''}>&#9654;</button>
+          <button class="thumb-mv thumb-mv-l" data-di="${Number(di)}" title="Move left" aria-label="Move page ${Number(di) + 1} left" ${Number(di) === 0 ? 'disabled' : ''}>&#9664;</button>
+          <span>${Number(di) + 1}</span>
+          <button class="thumb-mv thumb-rot" data-di="${Number(di)}" title="Rotate right 90°" aria-label="Rotate page ${Number(di) + 1} right 90 degrees">&#8635;</button>
+          <button class="thumb-mv thumb-mv-r" data-di="${Number(di)}" title="Move right" aria-label="Move page ${Number(di) + 1} right" ${Number(di) === total - 1 ? 'disabled' : ''}>&#9654;</button>
         </div>
-        <button class="thumb-del" data-di="${di}" title="Remove">&#10005;</button>
+        <button class="thumb-del" data-di="${Number(di)}" title="Remove" aria-label="Remove page ${Number(di) + 1}">&#10005;</button>
       </div>`;
   }).join('');
 
@@ -572,6 +760,23 @@ function renderBuildThumbGrid() {
       e.stopPropagation();
       buildPages.splice(+btn.dataset.di, 1);
       renderBuildThumbGrid();
+    })
+  );
+
+  grid.querySelectorAll('.thumb-rot').forEach(btn =>
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const pg = buildPages[+btn.dataset.di];
+      if (pg) { pg.rot = ((pg.rot || 0) + 90) % 360; renderBuildThumbGrid(); }
+    })
+  );
+
+  // A click on the thumbnail body toggles selection; reordering uses dragstart/drop, which
+  // does not fire click, and the buttons above stop propagation.
+  grid.querySelectorAll('.thumb-item').forEach(item =>
+    item.addEventListener('click', () => {
+      const pg = buildPages[+item.dataset.di];
+      if (pg) { pg.sel = !pg.sel; renderBuildThumbGrid(); }
     })
   );
 
@@ -610,6 +815,43 @@ function renderBuildThumbGrid() {
   });
 }
 
+// ── Build toolbar: select / rotate / delete ───────────────────────
+// Rotate acts on the selected pages, or on every page when nothing is selected.
+// Delete acts on the selection only and never leaves the document empty.
+function updateBuildToolbar() {
+  const n = buildPages.filter(p => p.sel).length;
+  document.getElementById('buildSelHint').textContent = n
+    ? `Rotate applies to ${n} selected page${n !== 1 ? 's' : ''} — or to all pages when none are selected.`
+    : 'Rotate applies to all pages — or click thumbnails to select some first.';
+  document.getElementById('buildDelSel').disabled = n === 0;
+  document.getElementById('buildEditMsg').textContent = '';
+}
+function rotateBuildPages(delta) {
+  const anySel = buildPages.some(p => p.sel);
+  buildPages.forEach(p => { if (!anySel || p.sel) p.rot = (((p.rot || 0) + delta) % 360 + 360) % 360; });
+  renderBuildThumbGrid();
+}
+document.getElementById('buildSelAll').addEventListener('click', () => {
+  buildPages.forEach(p => { p.sel = true; }); renderBuildThumbGrid();
+});
+document.getElementById('buildSelNone').addEventListener('click', () => {
+  buildPages.forEach(p => { p.sel = false; }); renderBuildThumbGrid();
+});
+document.getElementById('buildRotL').addEventListener('click', () => rotateBuildPages(-90));
+document.getElementById('buildRotR').addEventListener('click', () => rotateBuildPages(90));
+document.getElementById('buildRot180').addEventListener('click', () => rotateBuildPages(180));
+document.getElementById('buildDelSel').addEventListener('click', () => {
+  const keep = buildPages.filter(p => !p.sel);
+  if (keep.length === buildPages.length) return;
+  if (!keep.length) {
+    document.getElementById('buildEditMsg').textContent =
+      'Cannot delete every page — keep at least one, or use Clear All to start over.';
+    return;
+  }
+  buildPages = keep;
+  renderBuildThumbGrid();
+});
+
 document.getElementById('buildClearBtn').addEventListener('click', () => {
   buildSources = []; buildPdfjsDocs = []; buildPages = [];
   renderBuildSourceList();
@@ -635,8 +877,9 @@ document.getElementById('buildBtn').addEventListener('click', async () => {
   const status = document.getElementById('buildStatus');
   prog.style.display = ''; result.style.display = 'none';
   status.style.color = ''; btn.disabled = true;
+  let curName = '';
   try {
-    const { PDFDocument } = PDFLib;
+    const { PDFDocument, degrees } = PDFLib;
     const outDoc = await PDFDocument.create();
     if (!settings) {
       // Original: pdf-lib direct copy for PDFs, native embed for images
@@ -644,27 +887,33 @@ document.getElementById('buildBtn').addEventListener('click', async () => {
       for (let di = 0; di < buildPages.length; di++) {
         setProgress('buildPFill', Math.round(5 + 90 * di / buildPages.length),
           'buildStatus', `Building page ${di + 1} of ${buildPages.length}…`);
-        const { srcIdx, pageIdx } = buildPages[di];
+        const { srcIdx, pageIdx, rot } = buildPages[di];
         const src = buildSources[srcIdx];
+        curName = src.file.name;
         if (src.type === 'pdf') {
           if (!pdflibCache.has(srcIdx)) {
             const bytes = await src.file.arrayBuffer();
             pdflibCache.set(srcIdx, await PDFDocument.load(bytes));
           }
           const [copied] = await outDoc.copyPages(pdflibCache.get(srcIdx), [pageIdx]);
+          // The user's turn is added to the page's own /Rotate (which may be negative or ≥ 360).
+          if (rot) copied.setRotation(degrees(((copied.getRotation().angle + rot) % 360 + 360) % 360));
           outDoc.addPage(copied);
         } else {
-          await embedImagePage(outDoc, src.file);
+          const page = await embedImagePage(outDoc, src.file);
+          if (rot) page.setRotation(degrees(rot));
         }
       }
     } else {
-      // Compressed: re-render all pages via canvas
+      // Compressed: re-render all pages via canvas. pdf.js already applies the page's own
+      // /Rotate when rendering, so only the user's turn is set on the new page.
       const { scale, quality: q } = settings;
       for (let di = 0; di < buildPages.length; di++) {
         setProgress('buildPFill', Math.round(5 + 90 * di / buildPages.length),
           'buildStatus', `Rendering page ${di + 1} of ${buildPages.length}…`);
-        const { srcIdx, pageIdx } = buildPages[di];
+        const { srcIdx, pageIdx, rot } = buildPages[di];
         const src = buildSources[srcIdx];
+        curName = src.file.name;
         let canvas;
         if (src.type === 'pdf') {
           const page = await buildPdfjsDocs[srcIdx].getPage(pageIdx + 1);
@@ -679,20 +928,23 @@ document.getElementById('buildBtn').addEventListener('click', async () => {
         const dataUrl  = canvas.toDataURL('image/jpeg', q);
         const imgBytes = Uint8Array.from(atob(dataUrl.split(',')[1]), c => c.charCodeAt(0));
         const jpg      = await outDoc.embedJpg(imgBytes);
-        outDoc.addPage([canvas.width, canvas.height])
-              .drawImage(jpg, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+        const outPage  = outDoc.addPage([canvas.width, canvas.height]);
+        outPage.drawImage(jpg, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+        if (rot) outPage.setRotation(degrees(rot));
       }
     }
     setProgress('buildPFill', 96, 'buildStatus', 'Saving…');
     const outBytes = await outDoc.save();
     const blob = new Blob([outBytes], { type: 'application/pdf' });
-    dlBlob(blob, (buildSources[0] ? noExt(buildSources[0].file.name) : 'document') + '_built.pdf');
+    // One source edited in place reads as "_edited"; several combined as "_built".
+    const base = buildSources[0] ? noExt(buildSources[0].file.name) : 'document';
+    dlBlob(blob, base + (buildSources.length === 1 ? '_edited.pdf' : '_built.pdf'));
     document.getElementById('buildResultPages').textContent = buildPages.length;
     document.getElementById('buildResultSize').textContent  = fmtSz(blob.size);
     setProgress('buildPFill', 100, 'buildStatus', 'Done — file downloaded.');
     result.style.display = '';
   } catch (e) {
-    status.textContent = 'Error: ' + e.message;
+    status.textContent = pdfErr(e, curName);
     status.style.color = 'var(--danger)';
   }
   btn.disabled = false;
@@ -729,7 +981,9 @@ async function embedImagePage(outDoc, file) {
     const b64 = canvas.toDataURL('image/png').split(',')[1];
     embedded  = await outDoc.embedPng(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
   }
-  outDoc.addPage([w, h]).drawImage(embedded, { x: 0, y: 0, width: w, height: h });
+  const page = outDoc.addPage([w, h]);
+  page.drawImage(embedded, { x: 0, y: 0, width: w, height: h });
+  return page;
 }
 
 
@@ -744,15 +998,28 @@ const splitCtrl    = document.getElementById('splitControls');
 
 bindDrop(splitDrop, splitFileEl, async files => {
   const f = files[0]; if (!f) return;
-  splitPdfFile = f;
-  // Quick page count via pdf.js
-  const buf = await f.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-  splitTotalPages = pdf.numPages;
-  document.getElementById('splitInfo').textContent =
-    `"${f.name}" — ${splitTotalPages} page${splitTotalPages !== 1 ? 's' : ''}, ${fmtSz(f.size)}`;
+  const info = document.getElementById('splitInfo');
+  const actions = document.getElementById('splitActions');
   splitCtrl.style.display = '';
   document.getElementById('splitProgress').style.display = 'none';
+  try {
+    // Quick page count via pdf.js
+    const buf = await f.arrayBuffer();
+    const pdf = await pdfjsOpen(new Uint8Array(buf));
+    splitPdfFile = f;
+    splitTotalPages = pdf.numPages;
+    pdf.destroy().catch(() => {});   // only the page count was needed
+    info.className = 'alert alert-info mt-2';
+    info.textContent =
+      `"${f.name}" — ${splitTotalPages} page${splitTotalPages !== 1 ? 's' : ''}, ${fmtSz(f.size)}`;
+    actions.style.display = '';
+  } catch (e) {
+    splitPdfFile = null; splitTotalPages = 0;
+    info.className = 'alert alert-danger mt-2';
+    info.textContent = pdfErr(e, f.name);
+    actions.style.display = 'none';
+  }
+  previewRange();
 });
 
 // Live range preview
@@ -800,6 +1067,7 @@ document.getElementById('splitExtractBtn').addEventListener('click', async () =>
   }
   const prog = document.getElementById('splitProgress');
   prog.style.display = '';
+  document.getElementById('splitStatus').style.color = '';
   setProgress('splitPFill', 20, 'splitStatus', 'Extracting pages…');
   try {
     const { PDFDocument } = PDFLib;
@@ -814,7 +1082,9 @@ document.getElementById('splitExtractBtn').addEventListener('click', async () =>
     dlBlob(blob, noExt(splitPdfFile.name) + `_pages_${input.replace(/\s/g,'')}.pdf`);
     setProgress('splitPFill', 100, 'splitStatus', `Done — ${indices.length} page(s), ${fmtSz(blob.size)}`);
   } catch (e) {
-    document.getElementById('splitStatus').textContent = 'Error: ' + e.message;
+    const st = document.getElementById('splitStatus');
+    st.textContent = pdfErr(e, splitPdfFile.name);
+    st.style.color = 'var(--danger)';
   }
 });
 
@@ -822,6 +1092,7 @@ document.getElementById('splitAllBtn').addEventListener('click', async () => {
   if (!splitPdfFile) { alert('Upload a PDF first.'); return; }
   const prog = document.getElementById('splitProgress');
   prog.style.display = '';
+  document.getElementById('splitStatus').style.color = '';
   try {
     const { PDFDocument } = PDFLib;
     const bytes = await splitPdfFile.arrayBuffer();
@@ -842,7 +1113,9 @@ document.getElementById('splitAllBtn').addEventListener('click', async () => {
     dlBlob(zipBlob, noExt(splitPdfFile.name) + '_pages.zip');
     setProgress('splitPFill', 100, 'splitStatus', `Done — ${src.getPageCount()} files, ${fmtSz(zipBlob.size)}`);
   } catch (e) {
-    document.getElementById('splitStatus').textContent = 'Error: ' + e.message;
+    const st = document.getElementById('splitStatus');
+    st.textContent = pdfErr(e, splitPdfFile.name);
+    st.style.color = 'var(--danger)';
   }
 });
 
@@ -894,10 +1167,11 @@ document.getElementById('compressBtn').addEventListener('click', async () => {
   prog.style.display = ''; result.style.display = 'none';
   status.style.color = ''; btn.disabled = true;
 
+  let pdfjs = null;
   try {
     const { PDFDocument } = PDFLib;
     const buf = await compressPdfFile.arrayBuffer();
-    const pdfjs = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    pdfjs = await pdfjsOpen(new Uint8Array(buf));
     const numPages = pdfjs.numPages;
     const outDoc = await PDFDocument.create();
 
@@ -938,10 +1212,317 @@ document.getElementById('compressBtn').addEventListener('click', async () => {
     setProgress('compressPFill', 100, 'compressStatus', 'Done — file downloaded.');
     result.style.display = '';
   } catch (e) {
-    status.textContent  = 'Error: ' + e.message;
+    status.textContent  = pdfErr(e, compressPdfFile.name);
     status.style.color  = 'var(--danger)';
   }
+  if (pdfjs) pdfjs.destroy().catch(() => {});
   btn.disabled = false;
+});
+
+
+// ══════════════════════════════════════════════════════════════════
+// PROTECT / UNLOCK TABS  (qpdf compiled to WebAssembly)
+// ══════════════════════════════════════════════════════════════════
+// qpdf loads only when a Protect/Unlock tab is opened. Both files are pinned and SRI-checked:
+// the script through <script integrity>, the wasm by fetch(integrity) into a blob: URL that
+// the Emscripten factory loads through locateFile.
+// Hash: curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A
+const QPDF_JS       = 'https://cdn.jsdelivr.net/npm/@neslinesli93/qpdf-wasm@0.3.1/dist/qpdf.js';
+const QPDF_JS_SRI   = 'sha384-viHHfnvZlwDzjAQCrTUX3UR1zDr3OW9ItyLOqwH2wTHYHXWK8NdKi5LFp++BT8NL';
+const QPDF_WASM     = 'https://cdn.jsdelivr.net/npm/@neslinesli93/qpdf-wasm@0.3.1/dist/qpdf.wasm';
+const QPDF_WASM_SRI = 'sha384-ix8iOr07C10ow8gRhqDLFMpIfIluYI8/EIGHNX2MFr3BYfY2dfX3WSNbFlggIO2Y';
+const QPDF_BIG_FILE = 150 * 1048576;   // qpdf holds ~3x the file in wasm memory
+
+// Errors whose text is ours and safe to show (fixed strings, never a password or argv).
+function qpdfError(msg) { const e = new Error(msg); e.otSafe = true; return e; }
+function safeMsg(e) { return (e && e.otSafe) ? e.message : 'Something went wrong while processing this file.'; }
+
+let _qpdfFactory = null;
+let _qpdfLoader  = null;
+function loadQpdf() {
+  if (_qpdfLoader) return _qpdfLoader;
+  _qpdfLoader = (async () => {
+    if (!_qpdfFactory) {
+      _qpdfFactory = await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = QPDF_JS;
+        s.integrity = QPDF_JS_SRI;
+        s.crossOrigin = 'anonymous';
+        // qpdf.js is a classic Emscripten build: it defines the factory as a global `var Module`.
+        s.onload  = () => typeof window.Module === 'function'
+          ? resolve(window.Module)
+          : reject(qpdfError('The encryption engine loaded but did not start.'));
+        s.onerror = () => reject(qpdfError('Could not load the encryption engine (network error, or the file failed its integrity check).'));
+        document.head.appendChild(s);
+      });
+    }
+    let res;
+    try { res = await fetch(QPDF_WASM, { integrity: QPDF_WASM_SRI, mode: 'cors' }); }
+    catch { throw qpdfError('Could not load the encryption engine (network error, or the file failed its integrity check).'); }
+    if (!res.ok) throw qpdfError('Could not load the encryption engine (HTTP ' + res.status + ').');
+    const wasmUrl = URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: 'application/wasm' }));
+    return { factory: _qpdfFactory, wasmUrl };
+  })();
+  _qpdfLoader.catch(() => { _qpdfLoader = null; });   // a later attempt retries
+  return _qpdfLoader;
+}
+['protectTab', 'unlockTab'].forEach(id =>
+  document.querySelector(`.tab-btn[data-tab="${id}"]`)
+    .addEventListener('click', () => { loadQpdf().catch(() => {}); })
+);
+
+// Runs one qpdf command on a fresh instance (qpdf's runtime is single-use after main exits,
+// and a fresh instance keeps nothing from the previous file or password).
+// Exit codes: 0 ok, 3 ok with warnings, 2 error. qpdf writes its own messages to the console
+// through Emscripten's default print; for the commands used here they name only /in.pdf and
+// never contain argv. --show-encryption would print the password, so it is never run.
+async function runQpdf(args, inBytes) {
+  const { factory, wasmUrl } = await loadQpdf();
+  let q;
+  try {
+    q = await factory({ locateFile: () => wasmUrl, noInitialRun: true });
+    q.FS.writeFile('/in.pdf', inBytes);
+  } catch {
+    throw qpdfError('This file is too large for in-browser encryption (not enough memory).');
+  }
+  let rc;
+  try { rc = q.callMain(args.slice()); }
+  catch (e) { rc = (e && typeof e.status === 'number') ? e.status : 2; }
+  let out = null;
+  if (rc === 0 || rc === 3) { try { out = q.FS.readFile('/out.pdf'); } catch { out = null; } }
+  try { q.FS.unlink('/in.pdf'); } catch { /* not written */ }
+  try { q.FS.unlink('/out.pdf'); } catch { /* not written */ }
+  return { rc, out };
+}
+
+// 'none' | 'user' (needs a password to open) | 'owner' (opens without one, has restrictions)
+// | 'unreadable'. pdf.js decides whether an open password is needed: qpdf 11.9 in this wasm
+// build exits 2 for --is-encrypted/--requires-password on such a file (native qpdf exits 0),
+// so qpdf's 2 alone cannot tell "not encrypted" from "needs a password".
+async function pdfEncState(bytes) {
+  let doc;
+  try {
+    doc = await pdfjsOpen(bytes.slice());   // a copy: pdf.js detaches the buffer it is given
+  } catch (e) {
+    return (e && e.name === 'PasswordException') ? 'user' : 'unreadable';
+  }
+  try { await doc.destroy(); } catch { /* only frees pdf.js memory */ }
+  const { rc } = await runQpdf(['--requires-password', '/in.pdf'], bytes);
+  if (rc === 3) return 'owner';
+  if (rc === 0) return 'user';
+  return 'none';
+}
+
+function randomPassword(len) {
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let s = '';
+  while (s.length < len) {
+    for (const b of crypto.getRandomValues(new Uint8Array(len * 2))) {
+      if (b < 248 && s.length < len) s += abc[b % 62];   // 248 = 4 x 62: no modulo bias
+    }
+  }
+  return s;
+}
+
+function setOpStatus(el, msg, kind) {
+  el.textContent = msg || '';
+  el.className = 'op-status' + (kind ? ' ' + kind : '');
+}
+function bindShowToggle(boxId, inputIds) {
+  document.getElementById(boxId).addEventListener('change', e => {
+    inputIds.forEach(id => { document.getElementById(id).type = e.target.checked ? 'text' : 'password'; });
+  });
+}
+function clearInputs(ids) { ids.forEach(id => { document.getElementById(id).value = ''; }); }
+function onEnter(ids, btnId) {
+  ids.forEach(id => document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById(btnId).click(); }
+  }));
+}
+
+// ── Protect ──────────────────────────────────────────────────────
+const PROTECT_PW_IDS = ['protectPw', 'protectPw2', 'protectOwner'];
+let protectPdfFile = null;
+
+bindShowToggle('protectShow', PROTECT_PW_IDS);
+onEnter(PROTECT_PW_IDS, 'protectBtn');
+
+bindDrop(
+  document.getElementById('protectDrop'),
+  document.getElementById('protectFile'),
+  files => {
+    const f = files[0]; if (!f) return;
+    document.getElementById('protectFile').value = '';   // the same file can be picked again
+    protectPdfFile = f;
+    const info = document.getElementById('protectInfo');
+    info.className = 'alert alert-info mt-2';
+    info.textContent = `"${f.name}" — ${fmtSz(f.size)}` +
+      (f.size > QPDF_BIG_FILE ? ' — large file: encryption needs about three times its size in memory and may fail.' : '');
+    document.getElementById('protectControls').style.display = '';
+    setOpStatus(document.getElementById('protectStatus'), '');
+  }
+);
+
+document.getElementById('protectPw').addEventListener('input', e => {
+  const note = document.getElementById('protectPwNote');
+  const short = e.target.value.length > 0 && e.target.value.length < 8;
+  note.textContent = short
+    ? 'Short password — under 8 characters is easy to guess.'
+    : 'A forgotten password cannot be recovered — keep it somewhere safe.';
+  note.classList.toggle('pw-warn', short);
+});
+
+document.getElementById('protectBtn').addEventListener('click', async () => {
+  const file = protectPdfFile;
+  const status = document.getElementById('protectStatus');
+  const btn = document.getElementById('protectBtn');
+  if (!file) return;
+  let user  = document.getElementById('protectPw').value;
+  let owner = document.getElementById('protectOwner').value;
+  const confirmPw = document.getElementById('protectPw2').value;
+  if (!user) { clearInputs(PROTECT_PW_IDS); setOpStatus(status, 'Enter a password.', 'err'); return; }
+  if (user !== confirmPw) {
+    clearInputs(PROTECT_PW_IDS);
+    document.getElementById('protectPw').dispatchEvent(new Event('input'));
+    setOpStatus(status, 'The passwords do not match — type them again.', 'err');
+    return;
+  }
+  const perms = [];
+  if (!document.getElementById('protectPrint').checked) perms.push('--print=none');
+  if (!document.getElementById('protectCopy').checked)  perms.push('--extract=n');
+  if (!document.getElementById('protectEdit').checked)  perms.push('--modify=none');
+
+  btn.disabled = true;
+  setOpStatus(status, 'Loading the encryption engine…');
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    setOpStatus(status, 'Checking the file…');
+    const state = await pdfEncState(bytes);
+    if (state === 'user' || state === 'owner') throw qpdfError('This PDF is already encrypted — unlock it in the Unlock tab first.');
+    if (state === 'unreadable') throw qpdfError('qpdf could not read this file — is it a PDF?');
+    setOpStatus(status, 'Encrypting…');
+    if (!owner) owner = randomPassword(24);
+    const { rc, out } = await runQpdf(
+      ['--encrypt', '--user-password=' + user, '--owner-password=' + owner, '--bits=256', ...perms, '--', '/in.pdf', '/out.pdf'],
+      bytes);
+    if (!out) throw qpdfError('qpdf could not encrypt this file.');
+    const blob = new Blob([out], { type: 'application/pdf' });
+    dlBlob(blob, noExt(file.name) + '_protected.pdf');
+    setOpStatus(status, `Done — protected with AES-256 (${fmtSz(blob.size)}), file downloaded.` +
+      (rc === 3 ? ' qpdf repaired minor problems in the original while saving.' : ''), 'ok');
+  } catch (e) {
+    setOpStatus(status, safeMsg(e), 'err');
+  } finally {
+    user = owner = '';
+    clearInputs(PROTECT_PW_IDS);
+    document.getElementById('protectPw').dispatchEvent(new Event('input'));
+    btn.disabled = false;
+  }
+});
+
+// ── Unlock ───────────────────────────────────────────────────────
+let unlockPdfFile = null;
+let unlockState   = null;
+let unlockOut     = null;    // the decrypted File, for "Edit in Build tab"
+let unlockToken   = 0;       // ignores a check that finishes after another file was dropped
+
+bindShowToggle('unlockShow', ['unlockPw']);
+onEnter(['unlockPw'], 'unlockBtn');
+
+bindDrop(
+  document.getElementById('unlockDrop'),
+  document.getElementById('unlockFile'),
+  async files => {
+    const f = files[0]; if (!f) return;
+    document.getElementById('unlockFile').value = '';
+    const token = ++unlockToken;
+    unlockPdfFile = f; unlockState = null; unlockOut = null;
+    const info   = document.getElementById('unlockInfo');
+    const status = document.getElementById('unlockStatus');
+    const btn    = document.getElementById('unlockBtn');
+    const pwRow  = document.getElementById('unlockPwRow');
+    document.getElementById('unlockControls').style.display = '';
+    document.getElementById('unlockToBuild').style.display = 'none';
+    clearInputs(['unlockPw']);
+    btn.style.display = 'none'; pwRow.style.display = 'none';
+    info.className = 'alert alert-info mt-2';
+    info.textContent = `"${f.name}" — ${fmtSz(f.size)}` +
+      (f.size > QPDF_BIG_FILE ? ' — large file: decryption needs about three times its size in memory and may fail.' : '');
+    setOpStatus(status, 'Checking the file…');
+    let state;
+    try {
+      state = await pdfEncState(new Uint8Array(await f.arrayBuffer()));
+    } catch (e) {
+      if (token === unlockToken) setOpStatus(status, safeMsg(e) + ' Pick the file again to retry.', 'err');
+      return;
+    }
+    if (token !== unlockToken) return;
+    unlockState = state;
+    setOpStatus(status, '');
+    if (state === 'user') {
+      info.textContent += ' — needs a password to open. Enter it to remove it.';
+      pwRow.style.display = ''; btn.style.display = '';
+      document.getElementById('unlockPw').focus();
+    } else if (state === 'owner') {
+      info.textContent += ' — opens without a password but has an owner password (restrictions). Unlock removes them; no password needed.';
+      btn.style.display = '';
+    } else if (state === 'none') {
+      info.textContent += ' — not encrypted, there is nothing to unlock.';
+    } else {
+      info.className = 'alert alert-danger mt-2';
+      info.textContent = 'qpdf could not read this file — is it a PDF?';
+    }
+  }
+);
+
+document.getElementById('unlockBtn').addEventListener('click', async () => {
+  const file = unlockPdfFile, state = unlockState;
+  const status = document.getElementById('unlockStatus');
+  const btn = document.getElementById('unlockBtn');
+  if (!file || (state !== 'user' && state !== 'owner')) return;
+  let pw = document.getElementById('unlockPw').value;
+  if (state === 'user' && !pw) { setOpStatus(status, 'Enter the password.', 'err'); return; }
+  const token = unlockToken;   // a file dropped meanwhile owns the status line and the Build button
+  btn.disabled = true;
+  document.getElementById('unlockToBuild').style.display = 'none';
+  setOpStatus(status, 'Decrypting…');
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const args = state === 'user'
+      ? ['--password=' + pw, '--decrypt', '/in.pdf', '/out.pdf']
+      : ['--decrypt', '/in.pdf', '/out.pdf'];
+    const { rc, out } = await runQpdf(args, bytes);
+    if (!out) throw qpdfError(state === 'user' ? 'Wrong password.' : 'qpdf could not decrypt this file.');
+    const name = noExt(file.name) + '_unlocked.pdf';
+    const outFile = new File([out], name, { type: 'application/pdf' });
+    dlBlob(outFile, name);
+    if (token !== unlockToken) return;
+    unlockOut = outFile;
+    setOpStatus(status, `Done — password removed (${fmtSz(unlockOut.size)}), file downloaded.` +
+      (rc === 3 ? ' qpdf repaired minor problems in the original while saving.' : ''), 'ok');
+    document.getElementById('unlockToBuild').style.display = '';
+  } catch (e) {
+    if (token === unlockToken) setOpStatus(status, safeMsg(e), 'err');
+  } finally {
+    pw = '';
+    clearInputs(['unlockPw']);
+    btn.disabled = false;
+  }
+});
+
+// A typed password never stays behind in a tab the user has left.
+document.querySelectorAll('.card[data-tabs] > .tabs > .tab-btn').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.tab !== 'protectTab') {
+    clearInputs(PROTECT_PW_IDS);
+    document.getElementById('protectPw').dispatchEvent(new Event('input'));
+  }
+  if (b.dataset.tab !== 'unlockTab') clearInputs(['unlockPw']);
+}));
+
+document.getElementById('unlockToBuild').addEventListener('click', () => {
+  if (!unlockOut) return;
+  document.querySelector('.tab-btn[data-tab="buildTab"]').click();
+  handleBuildFiles([unlockOut]);
 });
 </script>
 </body>

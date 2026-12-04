@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>Screen Share — Share Your Screen in the Browser, No Install | Office Tools</title>
+  <meta name="description" content="Share your screen with one person straight from the browser — nothing to install, no account. Peer-to-peer WebRTC: the video goes device-to-device, end-to-end encrypted. Voice, chat, webcam and an on-screen laser pointer. View-only: nobody gets control of your computer.">
+  <meta name="keywords" content="screen share, share screen online, browser screen sharing, webrtc screen share, share screen without install, screen sharing no login, show my screen, remote screen view, peer to peer screen share, free screen sharing">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="Screen Share — Share Your Screen in the Browser, No Install">
+  <meta property="og:description" content="Share your screen with one person, peer-to-peer in the browser. Voice, chat, webcam and a laser pointer. View-only, nothing to install.">
+  <meta property="og:url" content="https://tools.grin.money/tools/screen-share/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Screen Share — Share Your Screen in the Browser, No Install">
+  <meta name="twitter:description" content="Share your screen with one person, peer-to-peer in the browser. View-only, nothing to install.">
+  <link rel="canonical" href="https://tools.grin.money/tools/screen-share/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Screen Share","description":"Share your screen with one person from the browser, peer-to-peer over WebRTC, with voice, chat, webcam and a laser pointer. View-only — no remote control.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/screen-share/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    #session[data-role="host"] [data-only="viewer"],
+    #session[data-role="viewer"] [data-only="host"] { display: none !important; }
+
+    /* ── Lobby ── */
+    .ss-lobby-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 640px) { .ss-lobby-grid { grid-template-columns: 1fr; } }
+    .ss-box {
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1.2rem; display: flex; flex-direction: column; gap: .8rem;
+      background: var(--bg-secondary);
+    }
+    .ss-box h3 { margin: 0; font-size: 1rem; }
+    .ss-hint { margin: 0; font-size: .82rem; color: var(--text-muted); }
+    .ss-code-input {
+      width: 100%; font-family: ui-monospace, monospace; font-size: 1.5rem;
+      letter-spacing: .35em; text-align: center; text-transform: uppercase;
+      padding: .7rem .5rem; border: 2px solid var(--border); border-radius: var(--radius);
+      background: var(--bg-card); color: var(--text);
+    }
+    .ss-code-input:focus { border-color: var(--primary); outline: none; }
+    .ss-err { color: var(--danger); font-size: .85rem; min-height: 1.1em; margin-top: .6rem; }
+    .ss-info { color: var(--text-muted); font-size: .85rem; min-height: 1.1em; margin-top: .6rem; }
+
+    /* ── Host waiting room ── */
+    .ss-code-big {
+      font-family: ui-monospace, monospace; font-weight: 800; font-size: 2rem;
+      letter-spacing: .25em; color: var(--primary); text-align: center; margin: .4rem 0;
+    }
+    .ss-row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+    .ss-row.center { justify-content: center; }
+    .ss-knock {
+      margin-top: 1rem; padding: 1rem; border: 2px solid var(--warning);
+      background: var(--warning-dim); border-radius: var(--radius);
+      display: flex; flex-direction: column; gap: .7rem; align-items: center; text-align: center;
+    }
+    .ss-knock-title { font-weight: 700; font-size: 1.05rem; color: var(--text); }
+
+    /* ── Session ── */
+    .ss-banner {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+      padding: .6rem .9rem; margin-bottom: .8rem; border-radius: var(--radius);
+      background: var(--danger-dim); color: var(--danger); border: 1px solid var(--danger);
+      font-weight: 700;
+    }
+    .ss-banner .btn { margin-left: auto; }
+    .ss-bar {
+      display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+      padding: .6rem .9rem; border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--bg-secondary); margin-bottom: .8rem;
+    }
+    .ss-code-badge {
+      font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: .12em;
+      color: var(--primary); background: var(--primary-dim);
+      padding: .2rem .55rem; border-radius: var(--radius);
+    }
+    .ss-bar-btns { margin-left: auto; display: flex; gap: .5rem; flex-wrap: wrap; }
+    .ss-status { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; color: var(--text-muted); }
+    .ss-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+    .ss-dot.on { background: var(--success); box-shadow: 0 0 6px var(--success); }
+    .ss-dot.warn { background: var(--warning); }
+    .ss-dot.off { background: var(--danger); }
+
+    .ss-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1rem; align-items: start; }
+    @media (max-width: 900px) { .ss-layout { grid-template-columns: minmax(0, 1fr); } }
+
+    .ss-viewport {
+      position: relative; border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--bg); overflow: hidden;
+    }
+    .ss-viewport.actual { overflow: auto; max-height: 75vh; }
+    .ss-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 75vh; }
+    .ss-viewport.actual .ss-stage { aspect-ratio: auto; max-height: none; }
+    .ss-viewport:fullscreen { border: 0; border-radius: 0; max-height: none; }
+    .ss-viewport:fullscreen .ss-stage { height: 100vh; max-height: none; aspect-ratio: auto; }
+    .ss-viewport.actual:fullscreen .ss-stage { height: auto; }
+    .ss-main-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--bg); }
+    .ss-viewport.actual .ss-main-video { position: static; display: block; }
+    .ss-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .ss-overlay.input { pointer-events: auto; cursor: crosshair; touch-action: none; }
+    .ss-placeholder {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 1.5rem; color: var(--text-muted); font-size: .95rem; pointer-events: none;
+    }
+    .ss-tiles { position: absolute; right: .6rem; bottom: .6rem; display: flex; gap: .5rem; align-items: flex-end; z-index: 2; }
+    .ss-tile {
+      width: 168px; max-width: 30vw; aspect-ratio: 4 / 3; object-fit: cover;
+      border: 2px solid var(--primary); border-radius: var(--radius); background: var(--bg-card);
+      box-shadow: var(--shadow-md);
+    }
+    .ss-tile.self { width: 96px; border-color: var(--border); transform: scaleX(-1); }
+
+    .ss-toolbar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .7rem; }
+    .ss-sep { width: 1px; align-self: stretch; background: var(--border); margin: 0 .2rem; }
+    .ss-toolbar .btn[aria-pressed="true"] { background: var(--primary-dim); border-color: var(--primary); color: var(--primary); }
+    .ss-swatch {
+      width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border);
+      cursor: pointer; padding: 0; flex-shrink: 0;
+    }
+    .ss-swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--primary); }
+    .ss-note { font-size: .8rem; color: var(--text-muted); margin: .6rem 0 0; }
+
+    /* ── Chat ── */
+    .ss-chat {
+      display: flex; flex-direction: column; border: 1px solid var(--border);
+      border-radius: var(--radius); background: var(--bg-card); min-height: 320px; height: 60vh;
+    }
+    .ss-chat-head { padding: .55rem .8rem; border-bottom: 1px solid var(--border); font-weight: 700; font-size: .9rem; }
+    .ss-log { flex: 1; overflow-y: auto; padding: .8rem; display: flex; flex-direction: column; gap: .6rem; }
+    .ss-msg { max-width: 88%; display: flex; flex-direction: column; gap: .15rem; }
+    .ss-msg.mine { align-self: flex-end; align-items: flex-end; }
+    .ss-msg-meta { font-size: .72rem; color: var(--text-muted); }
+    .ss-bubble {
+      padding: .45rem .7rem; border-radius: 12px; background: var(--bg-secondary);
+      border: 1px solid var(--border); white-space: pre-wrap; word-break: break-word; line-height: 1.4;
+    }
+    .ss-msg.mine .ss-bubble { background: var(--primary-dim); border-color: var(--primary); }
+    .ss-sys { align-self: center; font-size: .74rem; color: var(--text-muted); font-style: italic; text-align: center; }
+    .ss-compose { display: flex; gap: .4rem; padding: .6rem; border-top: 1px solid var(--border); }
+    .ss-compose textarea { flex: 1; min-height: 40px; max-height: 120px; resize: none; }
+    .ss-send { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo">← Office Tools</a>
+  <div style="flex:1"></div>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <div class="tool-header-icon">🖥️</div>
+    <div>
+      <h1 class="tool-title">Screen Share</h1>
+      <p class="tool-desc">Show your screen to one person, straight from the browser — nothing to install, no account. The video goes peer-to-peer between your two browsers. Talk, chat, turn on a webcam, and let the viewer point at things with a laser pointer. View-only: nobody can control your computer.</p>
+    </div>
+  </div>
+
+<section class="tool-about">
+  <h2>About Screen Share</h2>
+  <p><strong>Share a screen, a window or a single browser tab with one viewer.</strong> Click <em>Start sharing</em> to get an 8-character code and send it to the person you want to show. When they enter it you see their name and decide whether to let them in — nothing is shown to anyone until you click <em>Admit</em>.</p>
+  <p>The picture travels over an <strong>encrypted WebRTC connection directly between the two browsers</strong>. This website's server only introduces the two browsers to each other; if your networks block a direct link, an encrypted relay may forward the stream, which it cannot read.</p>
+  <p>The viewer can <strong>point and draw</strong> on what they see. Those marks show on the preview of your screen on this page (and in the optional floating preview window), <strong>never on your real desktop</strong>, and there is <strong>no remote control</strong>: a browser cannot move your mouse or type for anyone. Sharing works in desktop Chrome, Edge, Firefox and Safari; phones and tablets can watch but usually cannot share.</p>
+</section>
+
+  <div class="alert alert-danger" role="note">
+    ⚠️ <strong>Only share with someone you know.</strong> This tool never gives anyone control of your computer, and a real support agent will not ask you for this code unprompted.
+  </div>
+
+  <!-- ── Lobby ── -->
+  <div class="card" id="lobby">
+    <div class="ss-lobby-grid">
+      <div class="ss-box">
+        <h3>🖥️ Share my screen</h3>
+        <p class="ss-hint">Get a code, send it to the person who should watch, then admit them.</p>
+        <button class="btn btn-primary" id="hostBtn">Start sharing</button>
+        <p class="ss-hint" id="hostUnsupported" hidden></p>
+      </div>
+      <div class="ss-box">
+        <h3>👀 Watch a screen</h3>
+        <p class="ss-hint">Enter the 8-character code you were given.</p>
+        <input class="ss-code-input" id="joinCode" maxlength="8" placeholder="········" autocomplete="off" spellcheck="false" aria-label="Session code">
+        <input id="joinName" maxlength="32" placeholder="Your name (shown to the host)" autocomplete="off" aria-label="Your name">
+        <button class="btn btn-primary" id="joinBtn">Ask to watch</button>
+      </div>
+    </div>
+    <div class="ss-err" id="lobbyErr" role="alert"></div>
+    <div class="ss-info" id="lobbyInfo"></div>
+    <button class="btn btn-secondary btn-sm" id="reloadBtn" hidden>↻ Reload the page</button>
+  </div>
+
+  <!-- ── Host: waiting for a viewer ── -->
+  <div class="card" id="hostPanel" hidden>
+    <div class="ss-row"><strong>Your code</strong><span class="ss-status"><span class="ss-dot" id="hostDot"></span><span id="hostStatus">connecting…</span></span></div>
+    <div class="ss-code-big" id="hostCode">········</div>
+    <div class="ss-row center">
+      <button class="btn btn-secondary btn-sm" id="copyCodeBtn">📋 Copy code</button>
+      <button class="btn btn-secondary btn-sm" id="copyLinkBtn">🔗 Copy link</button>
+      <button class="btn btn-ghost btn-sm" id="hostCancelBtn">End</button>
+    </div>
+    <p class="ss-hint" style="text-align:center;margin-top:.7rem">Send the code to the person who should watch. When they enter it you decide whether to let them in.</p>
+    <div class="ss-knock" id="knockBox" hidden>
+      <div class="ss-knock-title"><span id="knockName"></span> wants to view your screen</div>
+      <div class="ss-hint">Admitting opens your browser's picker so you choose exactly which screen, window or tab they see. <span id="knockLeft"></span></div>
+      <div class="ss-row center">
+        <button class="btn btn-secondary" id="denyBtn">Deny</button>
+        <button class="btn btn-primary" id="admitBtn">✅ Admit and choose screen</button>
+      </div>
+    </div>
+    <div class="ss-err" id="hostErr" role="alert"></div>
+  </div>
+
+  <!-- ── Viewer: knocking ── -->
+  <div class="card" id="waitPanel" hidden>
+    <div class="ss-row"><span class="ss-dot warn"></span><strong>Waiting for the host to let you in…</strong></div>
+    <p class="ss-hint" style="margin:.6rem 0">The host sees your name and decides. If nobody answers within a minute the request expires.</p>
+    <button class="btn btn-secondary btn-sm" id="waitCancelBtn">Cancel</button>
+  </div>
+
+  <!-- ── Session ── -->
+  <section id="session" hidden>
+    <div class="ss-banner" id="shareBanner" hidden>
+      <span>🔴 You are sharing your screen with <span id="bannerName"></span></span>
+      <button class="btn btn-danger btn-sm" id="bannerStopBtn">Stop sharing</button>
+    </div>
+
+    <div class="ss-bar">
+      <span id="roleLabel"></span>
+      <span class="ss-code-badge" id="sessCode"></span>
+      <span class="ss-status"><span class="ss-dot" id="connDot"></span><span id="connText">connecting…</span></span>
+      <div class="ss-bar-btns">
+        <button class="btn btn-secondary btn-sm" id="kickBtn" data-only="host">🚫 Remove viewer</button>
+        <button class="btn btn-danger btn-sm" id="leaveBtn"></button>
+      </div>
+    </div>
+
+    <div class="ss-layout">
+      <div>
+        <div class="ss-viewport" id="viewport">
+          <div class="ss-stage" id="stage">
+            <video class="ss-main-video" id="mainVideo" playsinline autoplay muted></video>
+            <canvas class="ss-overlay" id="overlay"></canvas>
+            <div class="ss-placeholder" id="placeholder"></div>
+            <div class="ss-tiles">
+              <video class="ss-tile" id="remoteCam" playsinline autoplay muted hidden></video>
+              <video class="ss-tile self" id="selfCam" playsinline autoplay muted hidden></video>
+            </div>
+          </div>
+        </div>
+        <audio id="remoteAudio" autoplay></audio>
+
+        <div class="ss-toolbar">
+          <button class="btn btn-secondary btn-sm" id="micBtn" aria-pressed="false">🎤 Turn on mic</button>
+          <button class="btn btn-secondary btn-sm" id="camBtn" aria-pressed="false">📷 Camera</button>
+          <button class="btn btn-secondary btn-sm" id="unmuteBtn" hidden>🔇 Turn on sound</button>
+          <span class="ss-sep"></span>
+          <button class="btn btn-primary btn-sm" id="shareBtn" data-only="host">🖥️ Share screen</button>
+          <button class="btn btn-secondary btn-sm" id="hintBtn" data-only="host" title="How the browser encodes the shared screen">📄 Sharp text</button>
+          <button class="btn btn-secondary btn-sm" id="pipBtn" data-only="host" hidden>🪟 Floating preview</button>
+          <span data-only="viewer" class="ss-row">
+            <button class="btn btn-secondary btn-sm" id="modeOff" aria-pressed="true">🚫 No marks</button>
+            <button class="btn btn-secondary btn-sm" id="modePtr" aria-pressed="false">🔴 Laser</button>
+            <button class="btn btn-secondary btn-sm" id="modeDraw" aria-pressed="false">✏️ Draw</button>
+            <span class="ss-row" id="palette"></span>
+          </span>
+          <button class="btn btn-secondary btn-sm" id="clearBtn">🧽 Clear marks</button>
+          <span data-only="viewer" class="ss-row">
+            <button class="btn btn-secondary btn-sm" id="fitBtn">🔍 Actual size</button>
+            <button class="btn btn-secondary btn-sm" id="fsBtn">⛶ Fullscreen</button>
+          </span>
+        </div>
+        <p class="ss-note" id="overlayNote"></p>
+      </div>
+
+      <aside class="ss-chat">
+        <div class="ss-chat-head">💬 Chat</div>
+        <div class="ss-log" id="chatLog" aria-live="polite"></div>
+        <div class="ss-compose">
+          <textarea id="chatInput" rows="1" maxlength="2000" placeholder="Message…  (Enter to send)"></textarea>
+          <button class="btn btn-sm ss-send" id="chatSend" title="Send">➤</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <div class="card" style="font-size:.82rem;color:var(--text-muted)">
+    🔒 <strong>Privacy:</strong> the screen, voice, camera and chat travel directly between the two browsers over encrypted WebRTC — this website's server never receives them and stores nothing. It only passes the connection handshake and the viewer's name to the host. Closing the tab ends the session.
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">share screen online</span>
+    <span class="page-tag">browser screen sharing</span>
+    <span class="page-tag">screen share no install</span>
+    <span class="page-tag">webrtc screen share</span>
+    <span class="page-tag">show my screen</span>
+    <span class="page-tag">peer to peer screen share</span>
+    <span class="page-tag">screen share with voice</span>
+    <span class="page-tag">free screen sharing</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script src="../../js/rtc-peer.js"></script>
+<script src="overlay.js"></script>
+<script src="protocol.js"></script>
+<script src="screen-share.js"></script>
+</body>
+</html>

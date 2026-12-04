@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <title>File Drop — Send Files Between Devices, Like AirDrop for Any OS | Office Tools</title>
   <meta name="description" content="Send files and text between any two devices — Windows, macOS, Linux, Android, iPhone — right in the browser. Like AirDrop, but cross-platform: peer-to-peer WebRTC transfer, end-to-end encrypted, files are never uploaded to a server. Same Wi-Fi auto-discovery or 6-digit code for remote devices. Free, no login, no install.">
   <meta name="keywords" content="file drop, airdrop alternative, send file mac to windows, cross platform file transfer, browser file transfer, p2p file sharing, webrtc file transfer, snapdrop alternative, pairdrop alternative, share files between devices, phone to pc file transfer, local file sharing, wifi file transfer, no upload file sharing, encrypted file transfer">
@@ -45,7 +46,7 @@
       white-space: nowrap;
     }
     .fd-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
-    .fd-dot.on  { background: #4caf8e; box-shadow: 0 0 6px #4caf8e; }
+    .fd-dot.on  { background: var(--success); box-shadow: 0 0 6px var(--success); }
     .fd-dot.off { background: var(--danger, #e05260); }
 
     /* ── Peers grid ── */
@@ -158,7 +159,7 @@
     .fd-tr-sub  { font-size: .74rem; color: var(--text-muted); margin-top: .1rem; }
     .fd-tr-bar  { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 50px; height: 8px; overflow: hidden; margin-top: .35rem; }
     .fd-tr-fill { height: 100%; background: var(--primary); border-radius: 50px; width: 0%; transition: width .15s linear; }
-    .fd-tr-fill.done { background: #4caf8e; }
+    .fd-tr-fill.done { background: var(--success); }
     .fd-tr-fill.err  { background: var(--danger, #e05260); }
     .fd-tr-cancel {
       background: transparent; border: 1.5px solid var(--border);
@@ -382,9 +383,10 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
+<script src="../../js/rtc-peer.js"></script>
 <script>
 'use strict';
-const API = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+const API = otApiBase();
 
 function escHtml(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -534,81 +536,39 @@ function updateRoomUI() {
 document.getElementById('joinCodeInput').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
 
 /* ── WebRTC ── */
-/* ICE config comes from the backend (/api/tools/turn) so a TURN password is
-   never baked into this public page — the server returns short-lived credentials.
-   TURN is the relay fallback for same-Wi-Fi transfers that fail on routers with
-   AP/client isolation and for restrictive NATs, where STUN-only has no path.
-   We refresh before the credentials expire and fall back to STUN-only (direct
-   P2P) if the fetch fails, so discovery/transfer still work without a TURN server. */
-const FALLBACK_ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
-let iceConfig = { iceServers: FALLBACK_ICE };
-let iceExpiry = 0;
-let iceInFlight = null;
-function refreshIce() {
-  if (Date.now() < iceExpiry) return Promise.resolve(iceConfig);
-  if (iceInFlight) return iceInFlight;                     // dedupe concurrent callers
-  iceInFlight = (async () => {
-    try {
-      const r = await fetch(API + '/api/tools/turn', { cache: 'no-store' });
-      if (r.ok) {
-        const j = await r.json();
-        if (Array.isArray(j.iceServers) && j.iceServers.length) {
-          iceConfig = { iceServers: j.iceServers };
-          // renew a minute before the TURN credentials lapse (min 1 min cache)
-          iceExpiry = Date.now() + Math.max(60, (Number(j.ttl) || 3600) - 60) * 1000;
-        }
-      }
-    } catch { /* keep last-good / fallback config */ }
-    finally { iceInFlight = null; }
-    return iceConfig;
-  })();
-  return iceInFlight;
-}
-refreshIce();
+/* ICE servers and the peer connection come from js/rtc-peer.js (OTRtc). ICE config is fetched from
+   the backend (/api/tools/turn) so a TURN password is never baked into this public page; TURN is the
+   relay for same-Wi-Fi transfers on routers with AP/client isolation and for restrictive NATs, and a
+   failed fetch leaves STUN-only (direct P2P), so discovery/transfer still work without a TURN server.
+   Every path that may create a peer awaits OTRtc.refreshIce() first so TURN is in that peer's config. */
+OTRtc.refreshIce();
 
-const rtcPeers = new Map(); // peerId → {pc, dc, polite, makingOffer, channelPromise, resolveCh, rejectCh, recv, send}
+const rtcPeers = new Map(); // peerId → {pc, peer, dc, polite, channelPromise, resolveCh, rejectCh, recv, send}
 
 function getPC(peerId) {
   let p = rtcPeers.get(peerId);
   if (p) return p;
-  const pc = new RTCPeerConnection(iceConfig);
-  p = { pc, dc: null, polite: String(myId) > String(peerId), makingOffer: false,
+  const peer = OTRtc.createPeer({
+    polite: String(myId) > String(peerId),
+    sendSignal: data => wsSend({ type: 'signal', to: peerId, data }),
+    onDataChannel: ch => setupChannel(peerId, ch),
+    onState: state => {
+      if (['failed', 'closed'].includes(state)) teardownPeer(peerId, 'connection lost');
+    },
+    onError: err => console.warn('signal error', err),
+  });
+  p = { pc: peer.pc, peer, dc: null, polite: peer.polite,
         channelPromise: null, resolveCh: null, rejectCh: null, recv: null, send: null };
-  pc.onicecandidate = e => wsSend({ type: 'signal', to: peerId, data: { candidate: e.candidate } });
-  pc.onnegotiationneeded = async () => {
-    try {
-      p.makingOffer = true;
-      await pc.setLocalDescription();
-      wsSend({ type: 'signal', to: peerId, data: { sdp: pc.localDescription } });
-    } catch {} finally { p.makingOffer = false; }
-  };
-  pc.ondatachannel = e => setupChannel(peerId, e.channel);
-  pc.onconnectionstatechange = () => {
-    if (['failed', 'closed'].includes(pc.connectionState)) teardownPeer(peerId, 'connection lost');
-  };
   rtcPeers.set(peerId, p);
   return p;
 }
 async function onSignal(from, data) {
   if (!data) return;
-  if (!rtcPeers.has(from)) await refreshIce(); // ensure TURN is in the config before the first PC
-  const p = getPC(from), pc = p.pc;
-  try {
-    if (data.sdp) {
-      const collision = data.sdp.type === 'offer' && (p.makingOffer || pc.signalingState !== 'stable');
-      if (collision && !p.polite) return;
-      await pc.setRemoteDescription(data.sdp);
-      if (data.sdp.type === 'offer') {
-        await pc.setLocalDescription();
-        wsSend({ type: 'signal', to: from, data: { sdp: pc.localDescription } });
-      }
-    } else if ('candidate' in data) {
-      if (data.candidate) { try { await pc.addIceCandidate(data.candidate); } catch {} }
-    }
-  } catch (err) { console.warn('signal error', err); }
+  if (!rtcPeers.has(from)) await OTRtc.refreshIce(); // ensure TURN is in the config before the first PC
+  getPC(from).peer.handleSignal(data);
 }
 async function ensureChannel(peerId) {
-  if (!rtcPeers.has(peerId)) await refreshIce(); // ensure TURN is in the config before the first PC
+  if (!rtcPeers.has(peerId)) await OTRtc.refreshIce(); // ensure TURN is in the config before the first PC
   const p = getPC(peerId);
   if (p.dc && p.dc.readyState === 'open') return p.dc;
   if (!p.channelPromise) {
@@ -645,11 +605,14 @@ function teardownPeer(peerId, reason) {
   if (p.send)  failSession(p.send, reason || 'disconnected');
   if (p.recv)  { abortRecvSession(p.recv); failSession(p.recv, reason || 'disconnected'); }
   try { p.dc?.close(); } catch {}
-  try { p.pc.close(); } catch {}
+  p.peer.close();
 }
 
 /* ── Transfer UI ── */
 let fidCounter = 0;
+/* A received fid comes from the remote peer and is used inside id="…" (escHtml here does not escape quotes),
+   so an offer is accepted only with fids shaped like ours ('s' + counter). */
+const FD_FID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 function transferRow(fid, dirIcon, name, subInit) {
   document.getElementById('transfersCard').style.display = 'block';
   const list = document.getElementById('transferList');
@@ -660,10 +623,10 @@ function transferRow(fid, dirIcon, name, subInit) {
     <div class="fd-tr-icon">${dirIcon}</div>
     <div class="fd-tr-main">
       <div class="fd-tr-name">${escHtml(name)}</div>
-      <div class="fd-tr-sub" id="trsub-${fid}">${escHtml(subInit)}</div>
-      <div class="fd-tr-bar"><div class="fd-tr-fill" id="trfill-${fid}"></div></div>
+      <div class="fd-tr-sub" id="trsub-${escHtml(fid)}">${escHtml(subInit)}</div>
+      <div class="fd-tr-bar"><div class="fd-tr-fill" id="trfill-${escHtml(fid)}"></div></div>
     </div>
-    <button class="fd-tr-cancel" id="trbtn-${fid}">✖ Cancel</button>`;
+    <button class="fd-tr-cancel" id="trbtn-${escHtml(fid)}">✖ Cancel</button>`;
   list.prepend(row);
   return row;
 }
@@ -746,7 +709,7 @@ async function sendFilesTo(peerId, files) {
   const metas = files.map(f => ({ fid: 's' + (++fidCounter), name: f.name, size: f.size, mime: f.type }));
   for (const m of metas) transferRow(m.fid, '📤', m.name, `→ ${peerName} · waiting for accept…`);
 
-  if (!rtcPeers.has(peerId)) await refreshIce(); // ensure TURN is in the config before the first PC
+  if (!rtcPeers.has(peerId)) await OTRtc.refreshIce(); // ensure TURN is in the config before the first PC
   const p = getPC(peerId);
   const sess = { peerId, files: metas.map(m => ({ ...m, done: false })), cancelled: false, finished: false, acceptResolve: null };
   if (p.send) { for (const m of metas) rowDone(m.fid, '❌ Another transfer to this device is in progress', false); return; }
@@ -829,7 +792,7 @@ function handleControl(peerId, m) {
       const files = (Array.isArray(m.files) ? m.files : []).slice(0, 200).map(f => ({
         fid: String(f.fid), name: String(f.name || 'file').slice(0, 255),
         size: Math.max(0, Number(f.size) || 0), mime: String(f.mime || '')
-      }));
+      })).filter(f => FD_FID_RE.test(f.fid));
       if (!files.length) break;
       pendingOffer = { peerId, files };
       showOfferPrompt(peerId, files);
@@ -866,7 +829,7 @@ function showOfferPrompt(peerId, files) {
   document.getElementById('offerTitle').textContent = `📥 ${name} wants to send you ${files.length} file${files.length > 1 ? 's' : ''}`;
   document.getElementById('offerFiles').innerHTML =
     files.slice(0, 12).map(f => `<li>📄 ${escHtml(f.name)} <span style="color:var(--text-muted)">(${fmtSize(f.size)})</span></li>`).join('') +
-    (files.length > 12 ? `<li>… and ${files.length - 12} more</li>` : '');
+    (files.length > 12 ? `<li>… and ${escHtml(files.length - 12)} more</li>` : '');
   const total = files.reduce((a, f) => a + f.size, 0);
   document.getElementById('offerTotal').textContent = 'Total: ' + fmtSize(total);
   const warn = document.getElementById('offerWarn');

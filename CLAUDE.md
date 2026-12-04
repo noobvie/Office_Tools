@@ -11,12 +11,13 @@ npm start          # production
 npm run dev        # nodemon watch mode
 node --check office-tools-server.js  # syntax check only
 npm test           # node:test suite (backend/test/), zero dependencies
-HOST=127.0.0.1 PORT=3999 npm start   # local smoke test: bind loopback only (HOST unset = all interfaces, the default)
+HOST=127.0.0.1 PORT=3999 npm start   # local smoke test: bind loopback only (HOST unset = all interfaces in the code; `deploy.sh` writes `HOST=127.0.0.1` into both services' `.env`)
 ```
 
-**YT server (port 9000):**
+**YT server (127.0.0.1:9000, internal "vps" engine) and home worker:**
 ```bash
-cd yt-server && npm install && npm start
+cd yt-server && npm install && npm test
+cd home-worker && npm test     # no dependencies; includes an end-to-end test against the real backend
 ```
 
 **Frontend:** No build step. Open `index.html` or any `tools/<name>/index.html` directly in a browser, or serve statically. Point `js/config.js` → `localhost:3001` for backend features.
@@ -24,7 +25,7 @@ cd yt-server && npm install && npm start
 **Mechanical sweep — run before committing anything under `tools/`, `js/`, `index.html`, `sitemap.xml`:**
 ```bash
 node scripts/check-tools.js            # the gate: exit 1 on any finding not in the baseline (~1 s)
-node scripts/check-tools.js --strict   # everything, baseline ignored — the full debt
+node scripts/check-tools.js --strict   # baseline ignored; passes today (baseline is empty, only ACCEPTED rows are skipped)
 node scripts/check-tools.js --verbose  # also list the baselined findings
 node scripts/check-tools.js --update-baseline   # accept the current findings; commit the JSON and say why
 ```
@@ -37,6 +38,13 @@ live in `scripts/check-tools.baseline.json` (a ratchet: new ones fail, fixed one
 stale so the debt only shrinks). Policy tables (`HUB_CAT_MAP`, `FILE_HOST_ALLOW`) are at the top of
 the script — adding a third-party host or a hub category is an edit there, not a baseline entry.
 `scripts/check-html.js` is the theme-init subset and still runs alone.
+
+**Rules the sweep enforces (keep them true):**
+- **SRI:** every CDN `<script>`/`<link>` is pinned to an exact version with `integrity` + `crossorigin="anonymous"`; injected loaders set `integrity`/`crossOrigin` too (speech-voice fetches with `integrity` and imports a blob: URL). Hash: `curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A` → `sha384-…`. jsDelivr *generates* some `.min.js` (docx, jsqr) with unstable bytes — confirm the file exists in `data.jsdelivr.com/v1/packages/npm/<pkg>@<ver>?structure=flat` before hashing.
+- **escHtml:** every interpolation of non-literal data into `innerHTML` goes through `escHtml` (common.js; it does NOT escape `'`). In an `onclick` JS string use `data-*` + `this.dataset`. Rendering HTML you did not write (marked output, pasted HTML) goes through `otSetSafeHtml`. A page-local `escHtml` without `"` shadows common.js — never put it in an attribute. Peer/network ids are validated at the source (file-drop `FD_FID_RE`).
+- **Colours:** no `#hex` in a tool's CSS — use theme tokens; ink on a solid accent fill is `var(--on-primary)`, badges are `--X-dim` background + `--X` text. Every `var(--x)` must be defined in all four theme blocks of `css/style.css`.
+- **Accepted residuals** (the `ACCEPTED` table in check-tools.js — file-level, so review those files by eye): intrinsic colours (game boards, syntax/category scales, white paper/QR/iframe surfaces, transparency checkerboards, donate.html brand palette) and server/sample `console.log`. SRI cannot cover tesseract.js's worker/core/wasm and `tessdata` language files, transformers.js's onnx wasm + HuggingFace weights, or the pdf.js worker (pinned only). Known broken, not fixed: photo-editor Remove Background (`@imgly/background-removal` 404). image-upscale uses Upscaler's default model only.
+- **Analytics:** GA4 (`OT_GA_ID` in common.js) is kept site-wide, disclosed in `pages/privacy.html`; skipped on localhost/file:. No other tracker — the `hosts` rule fails any other.
 
 **Deploy to server:**
 ```bash
@@ -96,6 +104,8 @@ const myRL = makeRateLimiter({ windowMs: 60_000, max: 15, message: '…' });
 app.get('/x', myRL.middleware, handler);   // 429 { error: message } when over
 if (!myRL.allow(ip)) …                       // inline form with a caller-chosen key
 ```
+**Client IP** — never read `X-Forwarded-For` or `CF-Connecting-IP`. Use `clientIp(req)` from `backend/lib/client-ip.js` (trusts nginx's `X-Real-IP` only from a loopback peer; nginx maps Cloudflare's header to `$remote_addr` via `/etc/nginx/office-tools/realip.conf`) and `rateKey(ip)` for any limiter or per-IP cap key (IPv6 → /64). `makeRateLimiter().middleware` already does both. Async routes are wrapped by `guardAsyncRoutes` (`lib/http-guards.js`); coerce request values with `str()` from `lib/sanitize.js`, never `.trim()` a raw `req.query.x`. The create/feedback routes use the server-issued CAPTCHA in `lib/captcha.js` (`GET /api/captcha` → `ans` + `ctoken`).
+
 One ordering gotcha: `myRL.middleware` is a `const`, so a route registered **above** the
 `makeRateLimiter` line can't reference it (temporal dead zone at startup). `netRLMiddleware`
 is the live example — it's used by `/api/resolve` earlier in the file, so it's kept as a
@@ -112,7 +122,7 @@ req.on('close', () => proc.kill());
 
 **DNS queries** go through Cloudflare DoH (`https://cloudflare-dns.com/dns-query?name=&type=`, `Accept: application/dns-json`). Allowed types are whitelisted in `_DNS_ALLOWED_TYPES`.
 
-**SQLite** uses `better-sqlite3` (synchronous). Tables: `short_urls`, `pastes`, `file_shares`. DB path defaults to `/opt/office-tools/data/tools.db`.
+**SQLite** uses Node's built-in `node:sqlite` (synchronous, no npm package). Tables: `short_urls`, `pastes`, `file_shares` (created inline in `office-tools-server.js`); everything added since (tool states, reviews, admin) is a versioned migration in `backend/db/schema.js`. DB path defaults to `/opt/office-tools/data/tools.db`; both processes open it in WAL mode.
 
 **child_process / host input** — always sanitize host strings with a strict character whitelist before passing to `spawn()`: `/^[a-zA-Z0-9.\-:\[\]_]+$/`, then resolve with `resolvePublicTarget` and hand the child the pinned IP, never the name (ping/traceroute do this).
 
@@ -124,8 +134,7 @@ skips the check after hop 1); it classifies IP literals itself, because Node nev
 its `lookup` honours the `{all:true}` shape that `autoSelectFamily` uses; and its byte cap counts DECODED bytes
 (a gzip bomb). `isPublicIp` is the ONE classifier — never add a second list. Fixed-host calls (DoH, rdap,
 hackertarget, ip-api, Gemini) stay on `fetch`. Any new regex over fetched HTML must be linear — see the
-header of `lib/proxy-rewrite.js`. ⚠ "URLs are never logged" is true of the backend only: nginx's default
-`access_log` still writes `?url=` for `/tools-api/api/net/(redirects|uptime|proxy)` (open, deploy-level).
+header of `lib/proxy-rewrite.js`. The backend never logs URLs, and the deployed vhost logs to `/var/log/nginx/office-tools.access.log` with the query string and the referer query removed (`office_tools_noquery` in `lib/nginx.sh`). ⚠ Codes that are part of the PATH (temp-inbox address, paste/file codes) are still logged.
 
 ### Theme system
 
@@ -152,6 +161,7 @@ Four themes: `light` → `dark` → `matrix` → `anime`. Set via `data-theme` o
 | `GET /api/net/ptr?ip=` | Reverse DNS via `dns.reverse()` | JSON |
 | `GET /api/net/redirects?url=` | URL Expander: every hop of a redirect chain (3xx, `Refresh:`, meta refresh; JS detected, never followed), each hop SSRF-guarded via `lib/safe-fetch.js`. Handler in `lib/redirects-route.js`. Own limiter `redirectRL` 12/min + a global in-flight cap of 16 (→ 503 `{error:'busy'}`); aborts the trace on client disconnect; `CORS_ORIGINS`, not `publicCors`; URLs never logged | `{input, start, hops:[{n,url,host,ip,status,kind,next,ms,server}], final:{url,status,contentType,title,ip,server}\|null, stop, stopDetail, jsRedirectHint, totalMs}` — `stop` ∈ final/max-hops/loop/blocked/non-web-scheme/timeout/error. 400 `{error}` bad/over-2048-char input, 403 `{error,url}` private input |
 | `GET /ip` (alias `/api/ip`) | Public IP echo (ipify-style, **open CORS** `publicCors`, 60/min) — the caller's source IP only. Short public URL `…/tools-api/ip` (nginx strips `/tools-api/`). Echoes whichever family the connection used; `curl -4`/`-6` to pin one | `text/plain` default; `?format=json` → `{ip,family,ipv4,ipv6}` (only the connected family filled, other `null`); `?format=jsonp&callback=` (same object) |
+| `GET /api/speed/ping`, `GET /api/speed/down?bytes=`, `POST /api/speed/up` | Internet Speed Test. Handlers in `lib/speed-test.js`: random bytes from one pool (64 KiB–32 MiB, default 4 MiB; HEAD not charged), upload counted and discarded (≤ 32 MiB, 413 over it). Every answer `Cache-Control: no-store, no-transform`, never a `Content-Encoding`. Caps: 8 open streams per visitor (429), 32 box-wide (503 `busy`), hourly MiB budgets per visitor and box-wide charged up front (`SPEED_*` env, clamped), 30 s per request. Own nginx location (40m body, gzip and access log off). Nothing logged or stored | ping 204; down `application/octet-stream`; up `{bytes, ms}` |
 | `GET /api/domain/dns?domain=&type=` | DoH proxy — A/AAAA/MX/NS/TXT/CNAME/SOA/CAA | JSON |
 | `GET /api/domain/whois`, `rdap`, `availability` | Domain info | JSON |
 | `GET /api/email/validate?email=` | Syntax + MX + disposable + role-based check | JSON |
@@ -173,11 +183,13 @@ IPv6 addresses are accepted with or without brackets (`[::1]` and `::1`); strip 
 the Upgrade headers the generic `/tools-api/` block lacks). Uses the `ws` package attached to the
 `app.listen` server handle (`attachDropSignaling`). Pure handshake relay: SDP/ICE JSON only — file
 bytes go browser↔browser over WebRTC DataChannels and never touch the server. Peers are grouped by
-public IP (`CF-Connecting-IP` first — behind Cloudflare the socket IP is a CF edge) plus optional
+public IP (`clientIp(req)` — see **Client IP** above; nginx resolves the Cloudflare visitor address) plus optional
 6-digit room codes for cross-network pairing. Server pings every 30 s (Cloudflare idles silent
 WebSockets out at ~100 s). Large incoming files stream to disk via the page-scoped service worker
 `tools/file-drop/sw.js` (virtual `dl/<id>` URLs, ack-based backpressure); no-SW/iOS falls back to
 an in-memory Blob (warn >1 GB).
+
+**WebRTC tools (File Drop, Screen Share `/share-ws`, shared `js/rtc-peer.js`) → read `flowcharts/webrtc-tools.md` first.**
 
 **IP-echo family-pinned subdomains (`ip4.<apex>` / `ip6.<apex>`) — the "both v4+v6" feature.**
 A single hostname can only ever report the address family the connection physically arrived on
@@ -197,40 +209,91 @@ object (the "Both at once" card), where a family with no connectivity reads `nul
 
 **`portcheck` / `portcheckbatch` are a PUBLIC service** (open CORS `*`, not the `CORS_ORIGINS` allowlist that guards every other route) so any external page — e.g. a Grin solo-pool setup page on any domain — can verify its own stratum port. Two safeguards make this safe and must stay in place:
 - **SSRF guard** (`resolvePublicTarget` in `backend/lib/safe-fetch.js`, classifying with `isPublicIp`, the one classifier every outbound route shares; `/api/net/ping` and `/api/net/traceroute` use the same function and hand the child process the resolved IP, never the name): rejects loopback/private/link-local/CGNAT/reserved/IPv4-mapped targets and resolves hostnames to a validated **public** IP *before* connecting, so the endpoint can't be used to probe the server's own internal network or cloud metadata (`169.254.169.254`). DNS-rebinding is defeated by connecting to the resolved IP, not the raw hostname.
-- **Rate limit** `probeRLMiddleware`: 40 req/min per IP (separate from `netRLMiddleware`'s 10/min on ping/resolve/ptr). Raising this is only safe while the SSRF guard is intact.
+- **Rate limit** `probeRLMiddleware`: `PROBE_RATE_PER_MIN` per visitor (code default 600, clamped 10–2000; `deploy.sh` writes 600), separate from `netRLMiddleware`'s 10/min on ping/resolve/ptr. On top of it: a per-DESTINATION cap (`PROBE_TARGET_PER_10MIN`, default 1200 port-probes) and a global socket cap (`PROBE_MAX_SOCKETS`). Raising any of these is only safe while the SSRF guard is intact.
+- **Own address:** every outbound tool refuses the server's own public IPs (`makeSelfAddresses` in `safe-fetch.js`, plus `SELF_IPS` behind 1:1 NAT). The port checker alone can be allowed named ports against it with `PROBE_SELF_PORTS` (e.g. a pool's stratum ports on this same box); empty = refused.
 
 Consumed by the Grin Node Toolkit solo-mining setup page (`web/07_mining_pool_solo/setup-solo-mining.html`, configured via its `data/config.json` → `portcheck_api`) to render live "🟢 reachable / 🔴 unreachable" pills.
 
-### Two-server setup
+### Servers
 
 | Server | Port | Managed by |
 |---|---|---|
 | `backend/office-tools-server.js` | 3001 | systemd `office-tools-api.service` |
-| `yt-server/server.js` | 9000 | systemd `office-tools-cobalt.service` |
+| `backend/admin/server.js` | 127.0.0.1:3002 | systemd `office-tools-admin.service` |
+| `yt-server/server.js` | 127.0.0.1:9000 | systemd `office-tools-cobalt.service` |
 
-nginx proxies `/tools-api/*` → 3001 and `/yt-api/*` → 9000. The `backend/` directory is excluded from the public web root (`rsync --exclude=backend/`).
+nginx proxies `/tools-api/*` → 3001 and `/yt-api/*` → 3001 `/api/yt/*` (snippet
+`/etc/nginx/office-tools/yt-api.conf`); nothing proxies to yt-server. The `backend/` and
+`home-worker/` directories are excluded from the public web root.
 
-**yt-server cookies** — YouTube blocks datacenter IPs, so beyond the PO-token provider
-(`office-tools-pot`) the server usually needs a `cookies.txt` from a burner account. Install
-it with `deploy.sh` → Option 6 → j (validates, installs 600 `www-data`, sets `YTDLP_COOKIES`,
-restarts, probes). `yt-server/.env` holds operator settings and is **never rewritten** by the
-installer — use `env_ensure`, never `cat > .env`, or a re-run silently drops the cookie path.
-`ytcookie-keepalive.sh` (cron, 6-hourly, as `www-data`) rotates the session and writes
-`cookies.status`, which is the only source for `/health`'s `file:ok` / `file:expired`.
+**YouTube downloads** — the backend owns the queue, download codes, worker key, cache and
+settings (`backend/lib/yt-*.js`, `routes/yt-*.js`, schema v8). Two engines behind one job state
+machine: `home` = `home-worker/` on the operator's Windows PC pulls jobs over HTTPS (long-poll
+claim, chunked upload; it never listens) from a residential IP; `vps` = the backend pushes jobs
+to yt-server over loopback with `X-OT-Engine: $YT_ENGINE_SECRET`. Every answer stays under
+Cloudflare's 100 s (long-poll 25 s, chunks ≤ 64 MiB, `complete` answers 202 pending after
+~20 s). The backend's `maxHeight` is the only height cap (it is part of the cache key; yt-server
+caps only if `MAX_QUALITY` is set). Worker test helpers live in `home-worker/fixtures/`, not
+`test/` (a bare `node --test` must pass). No YouTube cookies anywhere — deploy's
+`yt_cookie_cleanup` deletes old leftovers. yt-dlp argv is built only by `yt-server/ytdlp-core.js`
+(the worker loads the same file; the URL is re-checked with `url-guard.js` in backend, yt-server
+and worker). `yt-server/.env` holds operator settings: use `env_ensure`/`env_set_key`, never
+`cat > .env`. Operator steps (install, codes, troubleshooting): README "YouTube downloads";
+API and env: `backend/README.md`.
+
+**YouTube Downloader page** (tabs Download / Get the app / Offline library; detail in README
+Option 6 → h, m, n and `backend/README.md`):
+- Stop server downloads with the switch (Settings, `cli.js yt-download`, Option 6 → n), never
+  Pause/Hidden; off = nginx answers the page's `/yt-api/` paths with 503 `{"status":"error","error":{"code":"server_off"}}` (the worker routes stay open).
+- `check-tools` scans every `tools/<id>/*.js`; the four `yt-*.js` share one `?v=YYYYMMDD`, bumped together.
+
+**yt-dlp stack** — the pip commands live in ONE generated script, `/opt/office-tools/yt-update.sh`
+(written by `install_ytdlp` in `lib/youtube.sh`); deploy runs it and so does
+`/etc/cron.daily/yt-dlp-update`. It installs **nightly** `yt-dlp[default,deno]` — `[default]` brings
+`yt-dlp-ejs` (the scripts that solve YouTube's JS challenges), `[deno]` the runtime they run in —
+then the PO-token plugin, then `pot-update.sh`, which rebuilds the provider only when the plugin
+version differs from `pot-server/.ot-built-version`. Never go back to a bare `pip install yt-dlp`:
+it still runs, with formats missing, and `--no-warnings` hides the only message that says so.
+`jsRuntimeArgs()` in `ytdlp-core.js` adds `--js-runtimes node:<its own binary>` to every call as the
+fallback for a host without Deno (`YTDLP_JS_RUNTIMES` overrides it, `none` drops it). git inside
+`pot-server/` runs as `www-data` (`_pot_git`), the tree's owner.
+
+### Admin & tool states
+
+Operator and security detail (env vars, CLI, gate, bot guard, rollback) is in `backend/README.md`.
+
+- **Code:** `backend/admin/` (own process: `server.js`, `cli.js`, `lib/`, `routes/`); static UI in `admin/` (no build, ES modules, DOM only through `h()`, no inline script/style); state engine in `backend/lib/tool-state*.js`; reviews in `backend/lib/review-*.js` + `backend/routes/reviews-*.js`; widget in `js/reviews*.js`; schema in `backend/db/schema.js`. The public process never loads `backend/admin/`. New admin module = one `admin/routes/<x>.js`, one `admin/js/pages/<x>.js`, a nav entry, a migration.
+- **Tool states** (set in the admin; nginx tests a marker file per non-live tool and asks the backend renderer, so an indexed tool URL is never a 404):
+
+  | State | `/tools/<id>/` | Sitemap, hub, search | Tool API |
+  |---|---|---|---|
+  | `live` | static page | listed | open |
+  | `maintenance` | 503 + `Retry-After` + shell page; needs `until` (max 48 h per stretch; paused after `until` + 1 h) | listed, badge | 503 `tool_maintenance` |
+  | `paused` | 200 shell page | listed, badge | 503 `tool_paused` |
+  | `hidden` | 200 shell + `noindex` | removed | 503 `tool_unavailable` |
+  | `retired` | 301 to another live tool or a hub `#anchor` | removed | 410 `tool_retired` |
+
+  The shell page keeps the tool's own title, description, ld+json and `.tool-about`.
+- **A new tool API needs a row in `backend/lib/tool-state-routes.js`** (route to tool ids; shared-infra routes are listed there too). `npm test` (`router-coverage`) fails until it is added.
+- **Reviews are automatic:** `js/common.js` loads `js/reviews.js` on every `/tools/<id>/` page that has a SoftwareApplication/WebApplication ld+json block. A tool page needs no review markup.
+- Never name `localhost:3001` in a page or script: use `otApiBase()` (`js/common.js`); `check-tools` refuses a literal.
+- Admin JS is ES modules: `node --check` skips them, so check with `node --input-type=module --check < file.js`.
+- Admin CSS classes use the `ota-` prefix. **Never a class, id or file name starting with `ad-`/`ads`/`banner`**: ad blockers' generic rules hide such elements, and `body.ad-body` once blanked the whole admin for an operator running AdBlocker Ultimate.
 
 ### What needs the backend vs. what doesn't
 
-Most tools are 100% browser-local. Backend is only required for: URL Shortener, Pastebin, File Share, Port Checker, Domain Checker, Network Toolkit, URL Expander, and the five email tools (Email Validator, Email Deliverability, DNSBL Checker, Disposable Email Detector, Temp Inbox). The site works without a running backend — those tools just show an error (the Disposable Email Detector degrades to a small client-side blocklist).
+Most tools are 100% browser-local. Backend is only required for: URL Shortener, Pastebin, File Share, Port Checker, Domain Checker, Network Toolkit, URL Expander, Internet Speed Test, and the five email tools (Email Validator, Email Deliverability, DNSBL Checker, Disposable Email Detector, Temp Inbox). The site works without a running backend — those tools just show an error (the Disposable Email Detector degrades to a small client-side blocklist).
 
 ### Adding a new tool checklist
 
 1. Create `tools/<name>/index.html` — copy the header/footer pattern from any existing tool
 2. Add a card to the correct `<section class="category-section">` in `index.html` with `data-keywords` and `data-name` for search
-3. **Register the tool in the `OT_TOOLS` array in `js/common.js`** (`{ name, path, cat, icon, desc }`, plus `isNew: true` for the New-Tools panel). This single registration is what powers the **left sidebar, header search, breadcrumb name, and the auto-injected "Related Tools" section** (`autoRelatedTools()`) — a tool missing from `OT_TOOLS` silently gets none of these. Related tools need no per-page markup: `autoRelatedTools()` injects them at runtime for any registered tool that has a `.page-tags` anchor (only ~8 of 115 tools override with an explicit `id="related-tools"`; the rest rely on auto). The `cat` string (emoji + label) must **exactly match** an existing category's string, or the tool lands in a category of one.
+3. **Register the tool in the `OT_TOOLS` array in `js/common.js`** (`{ name, path, cat, icon, desc }`, plus `isNew: true` for the New-Tools panel; `release: 'draft'` while it is unfinished: a draft has no hub card and no sitemap URL, is hidden from sidebar/search/related tools, and deploy marks it `hidden` so the public never sees it. Release it by removing the field, then doing steps 2 and 4). This single registration is what powers the **left sidebar, header search, breadcrumb name, and the auto-injected "Related Tools" section** (`autoRelatedTools()`) — a tool missing from `OT_TOOLS` silently gets none of these. Related tools need no per-page markup: `autoRelatedTools()` injects them at runtime for any registered tool that has a `.page-tags` anchor (only ~8 of 115 tools override with an explicit `id="related-tools"`; the rest rely on auto). The `cat` string (emoji + label) must **exactly match** an existing category's string, or the tool lands in a category of one.
 4. Add a `<url>` entry to `sitemap.xml` (`https://tools.grin.money/tools/<name>/`, today's date as `lastmod`)
-5. If it needs backend APIs, add routes to `office-tools-server.js` before `// ── Start ──`
-6. Tools must be mobile-responsive, use CSS variables (not hardcoded colors), and include no external analytics or cookies
-7. `node scripts/check-tools.js` passes with **no new findings** — steps 2–4 and rule 6 are what it
+5. If it needs backend APIs, add routes to `office-tools-server.js` before `// ── Start ──` **and a row in `backend/lib/tool-state-routes.js`** (see "Admin & tool states"); the page calls them through `otApiBase()`
+6. Tools must be mobile-responsive, use CSS variables (not hardcoded colors), and add no analytics or cookies of their own (the only analytics is the site-wide GA4 loader in `js/common.js`, disclosed in `pages/privacy.html` — change one, change the other)
+7. Run `node scripts/gen-hub-jsonld.js --write` (rebuilds the hub's `ItemList` from `OT_TOOLS`; `check-tools` and `npm test` fail when it is stale)
+8. `node scripts/check-tools.js` passes with **no new findings** — steps 2–4 and rule 6 are what it
    enforces, and a new tool must not add to the baseline (a favicon `<link>`, SRI on every CDN
    script, and `escHtml` on every interpolation are cheaper on day one than ever again)
 
@@ -257,7 +320,7 @@ function escHtml(s) {
 }
 ```
 
-**`const API`** — tools that call the backend always start their script block with:
+**`const API`** — tools that call the backend start their script block with:
 ```js
-const API = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+const API = otApiBase();   // js/common.js: config value, localhost:3001 only on localhost, else origin + /tools-api
 ```

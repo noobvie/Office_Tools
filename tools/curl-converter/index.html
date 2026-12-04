@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>cURL Converter — curl to JavaScript fetch, Axios, Python, PowerShell | Office Tools</title>
+  <meta name="description" content="Paste a curl command (for example from the browser’s “Copy as cURL”) and get the same request as JavaScript fetch, Axios, Python requests, PowerShell or a raw HTTP request. Runs locally.">
+  <meta name="keywords" content="curl converter, curl to fetch, curl to python, curl to axios, curl to powershell, convert curl command, copy as curl, curl to requests, curl to javascript, curl parser">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="cURL Converter — Office Tools">
+  <meta property="og:description" content="Paste a curl command (for example from the browser’s “Copy as cURL”) and get the same request as JavaScript fetch, Axios, Python requests, PowerShell or a raw HTTP request. Runs locally.">
+  <meta property="og:url" content="https://tools.grin.money/tools/curl-converter/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="cURL Converter — Office Tools">
+  <meta name="twitter:description" content="Paste a curl command (for example from the browser’s “Copy as cURL”) and get the same request as JavaScript fetch, Axios, Python requests, PowerShell or a raw HTTP request. Runs locally.">
+  <link rel="canonical" href="https://tools.grin.money/tools/curl-converter/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"cURL Converter","description":"Paste a curl command (for example from the browser’s “Copy as cURL”) and get the same request as JavaScript fetch, Axios, Python requests, PowerShell or a raw HTTP request. Runs locally.","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/curl-converter/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .ta { width: 100%; box-sizing: border-box; min-height: 140px; resize: vertical; font-family: 'Courier New', monospace; font-size: .86rem; line-height: 1.55; background: var(--bg-secondary); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem; outline: none; }
+    .ta:focus { border-color: var(--primary); }
+    .out { min-height: 220px; white-space: pre; overflow-x: auto; }
+    .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin: .8rem 0 .35rem; }
+    .err { color: var(--danger); font-size: .86rem; min-height: 1.2em; margin-top: .4rem; }
+    .warn { color: var(--warning); font-size: .84rem; margin-top: .3rem; }
+    .summary { font-size: .85rem; color: var(--text-muted); margin-top: .4rem; }
+    #langTabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #langTabs .tab-btn { white-space: nowrap; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">cURL Converter</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>🌀 cURL Converter</h1>
+    <p>Paste a curl command — get the same request as fetch, Axios, Python, PowerShell or raw HTTP.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p>Browser DevTools, API docs and Postman all speak <strong>curl</strong>. This converter reads the command (including the long one that <em>Copy as cURL</em> produces in Chrome, Edge or Firefox) and rewrites it as <strong>JavaScript fetch</strong>, <strong>Axios</strong>, <strong>Python requests</strong>, <strong>PowerShell</strong> <code>Invoke-WebRequest</code>, or a raw HTTP request you can read line by line.</p>
+    <p>Supported: method, headers, <code>-d</code>/<code>--data-*</code>/<code>--json</code> bodies, <code>-F</code> multipart forms, <code>-u</code> basic auth, cookies, <code>-G</code>, user agent, referer, <code>-L</code>, <code>-k</code> and line continuations for bash (<code>\</code>), cmd (<code>^</code>) and PowerShell (<code>`</code>). Nothing is sent anywhere: the command is parsed in your browser. Watch out for tokens and cookies before you share the output.</p>
+  </section>
+
+<div class="card">
+    <label class="field-label" for="inTa">curl command</label>
+    <textarea id="inTa" class="ta" spellcheck="false">curl 'https://api.example.com/v1/items?limit=10' \
+  -X POST \
+  -H 'Authorization: Bearer TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Widget","qty":3}'</textarea>
+    <div class="err" id="err"></div>
+    <div class="summary" id="summary"></div>
+  </div>
+  <div class="card">
+    <div class="tabs" id="langTabs">
+      <button class="tab-btn active" data-lang="fetch">fetch</button>
+      <button class="tab-btn" data-lang="axios">Axios</button>
+      <button class="tab-btn" data-lang="python">Python requests</button>
+      <button class="tab-btn" data-lang="powershell">PowerShell</button>
+      <button class="tab-btn" data-lang="http">Raw HTTP</button>
+    </div>
+    <textarea id="outTa" class="ta out" readonly spellcheck="false"></textarea>
+    <div class="warn" id="warn"></div>
+    <div class="mt-2"><button class="btn btn-primary" id="copyBtn">📋 Copy code</button></div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">curl converter</span>
+    <span class="page-tag">curl to fetch</span>
+    <span class="page-tag">curl to python</span>
+    <span class="page-tag">copy as curl</span>
+    <span class="page-tag">curl to powershell</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+function shellSplit(cmd) {
+  // Join continuations: bash "\<newline>", cmd "^<newline>", PowerShell "`<newline>"
+  let s = String(cmd).replace(/[\\^`]\r?\n/g, ' ').replace(/\r?\n/g, ' ');
+  // cmd.exe form (Chrome/Edge "Copy as cURL (cmd)"): ^ escapes the next character for cmd, and curl then
+  // sees plain double-quoted arguments; single quotes are ordinary characters there.
+  const cmdMode = /\^"/.test(s);
+  if (cmdMode) s = s.replace(/\^(.)/g, '$1');
+  const out = []; let cur = '', has = false, i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === "'" && !cmdMode) { const j = s.indexOf("'", i + 1); if (j < 0) throw new Error('Unclosed single quote'); cur += s.slice(i + 1, j); has = true; i = j + 1; continue; }
+    if (c === '$' && s[i + 1] === "'") {   // bash ANSI-C quoting $'...'
+      i += 2; has = true;
+      while (i < s.length && s[i] !== "'") {
+        if (s[i] === '\\' && i + 1 < s.length) {
+          const n = s[i + 1]; const m = { n: '\n', t: '\t', r: '\r', "'": "'", '"': '"', '\\': '\\' };
+          if (n === 'x' && /^[0-9a-fA-F]{2}$/.test(s.substr(i + 2, 2))) { cur += String.fromCharCode(parseInt(s.substr(i + 2, 2), 16)); i += 4; continue; }
+          if (n === 'u' && /^[0-9a-fA-F]{4}$/.test(s.substr(i + 2, 4))) { cur += String.fromCharCode(parseInt(s.substr(i + 2, 4), 16)); i += 6; continue; }
+          cur += n in m ? m[n] : '\\' + n; i += 2; continue;
+        }
+        cur += s[i++];
+      }
+      if (i >= s.length) throw new Error('Unclosed $\'…\' quote');
+      i++; continue;
+    }
+    if (c === '"') {
+      i++; has = true;
+      while (i < s.length && s[i] !== '"') {
+        if (s[i] === '\\' && '"\\$`'.includes(s[i + 1])) { cur += s[i + 1]; i += 2; continue; }
+        cur += s[i++];
+      }
+      if (i >= s.length) throw new Error('Unclosed double quote');
+      i++; continue;
+    }
+    if (c === '\\' && i + 1 < s.length && !cmdMode) { cur += s[i + 1]; has = true; i += 2; continue; }
+    if (/\s/.test(c)) { if (has) { out.push(cur); cur = ''; has = false; } i++; continue; }
+    cur += c; has = true; i++;
+  }
+  if (has) out.push(cur);
+  return out;
+}
+const NO_ARG = new Set(['-L', '--location', '-k', '--insecure', '--compressed', '-s', '--silent', '-S', '--show-error', '-v', '--verbose', '-i', '--include', '-G', '--get', '-I', '--head', '-f', '--fail', '-N', '--no-buffer', '-#', '--progress-bar', '--http1.1', '--http2', '-g', '--globoff']);
+const VALUE_SHORT = new Set(['-X', '-H', '-d', '-u', '-A', '-e', '-b', '-F', '-o', '-m', '-w', '-x', '-c']);
+function parseCurl(cmd) {
+  const t = shellSplit(cmd.trim());
+  if (!t.length || !/^curl(\.exe)?$/i.test(t[0])) throw new Error('The command must start with curl');
+  const r = { method: null, url: null, headers: [], data: [], form: [], user: null, flags: new Set(), ignored: [] };
+  const next = (i, name) => { if (i + 1 >= t.length) throw new Error(name + ' needs a value'); return t[i + 1]; };
+  for (let i = 1; i < t.length; i++) {
+    let a = t[i], v = null;
+    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
+    if (eq > 0 && !NO_ARG.has(a.slice(0, eq))) { v = a.slice(eq + 1); a = a.slice(0, eq); }
+    // Short-option group: "-sSL" (flags only), "-XPOST" / "-H'X: y'" (value attached), "-sXPUT" (flags, then a
+    // value-taking letter whose value is the rest of the token or, if nothing is left, the next argument).
+    if (/^-[a-zA-Z#]./.test(a) && !a.startsWith('--')) {
+      let j = 1, split = null;
+      while (j < a.length && NO_ARG.has('-' + a[j])) j++;
+      if (j === a.length) { [...a.slice(1)].forEach(ch => r.flags.add('-' + ch)); continue; }
+      if (VALUE_SHORT.has('-' + a[j])) {
+        [...a.slice(1, j)].forEach(ch => r.flags.add('-' + ch));
+        split = ['-' + a[j], a.slice(j + 1) || null];
+      }
+      if (split) { a = split[0]; v = split[1]; }
+    }
+    const take = () => { if (v !== null) return v; const x = next(i, a); i++; return x; };
+    switch (a) {
+      case '-X': case '--request': r.method = take().toUpperCase(); break;
+      case '-H': case '--header': { const h = take(); const k = h.indexOf(':'); if (k > 0) r.headers.push([h.slice(0, k).trim(), h.slice(k + 1).trim()]); break; }
+      case '-d': case '--data': case '--data-ascii': case '--data-binary': case '--data-raw': r.data.push({ kind: 'raw', v: take() }); break;
+      case '--data-urlencode': r.data.push({ kind: 'urlencode', v: take() }); break;
+      case '--json': r.data.push({ kind: 'raw', v: take() }); r.json = true; break;
+      case '-F': case '--form': case '--form-string': r.form.push(take()); break;
+      case '-u': case '--user': r.user = take(); break;
+      case '-A': case '--user-agent': r.headers.push(['User-Agent', take()]); break;
+      case '-e': case '--referer': r.headers.push(['Referer', take()]); break;
+      case '-b': case '--cookie': r.headers.push(['Cookie', take()]); break;
+      case '--url': r.url = take(); break;
+      case '-o': case '--output': case '-m': case '--max-time': case '--connect-timeout': case '-w': case '--write-out': case '-x': case '--proxy': case '--retry': case '-c': case '--cookie-jar':
+        r.ignored.push(a + ' ' + take()); break;
+      default:
+        if (NO_ARG.has(a)) { r.flags.add(a); break; }
+        if (a.startsWith('-')) { r.ignored.push(a); break; }
+        if (!r.url) r.url = a; else r.ignored.push(a);
+    }
+  }
+  if (!r.url) throw new Error('No URL found');
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(r.url)) r.url = 'http://' + r.url;
+  const hasH = name => r.headers.some(([k]) => k.toLowerCase() === name);
+  if (r.json) {
+    if (!hasH('content-type')) r.headers.push(['Content-Type', 'application/json']);
+    if (!hasH('accept')) r.headers.push(['Accept', 'application/json']);
+  }
+  let body = null;
+  if (r.data.length) {
+    body = r.data.map(d => {
+      if (d.kind !== 'urlencode') return d.v;
+      const k = d.v.indexOf('=');
+      return k < 0 ? encodeURIComponent(d.v) : d.v.slice(0, k + 1) + encodeURIComponent(d.v.slice(k + 1));
+    }).join('&');
+  }
+  const get = r.flags.has('-G') || r.flags.has('--get');
+  if (get && body !== null) { r.url += (r.url.includes('?') ? '&' : '?') + body; body = null; }
+  if (body !== null && !hasH('content-type') && !r.form.length) r.headers.push(['Content-Type', 'application/x-www-form-urlencoded']);
+  const head = r.flags.has('-I') || r.flags.has('--head');
+  r.method = r.method || (head ? 'HEAD' : (body !== null || r.form.length) ? 'POST' : 'GET');
+  r.body = body;
+  r.form = r.form.map(f => { const k = f.indexOf('='); const name = f.slice(0, k), val = f.slice(k + 1);
+    return val.startsWith('@') ? { name, file: val.slice(1).split(';')[0] } : { name, value: val.replace(/^<|;type=.*$/g, '') }; });
+  if (r.user !== null) { const k = r.user.indexOf(':'); r.auth = k < 0 ? [r.user, ''] : [r.user.slice(0, k), r.user.slice(k + 1)]; }
+  r.follow = r.flags.has('-L') || r.flags.has('--location');
+  r.insecure = r.flags.has('-k') || r.flags.has('--insecure');
+  return r;
+}
+const jsStr = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r') + "'";
+const pyStr = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r') + "'";
+const psStr = s => "'" + String(s).replace(/'/g, "''") + "'";
+function jsonBody(r) {
+  const ct = (r.headers.find(([k]) => k.toLowerCase() === 'content-type') || [, ''])[1];
+  if (r.body === null || !/json/i.test(ct)) return null;
+  try { return JSON.parse(r.body); } catch (e) { return null; }
+}
+function toFetch(r) {
+  const L = [];
+  const headers = r.headers.slice();
+  if (r.auth) headers.push(['Authorization', '__BASIC__']);
+  if (r.form.length) {
+    L.push('const form = new FormData();');
+    r.form.forEach(f => L.push(f.file ? 'form.append(' + jsStr(f.name) + ', fileInput.files[0]); // was @' + f.file : 'form.append(' + jsStr(f.name) + ', ' + jsStr(f.value) + ');'));
+    L.push('');
+  }
+  L.push('const res = await fetch(' + jsStr(r.url) + ', {');
+  L.push('  method: ' + jsStr(r.method) + ',');
+  const hs = headers.filter(([k]) => !(r.form.length && k.toLowerCase() === 'content-type'));
+  if (hs.length) {
+    L.push('  headers: {');
+    hs.forEach(([k, v]) => L.push('    ' + jsStr(k) + ': ' + (v === '__BASIC__' ? "'Basic ' + btoa(" + jsStr(r.auth.join(':')) + ')' : jsStr(v)) + ','));
+    L.push('  },');
+  }
+  const j = jsonBody(r);
+  if (r.form.length) L.push('  body: form,');
+  else if (j !== null) L.push('  body: JSON.stringify(' + JSON.stringify(j, null, 2).replace(/\n/g, '\n  ') + '),');
+  else if (r.body !== null) L.push('  body: ' + jsStr(r.body) + ',');
+  if (!r.follow) L.push("  redirect: 'manual', // curl does not follow redirects without -L");
+  L.push('});');
+  L.push(r.method === 'HEAD' ? 'const headers = Object.fromEntries(res.headers);' : 'const data = await res.text();  // or res.json()');
+  return L.join('\n');
+}
+function toAxios(r) {
+  const L = ["import axios from 'axios';", ''];
+  if (r.form.length) {
+    L.push('const form = new FormData();');
+    r.form.forEach(f => L.push(f.file ? 'form.append(' + jsStr(f.name) + ', fileInput.files[0]); // was @' + f.file : 'form.append(' + jsStr(f.name) + ', ' + jsStr(f.value) + ');'));
+    L.push('');
+  }
+  L.push('const res = await axios({');
+  L.push('  method: ' + jsStr(r.method.toLowerCase()) + ',');
+  L.push('  url: ' + jsStr(r.url) + ',');
+  const hs = r.headers.filter(([k]) => !(r.form.length && k.toLowerCase() === 'content-type'));
+  if (hs.length) { L.push('  headers: {'); hs.forEach(([k, v]) => L.push('    ' + jsStr(k) + ': ' + jsStr(v) + ',')); L.push('  },'); }
+  if (r.auth) L.push('  auth: { username: ' + jsStr(r.auth[0]) + ', password: ' + jsStr(r.auth[1]) + ' },');
+  const j = jsonBody(r);
+  if (r.form.length) L.push('  data: form,');
+  else if (j !== null) L.push('  data: ' + JSON.stringify(j, null, 2).replace(/\n/g, '\n  ') + ',');
+  else if (r.body !== null) L.push('  data: ' + jsStr(r.body) + ',');
+  if (!r.follow) L.push('  maxRedirects: 0,');
+  L.push('});');
+  L.push('const { status, data } = res;');
+  return L.join('\n');
+}
+function pyVal(v, ind) {
+  if (v === null) return 'None';
+  if (v === true) return 'True'; if (v === false) return 'False';
+  if (typeof v === 'number') return String(v);
+  if (typeof v === 'string') return pyStr(v);
+  const pad = '    '.repeat(ind + 1), end = '    '.repeat(ind);
+  if (Array.isArray(v)) return v.length ? '[\n' + v.map(x => pad + pyVal(x, ind + 1)).join(',\n') + ',\n' + end + ']' : '[]';
+  const ks = Object.keys(v);
+  return ks.length ? '{\n' + ks.map(k => pad + pyStr(k) + ': ' + pyVal(v[k], ind + 1)).join(',\n') + ',\n' + end + '}' : '{}';
+}
+function toPython(r) {
+  const L = ['import requests', ''];
+  const hs = r.headers.filter(([k]) => !(r.form.length && k.toLowerCase() === 'content-type'));
+  const j = jsonBody(r);
+  const hs2 = j !== null ? hs.filter(([k]) => k.toLowerCase() !== 'content-type') : hs;
+  if (hs2.length) { L.push('headers = {'); hs2.forEach(([k, v]) => L.push('    ' + pyStr(k) + ': ' + pyStr(v) + ',')); L.push('}', ''); }
+  const args = [pyStr(r.url)];
+  if (hs2.length) args.push('headers=headers');
+  if (r.form.length) {
+    const files = r.form.filter(f => f.file), fields = r.form.filter(f => !f.file);
+    if (fields.length) { L.push('data = {'); fields.forEach(f => L.push('    ' + pyStr(f.name) + ': ' + pyStr(f.value) + ',')); L.push('}'); args.push('data=data'); }
+    if (files.length) { L.push('files = {'); files.forEach(f => L.push('    ' + pyStr(f.name) + ': open(' + pyStr(f.file) + ", 'rb'),")); L.push('}'); args.push('files=files'); }
+    L.push('');
+  } else if (j !== null) { L.push('json_data = ' + pyVal(j, 0), ''); args.push('json=json_data'); }
+  else if (r.body !== null) { L.push('data = ' + pyStr(r.body), ''); args.push('data=data'); }
+  if (r.auth) args.push('auth=(' + pyStr(r.auth[0]) + ', ' + pyStr(r.auth[1]) + ')');
+  if (r.insecure) args.push('verify=False');
+  if (!r.follow && r.method !== 'HEAD') args.push('allow_redirects=False');
+  L.push('response = requests.' + (['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].includes(r.method) ? r.method.toLowerCase() + '(' : 'request(' + pyStr(r.method) + ', ') + args.join(', ') + ')');
+  L.push('print(response.status_code)', 'print(response.text)');
+  return L.join('\n');
+}
+function toPowerShell(r) {
+  const L = [];
+  const hs = r.headers.filter(([k]) => !['content-type', 'user-agent'].includes(k.toLowerCase()));
+  const ct = (r.headers.find(([k]) => k.toLowerCase() === 'content-type') || [, null])[1];
+  const ua = (r.headers.find(([k]) => k.toLowerCase() === 'user-agent') || [, null])[1];
+  if (r.auth) hs.push(['Authorization', '__BASIC__']);
+  if (hs.length) {
+    L.push('$headers = @{');
+    hs.forEach(([k, v]) => L.push('    ' + psStr(k) + ' = ' + (v === '__BASIC__' ? '"Basic " + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(' + psStr(r.auth.join(':')) + '))' : psStr(v))));
+    L.push('}');
+  }
+  const p = ['-Uri ' + psStr(r.url), '-Method ' + r.method];
+  if (hs.length) p.push('-Headers $headers');
+  if (ua) p.push('-UserAgent ' + psStr(ua));
+  if (r.form.length) {
+    L.push('$form = @{'); r.form.forEach(f => L.push('    ' + psStr(f.name) + ' = ' + (f.file ? 'Get-Item ' + psStr(f.file) : psStr(f.value)))); L.push('}');
+    p.push('-Form $form   # -Form needs PowerShell 7+');
+  } else if (r.body !== null) {
+    L.push('$body = ' + psStr(r.body));
+    p.push('-Body $body');
+    if (ct) p.push('-ContentType ' + psStr(ct));
+  }
+  if (r.insecure) p.push('-SkipCertificateCheck   # PowerShell 7+');
+  if (!r.follow) p.push('-MaximumRedirection 0');
+  L.push('$response = Invoke-WebRequest ' + p.join(' `\n    '));
+  L.push('$response.StatusCode', '$response.Content');
+  return L.join('\n');
+}
+function toHttp(r) {
+  const u = new URL(r.url);
+  const L = [r.method + ' ' + (u.pathname || '/') + u.search + ' HTTP/1.1', 'Host: ' + u.host];
+  r.headers.forEach(([k, v]) => L.push(k + ': ' + v));
+  if (r.auth) L.push('Authorization: Basic ' + btoa(unescape(encodeURIComponent(r.auth.join(':')))));
+  if (r.form.length) {
+    const b = '----OfficeToolsBoundary';
+    L[L.findIndex(x => /^content-type:/i.test(x))] = undefined;
+    L.push('Content-Type: multipart/form-data; boundary=' + b, '');
+    r.form.forEach(f => { L.push('--' + b, 'Content-Disposition: form-data; name="' + f.name + '"' + (f.file ? '; filename="' + f.file + '"' : ''), '', f.file ? '<contents of ' + f.file + '>' : f.value); });
+    L.push('--' + b + '--');
+  } else if (r.body !== null) {
+    L.push('Content-Length: ' + new TextEncoder().encode(r.body).length, '', r.body);
+  }
+  return L.filter(x => x !== undefined).join('\n');
+}
+const CURL_GEN = { fetch: toFetch, axios: toAxios, python: toPython, powershell: toPowerShell, http: toHttp };
+
+const $ = id => document.getElementById(id);
+let lang = 'fetch';
+function run() {
+  $('err').textContent = ''; $('warn').textContent = '';
+  try {
+    const r = parseCurl($('inTa').value);
+    $('outTa').value = CURL_GEN[lang](r);
+    $('summary').textContent = r.method + ' ' + r.url + ' · ' + r.headers.length + ' header(s)' + (r.body !== null ? ' · body ' + r.body.length + ' chars' : '') + (r.form.length ? ' · ' + r.form.length + ' form field(s)' : '');
+    const w = [];
+    if (r.ignored.length) w.push('Ignored: ' + r.ignored.join(', '));
+    if (r.insecure && (lang === 'fetch' || lang === 'axios')) w.push('-k (skip TLS checks) has no fetch/Axios-in-browser equivalent.');
+    if (r.headers.some(([k]) => /^(authorization|cookie|x-api-key)$/i.test(k)) || r.auth) w.push('⚠ Contains credentials — remove them before sharing this code.');
+    $('warn').textContent = w.join('  ');
+  } catch (e) { $('outTa').value = ''; $('summary').textContent = ''; $('err').textContent = e.message; }
+}
+$('langTabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-lang]'); if (!b) return;
+  document.querySelectorAll('#langTabs .tab-btn').forEach(x => x.classList.toggle('active', x === b));
+  lang = b.dataset.lang; run();
+});
+$('inTa').addEventListener('input', run);
+$('copyBtn').addEventListener('click', () => copyText($('outTa').value, $('copyBtn')));
+run();
+</script>
+</body>
+</html>

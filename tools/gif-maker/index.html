@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>GIF Maker — Make an Animated GIF from Images Online | Office Tools</title>
+  <meta name="description" content="Turn photos, screenshots or slides into an animated GIF: reorder frames, set speed, size, loop and colour count, with optional dithering and a live preview. Encoded in your browser — nothing is uploaded.">
+  <meta name="keywords" content="gif maker, make gif from images, animated gif creator, images to gif, photo to gif, png to gif, jpg to gif, slideshow gif, gif animation maker, create gif online">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="GIF Maker — Office Tools">
+  <meta property="og:description" content="Turn photos, screenshots or slides into an animated GIF: reorder frames, set speed, size, loop and colour count, with optional dithering and a live preview. Encoded in your browser — nothing is uploaded.">
+  <meta property="og:url" content="https://tools.grin.money/tools/gif-maker/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="GIF Maker — Office Tools">
+  <meta name="twitter:description" content="Turn photos, screenshots or slides into an animated GIF: reorder frames, set speed, size, loop and colour count, with optional dithering and a live preview. Encoded in your browser — nothing is uploaded.">
+  <link rel="canonical" href="https://tools.grin.money/tools/gif-maker/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"GIF Maker","description":"Turn photos, screenshots or slides into an animated GIF: reorder frames, set speed, size, loop and colour count, with optional dithering and a live preview. Encoded in your browser — nothing is uploaded.","applicationCategory":"MultimediaApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/gif-maker/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.4rem 1rem; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .15s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
+    .drop-zone input[type=file] { display: none; }
+    .frames { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+    .frame { position: relative; width: 104px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); padding: .25rem; cursor: grab; }
+    .frame.dragging { opacity: .4; }
+    .frame.over { border-color: var(--primary); }
+    .frame img { width: 100%; height: 72px; object-fit: contain; display: block; pointer-events: none; }
+    .frame .num { font-size: .72rem; color: var(--text-muted); text-align: center; }
+    .frame .del { position: absolute; top: 2px; right: 2px; border: none; background: var(--danger-dim); color: var(--danger); border-radius: 50%; width: 28px; height: 28px; cursor: pointer; font-size: .8rem; line-height: 1; }
+    .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .6rem 1rem; }
+    .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: .3rem; }
+    .chk { display: inline-flex; gap: .4rem; align-items: center; font-size: .87rem; cursor: pointer; margin-top: 1.4rem; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+    @media (max-width: 760px) { .row2 { grid-template-columns: 1fr; } }
+    .stage { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: .5rem; text-align: center; min-height: 140px; }
+    .stage canvas, .stage img { max-width: 100%; height: auto; }
+    .status { font-size: .86rem; color: var(--text-muted); margin-top: .5rem; min-height: 1.2em; }
+    .bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-top: .5rem; }
+    .bar > div { height: 100%; width: 0; background: var(--primary); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">GIF Maker</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>🎞️ GIF Maker</h1>
+    <p>Turn a set of images into an animated GIF — in your browser.</p>
+  </div>
+
+  <section class="tool-about">
+    <h2>About this tool</h2>
+<p>Make a quick <strong>animated GIF</strong> from photos, screenshots, chart snapshots or slides. Add images, drag them into order, choose the <strong>frame delay</strong>, <strong>output width</strong>, how frames fit (crop to fill or letterbox), the <strong>loop</strong> count and the number of colours. Check the live preview, then encode and download.</p>
+    <p>GIFs are limited to 256 colours. <strong>Dithering</strong> blends colours for smoother photos, while turning it off keeps screenshots and flat graphics sharp and makes files smaller. Fewer colours and a smaller width give smaller files. To make a GIF from a video clip, use the <a href="../video-converter/index.html">Video Converter</a>. The GIF is encoded entirely in your browser.</p>
+  </section>
+
+<div class="card">
+    <label class="drop-zone" id="zone">
+      <input type="file" id="fIn" accept="image/*,.heic,.heif" multiple>
+      <div class="dz-prompt">🖼️ Drop images here or click to add (JPG, PNG, WebP, HEIC…) — drag thumbnails to reorder</div>
+    </label>
+    <div class="frames" id="frames"></div>
+  </div>
+  <div class="card">
+    <div class="opts">
+      <div><label class="field-label" for="delay">Frame delay (ms)</label><input id="delay" type="number" class="form-input" value="500" min="20" max="10000" step="10"></div>
+      <div><label class="field-label" for="width">Width (px)</label><input id="width" type="number" class="form-input" value="480" min="16" max="1600"></div>
+      <div><label class="field-label" for="ratio">Shape</label>
+        <select id="ratio" class="form-input"><option value="first">Like the first image</option><option value="1">Square 1:1</option><option value="1.7778">16:9</option><option value="1.3333">4:3</option><option value="0.5625">9:16</option></select></div>
+      <div><label class="field-label" for="fit">Fit</label>
+        <select id="fit" class="form-input"><option value="contain">Fit whole image (letterbox)</option><option value="cover">Fill and crop</option></select></div>
+      <div><label class="field-label" for="bg">Background</label><input id="bg" type="color" class="form-input" value="#ffffff" style="height:2.3rem;padding:.15rem"></div>
+      <div><label class="field-label" for="loop">Loop</label>
+        <select id="loop" class="form-input"><option value="0">Forever</option><option value="1">Play once</option><option value="2">2 times</option><option value="3">3 times</option></select></div>
+      <div><label class="field-label" for="colors">Colours</label>
+        <select id="colors" class="form-input"><option>256</option><option>128</option><option>64</option><option>32</option><option>16</option></select></div>
+      <div><label class="chk"><input type="checkbox" id="dither"> Dithering (smoother photos)</label></div>
+    </div>
+  </div>
+  <div class="row2">
+    <div class="card" style="margin:0">
+      <div class="field-label">Preview</div>
+      <div class="stage"><canvas id="prev" width="1" height="1"></canvas></div>
+      <div class="status" id="prevInfo"></div>
+    </div>
+    <div class="card" style="margin:0">
+      <div class="field-label">Result</div>
+      <div class="stage" id="result"><span class="status">Your GIF will appear here.</span></div>
+      <div class="bar"><div id="barFill"></div></div>
+      <div class="status" id="status"></div>
+      <div class="mt-2" style="display:flex;gap:.6rem;flex-wrap:wrap">
+        <button class="btn btn-primary" id="makeBtn">🎞️ Make GIF</button>
+        <a class="btn" id="dlBtn" hidden download="animation.gif">⬇ Download</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-tags">
+    <span class="page-tag">gif maker</span>
+    <span class="page-tag">images to gif</span>
+    <span class="page-tag">animated gif</span>
+    <span class="page-tag">gif creator</span>
+    <span class="page-tag">slideshow gif</span>
+  </div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script>
+'use strict';
+// Median-cut palette from RGB samples. samples: Uint8Array/Array [r,g,b,r,g,b…]. Returns flat [r,g,b…], ≤ maxColors entries.
+function medianCut(samples, maxColors) {
+  const n = samples.length / 3;
+  if (!n) return [0, 0, 0];
+  const idx = new Uint32Array(n); for (let i = 0; i < n; i++) idx[i] = i;
+  const boxes = [{ lo: 0, hi: n }];
+  const range = b => {
+    let mn = [255, 255, 255], mx = [0, 0, 0];
+    for (let i = b.lo; i < b.hi; i++) for (let c = 0; c < 3; c++) { const v = samples[idx[i] * 3 + c]; if (v < mn[c]) mn[c] = v; if (v > mx[c]) mx[c] = v; }
+    const r = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]];
+    const ch = r[0] >= r[1] && r[0] >= r[2] ? 0 : r[1] >= r[2] ? 1 : 2;
+    return { ch, span: r[ch] };
+  };
+  while (boxes.length < maxColors) {
+    let best = -1, bestScore = 0, bestInfo = null;
+    for (let k = 0; k < boxes.length; k++) {
+      const b = boxes[k]; if (b.hi - b.lo < 2) continue;
+      const info = b.info || (b.info = range(b));
+      const score = info.span * Math.sqrt(b.hi - b.lo);
+      if (score > bestScore) { bestScore = score; best = k; bestInfo = info; }
+    }
+    if (best < 0 || bestInfo.span === 0) break;
+    const b = boxes[best], ch = bestInfo.ch;
+    const part = Array.from(idx.subarray(b.lo, b.hi)).sort((x, y) => samples[x * 3 + ch] - samples[y * 3 + ch]);
+    idx.set(part, b.lo);
+    const mid = b.lo + (part.length >> 1);
+    boxes.splice(best, 1, { lo: b.lo, hi: mid }, { lo: mid, hi: b.hi });
+  }
+  const pal = [];
+  for (const b of boxes) {
+    let r = 0, g = 0, bl = 0; const cnt = b.hi - b.lo;
+    for (let i = b.lo; i < b.hi; i++) { const p = idx[i] * 3; r += samples[p]; g += samples[p + 1]; bl += samples[p + 2]; }
+    pal.push(Math.round(r / cnt), Math.round(g / cnt), Math.round(bl / cnt));
+  }
+  return pal;
+}
+function sampleFrames(frames, cap) {
+  const total = frames.reduce((a, f) => a + f.length / 4, 0);
+  const step = Math.max(1, Math.floor(total / cap));
+  const out = [];
+  let k = 0;
+  for (const f of frames) for (let i = 0; i < f.length; i += 4, k++) if (k % step === 0) out.push(f[i], f[i + 1], f[i + 2]);
+  return Uint8Array.from(out);
+}
+function makeNearest(pal) {
+  const n = pal.length / 3, cache = new Map();
+  return (r, g, b) => {
+    const key = (r << 16) | (g << 8) | b;
+    let v = cache.get(key);
+    if (v !== undefined) return v;
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < n; i++) {
+      const dr = r - pal[i * 3], dg = g - pal[i * 3 + 1], db = b - pal[i * 3 + 2];
+      const d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+      if (d < bd) { bd = d; best = i; if (d === 0) break; }
+    }
+    if (cache.size < 300000) cache.set(key, best);
+    return best;
+  };
+}
+function mapFrame(rgba, w, h, pal, dither, nearest) {
+  const out = new Uint8Array(w * h);
+  if (!dither) {
+    for (let i = 0, p = 0; p < out.length; i += 4, p++) out[p] = nearest(rgba[i], rgba[i + 1], rgba[i + 2]);
+    return out;
+  }
+  const err = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x, i = p * 4, e = p * 3;
+    const r = Math.max(0, Math.min(255, Math.round(rgba[i] + err[e]))), g = Math.max(0, Math.min(255, Math.round(rgba[i + 1] + err[e + 1]))), b = Math.max(0, Math.min(255, Math.round(rgba[i + 2] + err[e + 2])));
+    const c = nearest(r, g, b); out[p] = c;
+    const er = r - pal[c * 3], eg = g - pal[c * 3 + 1], eb = b - pal[c * 3 + 2];
+    const spread = (dx, dy, f) => { const xx = x + dx, yy = y + dy; if (xx < 0 || xx >= w || yy >= h) return; const q = (yy * w + xx) * 3; err[q] += er * f; err[q + 1] += eg * f; err[q + 2] += eb * f; };
+    spread(1, 0, 7 / 16); spread(-1, 1, 3 / 16); spread(0, 1, 5 / 16); spread(1, 1, 1 / 16);
+  }
+  return out;
+}
+// GIF LZW (variable code size, clear when the 4096-entry table fills).
+function lzwEncode(pixels, minCodeSize) {
+  const clear = 1 << minCodeSize, eoi = clear + 1;
+  let codeSize = minCodeSize + 1, next = eoi + 1, dict = new Map();
+  const out = []; let cur = 0, bits = 0;
+  const emit = c => { cur |= c << bits; bits += codeSize; while (bits >= 8) { out.push(cur & 255); cur >>>= 8; bits -= 8; } };
+  emit(clear);
+  let prefix = pixels[0];
+  for (let i = 1; i < pixels.length; i++) {
+    const k = pixels[i], key = prefix * 256 + k;
+    const v = dict.get(key);
+    if (v !== undefined) { prefix = v; continue; }
+    emit(prefix);
+    if (next === 4096) { emit(clear); dict = new Map(); codeSize = minCodeSize + 1; next = eoi + 1; }
+    else { if (next >= (1 << codeSize)) codeSize++; dict.set(key, next++); }
+    prefix = k;
+  }
+  emit(prefix); emit(eoi);
+  if (bits > 0) out.push(cur & 255);
+  return out;
+}
+// frames: [{ indices: Uint8Array, delayMs }]; palette: flat RGB (padded to 256 entries); loop: 0 = forever, n = play n times.
+function encodeGif(w, h, palette, frames, loop) {
+  const bytes = [];
+  const u16 = v => { bytes.push(v & 255, (v >> 8) & 255); };
+  const str = s => { for (const ch of s) bytes.push(ch.charCodeAt(0)); };
+  str('GIF89a'); u16(w); u16(h);
+  bytes.push(0xF7, 0, 0);   // global colour table, 8 bits/channel, 256 entries
+  const pal = palette.slice(0, 768); while (pal.length < 768) pal.push(0);
+  bytes.push(...pal);
+  if (loop !== 1) { bytes.push(0x21, 0xFF, 11); str('NETSCAPE2.0'); bytes.push(3, 1); u16(loop === 0 ? 0 : loop - 1); bytes.push(0); }
+  for (const f of frames) {
+    bytes.push(0x21, 0xF9, 4, 0x04); u16(Math.max(2, Math.round(f.delayMs / 10))); bytes.push(0, 0);   // disposal 1 (keep)
+    bytes.push(0x2C); u16(0); u16(0); u16(w); u16(h); bytes.push(0);
+    bytes.push(8);
+    const data = lzwEncode(f.indices, 8);
+    for (let i = 0; i < data.length; i += 255) { const chunk = data.slice(i, i + 255); bytes.push(chunk.length); for (const b of chunk) bytes.push(b); }
+    bytes.push(0);
+  }
+  bytes.push(0x3B);
+  return Uint8Array.from(bytes);
+}
+
+const $ = id => document.getElementById(id);
+const MAX_TOTAL_PIXELS = 60e6;   // frames × width × height; ~60 frames at 1000×1000
+let items = [];   // { url, bmp, name }
+let prevTimer = null, prevIdx = 0, composed = [];
+
+function renderFrames() {
+  $('frames').innerHTML = items.map((it, i) => '<div class="frame" draggable="true" data-i="' + i + '"><button class="del" data-del="' + i + '" title="Remove">✕</button><img src="' + escHtml(it.url) + '" alt=""><div class="num">' + (i + 1) + '</div></div>').join('');
+  compose();
+}
+function outSize() {
+  if (!items.length) return [0, 0];
+  const w = Math.max(16, Math.min(1600, parseInt($('width').value, 10) || 480));
+  const r = $('ratio').value === 'first' ? items[0].bmp.width / items[0].bmp.height : Number($('ratio').value);
+  return [w, Math.max(16, Math.round(w / r))];
+}
+function drawFrame(g, bmp, w, h) {
+  g.fillStyle = $('bg').value; g.fillRect(0, 0, w, h);
+  const s = $('fit').value === 'cover' ? Math.max(w / bmp.width, h / bmp.height) : Math.min(w / bmp.width, h / bmp.height);
+  const dw = bmp.width * s, dh = bmp.height * s;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bmp, (w - dw) / 2, (h - dh) / 2, dw, dh);
+}
+function compose() {
+  clearTimeout(prevTimer);
+  const [w, h] = outSize();
+  const cv = $('prev');
+  if (!w) { cv.width = 1; cv.height = 1; $('prevInfo').textContent = 'Add at least two images.'; return; }
+  // Checked before any canvas exists: the composed frames are the big allocation, not the encode.
+  if (w * h * items.length > MAX_TOTAL_PIXELS) {
+    composed = []; cv.width = 1; cv.height = 1;
+    $('prevInfo').textContent = 'Too big for a browser tab: ' + items.length + ' frames at ' + w + '×' + h + '. Lower the width or remove frames.';
+    return;
+  }
+  composed = items.map(it => { const c = new OffscreenCanvas(w, h); drawFrame(c.getContext('2d'), it.bmp, w, h); return c; });
+  cv.width = w; cv.height = h; prevIdx = 0;
+  $('prevInfo').textContent = items.length + ' frame' + (items.length === 1 ? '' : 's') + ' · ' + w + '×' + h + ' px · ' + (items.length * (parseInt($('delay').value, 10) || 500) / 1000).toFixed(1) + ' s per loop';
+  const tick = () => {
+    if (!composed.length) return;
+    cv.getContext('2d').drawImage(composed[prevIdx % composed.length], 0, 0);
+    prevIdx++;
+    prevTimer = setTimeout(tick, Math.max(20, parseInt($('delay').value, 10) || 500));
+  };
+  tick();
+}
+async function addFiles(files) {
+  for (const f of files) {
+    if (!/^image\//.test(f.type) && !otIsHeic(f)) continue;
+    try {
+      const nf = await otNormalizeImage(f);
+      items.push({ url: URL.createObjectURL(nf), bmp: await createImageBitmap(nf), name: f.name });
+    } catch (e) { $('status').textContent = 'Skipped ' + f.name + ': ' + e.message; }
+    if (items.length >= 300) { $('status').textContent = 'Stopped at 300 frames.'; break; }
+  }
+  renderFrames();
+}
+const zone = $('zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); addFiles([...e.dataTransfer.files]); });
+$('fIn').addEventListener('change', () => { addFiles([...$('fIn').files]); $('fIn').value = ''; });
+let dragFrom = -1;
+$('frames').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]'); if (!d) return;
+  const [it] = items.splice(Number(d.dataset.del), 1); URL.revokeObjectURL(it.url); renderFrames();
+});
+$('frames').addEventListener('dragstart', e => { const f = e.target.closest('.frame'); if (!f) return; dragFrom = Number(f.dataset.i); f.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+$('frames').addEventListener('dragend', () => { dragFrom = -1; document.querySelectorAll('.frame').forEach(f => f.classList.remove('dragging', 'over')); });
+$('frames').addEventListener('dragover', e => { const f = e.target.closest('.frame'); if (!f || dragFrom < 0) return; e.preventDefault(); document.querySelectorAll('.frame').forEach(x => x.classList.toggle('over', x === f)); });
+$('frames').addEventListener('drop', e => {
+  const f = e.target.closest('.frame'); if (!f || dragFrom < 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const to = Number(f.dataset.i); const [m] = items.splice(dragFrom, 1); items.splice(to, 0, m); dragFrom = -1; renderFrames();
+});
+['delay', 'width', 'ratio', 'fit', 'bg'].forEach(id => $(id).addEventListener('input', compose));
+['ratio', 'fit'].forEach(id => $(id).addEventListener('change', compose));
+const pause = () => new Promise(r => setTimeout(r, 0));
+$('makeBtn').addEventListener('click', async () => {
+  if (items.length < 2) { $('status').textContent = 'Add at least two images.'; return; }
+  const btn = $('makeBtn'); btn.disabled = true; $('dlBtn').hidden = true;
+  try {
+    const [w, h] = outSize();
+    // Each frame's RGBA is read only while it is needed (palette sampling, then mapping), never all at once.
+    // compose() already refused anything over MAX_TOTAL_PIXELS, so composed is empty in that case.
+    if (!composed.length) { $('status').textContent = 'Too big for a browser tab — lower the width or remove frames.'; return; }
+    const delay = Math.max(20, parseInt($('delay').value, 10) || 500);
+    const read = c => c.getContext('2d').getImageData(0, 0, w, h).data;
+    $('status').textContent = 'Building palette…'; await pause();
+    const perFrame = Math.ceil(400000 / composed.length);
+    const samples = composed.map(c => sampleFrames([read(c)], perFrame));
+    const all = new Uint8Array(samples.reduce((n, s) => n + s.length, 0));
+    samples.reduce((o, s) => { all.set(s, o); return o + s.length; }, 0);
+    const pal = medianCut(all, parseInt($('colors').value, 10));
+    const nearest = makeNearest(pal);
+    const frames = [];
+    for (let i = 0; i < composed.length; i++) {
+      $('status').textContent = 'Encoding frame ' + (i + 1) + ' of ' + composed.length + '…';
+      $('barFill').style.width = ((i + 1) / composed.length * 100) + '%';
+      await pause();
+      frames.push({ indices: mapFrame(read(composed[i]), w, h, pal, $('dither').checked, nearest), delayMs: delay });
+    }
+    const gif = encodeGif(w, h, pal, frames, Number($('loop').value));
+    const url = URL.createObjectURL(new Blob([gif], { type: 'image/gif' }));
+    const img = new Image(); img.src = url; img.alt = 'Animated GIF result';
+    $('result').replaceChildren(img);
+    const dl = $('dlBtn'); if (dl.href) URL.revokeObjectURL(dl.href); dl.href = url; dl.hidden = false;
+    $('status').textContent = '✓ ' + w + '×' + h + ', ' + frames.length + ' frames, ' + otFmtSize(gif.length) + (gif.length > 8 * 1048576 ? ' — large: try a smaller width or fewer colours.' : '');
+  } catch (e) { $('status').textContent = 'Failed: ' + e.message; }
+  finally { btn.disabled = false; }
+});
+compose();
+</script>
+</body>
+</html>

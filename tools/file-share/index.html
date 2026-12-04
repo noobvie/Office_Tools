@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <title>File Share — Office Tools</title>
   <meta name="description" content="Upload compressed archives (.zip, .tar, .rar) up to 100 MB and share a private download link. Files are auto-deleted after 1-50 days. Self-hosted — no third-party cloud storage.">
   <meta name="keywords" content="file sharing, share ZIP online, upload and share file, temporary file hosting, file share link, private file transfer, upload RAR TAR">
@@ -214,6 +215,7 @@
         <div class="dl-meta" id="dlMeta"></div>
         <a class="btn btn-primary mt-3" id="dlBtn" download>⬇ Download File</a>
         <p class="text-muted mt-2" style="font-size:.78rem" id="dlExpiry"></p>
+        <button class="btn btn-ghost btn-sm mt-2" id="reportBtn" type="button">Report abuse</button>
       </div>
 
       <div id="dlError" class="hidden" style="text-align:center;padding:2rem">
@@ -236,18 +238,13 @@
 </main>
 
 <script src="../../js/config.js"></script>
-<script src="../../js/common.js"></script>
+<script src="../../js/common.js?v=captcha2"></script>
 <script>
-const API = window.OT_CONFIG?.API_SERVER_URL || 'http://localhost:3001';
+const API = otApiBase();
 
 /* ── CAPTCHA ─────────────────────────────────────────────── */
-let _ca = 0, _cb = 0;
-function refreshCaptcha() {
-  _ca = Math.floor(Math.random() * 9) + 1;
-  _cb = Math.floor(Math.random() * 9) + 1;
-  document.getElementById('captchaLabel').textContent = `What is ${_ca} + ${_cb}?`;
-  document.getElementById('captchaInput').value = '';
-}
+const captcha = otCaptchaCreate(document.getElementById('captchaLabel'), document.getElementById('captchaInput'));
+function refreshCaptcha() { return captcha.refresh(); }
 
 const ALLOWED_EXT   = ['.zip', '.tar', '.gz', '.bz2', '.rar'];
 const ALLOWED_MIME  = ['application/zip','application/x-zip-compressed',
@@ -369,14 +366,20 @@ document.getElementById('uploadBtn').addEventListener('click', async () => {
     return showUploadError('Please answer the math question first.');
   }
 
+  const cs = await captcha.ensureFresh();
+  if (cs !== 'ok') {
+    btn.disabled = false;
+    document.getElementById('progressBox').classList.add('hidden');
+    return showUploadError(cs === 'renewed' ? OT_CAPTCHA_EXPIRED_MSG : OT_CAPTCHA_DOWN_MSG);
+  }
+
   const fd = new FormData();
   fd.append('code',          code);
   fd.append('original_name', selectedFile.name);
   fd.append('file_size',     selectedFile.size);
   fd.append('expires',       expires);
-  fd.append('ca',            _ca);
-  fd.append('cb',            _cb);
   fd.append('ans',           captchaAns);
+  fd.append('ctoken',        captcha.token);
   fd.append('file',          selectedFile, selectedFile.name);
 
   try {
@@ -417,8 +420,8 @@ document.getElementById('uploadBtn').addEventListener('click', async () => {
 
   } catch (err) {
     showUploadError(err.message || 'Upload failed. Please try again.');
-    refreshCaptcha();
   } finally {
+    refreshCaptcha();   // the token is single use, whatever the outcome
     btn.disabled = false;
     document.getElementById('progressBox').classList.add('hidden');
     document.getElementById('progressBar').style.width = '0';
@@ -453,6 +456,7 @@ async function loadShare(id) {
     document.getElementById('dlExpiry').textContent =
       `Expires: ${new Date(rec.expires).toLocaleDateString()} — download before it's gone.`;
 
+    document.getElementById('reportBtn').onclick = () => otReportAbuse('file', id);
     document.getElementById('dlLoading').classList.add('hidden');
     document.getElementById('dlContent').classList.remove('hidden');
 
