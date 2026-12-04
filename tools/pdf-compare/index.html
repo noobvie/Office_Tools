@@ -197,6 +197,7 @@ async function pair(n, width) {
 }
 function badge(r) {
   if (!r) return '<span class="badge-s b-wait">…</span>';
+  if (r.error) return '<span class="badge-s b-text">unreadable</span>';
   if (r.only) return '<span class="badge-s b-only">only in ' + r.only + '</span>';
   if (r.words) return '<span class="badge-s b-text">' + r.words + ' word' + (r.words === 1 ? '' : 's') + '</span>';
   if (r.pct > 0.05) return '<span class="badge-s b-vis">visual ' + (r.pct < 1 ? r.pct.toFixed(1) : Math.round(r.pct)) + '%</span>';
@@ -220,26 +221,40 @@ async function scan() {
     if (i > docA.numPages) results[i] = { only: 'B' };
     else if (i > docB.numPages) results[i] = { only: 'A' };
     else {
-      const [ta, tb] = await Promise.all([pageText(docA, i, 'A'), pageText(docB, i, 'B')]);
-      const words = ta === tb ? 0 : diffWordCount(wordDiff(ta, tb));
-      const [ca, cb] = await pair(i, SCAN_W);
-      const d = pixelDiff(ca.getContext('2d').getImageData(0, 0, ca.width, ca.height).data, cb.getContext('2d').getImageData(0, 0, cb.width, cb.height).data, THRESH);
-      results[i] = { words, pct: d.changed / d.total * 100 };
+      try {
+        const [ta, tb] = await Promise.all([pageText(docA, i, 'A'), pageText(docB, i, 'B')]);
+        const words = ta === tb ? 0 : diffWordCount(wordDiff(ta, tb));
+        const [ca, cb] = await pair(i, SCAN_W);
+        const d = pixelDiff(ca.getContext('2d').getImageData(0, 0, ca.width, ca.height).data, cb.getContext('2d').getImageData(0, 0, cb.width, cb.height).data, THRESH);
+        results[i] = { words, pct: d.changed / d.total * 100 };
+      } catch (e) {
+        if (id !== scanId) return;   // a newer scan replaced (and destroyed) the documents this one was reading
+        results[i] = { error: true };
+      }
     }
     const r = results[i];
-    if (r.only || r.words || r.pct > 0.05) changedPages++;
+    if (r.only || r.words || r.pct > 0.05 || r.error) changedPages++;
     renderList();
   }
   if (id !== scanId) return;
   const pc = docA.numPages === docB.numPages ? docA.numPages + ' pages each' : 'A has ' + docA.numPages + ' pages, B has ' + docB.numPages;
   $('progress').textContent = '✓ Done — ' + pc + '. ' + (changedPages ? changedPages + (changedPages === 1 ? ' page differs.' : ' pages differ.') : 'No differences found.');
-  const first = results.findIndex((r, i) => i > 0 && r && (r.only || r.words || r.pct > 0.05));
+  const first = results.findIndex((r, i) => i > 0 && r && (r.only || r.words || r.pct > 0.05 || r.error));
   if (first > 0) { sel = first; renderList(); show(); }
 }
+// Renders go into detached nodes and are swapped in only if no newer show() started meanwhile:
+// otherwise a slow page could land on screen after the user has already moved to another page or mode.
+let showId = 0;
 async function show() {
-  const stage = $('stage'), leg = $('legend');
-  const n = sel;
-  stage.textContent = 'Rendering…'; leg.textContent = '';
+  const my = ++showId;
+  $('stage').textContent = 'Rendering…'; $('legend').textContent = '';
+  const stage = document.createElement('div'), leg = document.createElement('div');
+  await renderView(stage, leg, sel);
+  if (my !== showId) return;
+  $('stage').replaceChildren(...stage.childNodes);
+  $('legend').textContent = leg.textContent;
+}
+async function renderView(stage, leg, n) {
   const inA = n <= docA.numPages, inB = n <= docB.numPages;
   try {
     if (!inA || !inB) {
@@ -295,10 +310,13 @@ $('modes').addEventListener('click', e => {
 });
 async function openPdf(file, which) {
   try {
-    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    // isEvalSupported:false closes CVE-2024-4367 (font code run via eval) in this pdf.js line; every PDF page here sets it.
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    const old = which === 'A' ? docA : docB;
+    if (old) old.destroy();
     if (which === 'A') docA = doc; else docB = doc;
     $('progress').textContent = which + ': ' + file.name + ' — ' + doc.numPages + ' page' + (doc.numPages === 1 ? '' : 's') + (docA && docB ? '' : '. Now load the other PDF.');
-    if (docA && docB) scan();
+    if (docA && docB) scan().catch(e => { $('progress').textContent = 'Comparison stopped: ' + (e && e.message); });
   } catch (e) {
     $('progress').textContent = 'Could not open ' + file.name + (e && e.name === 'PasswordException' ? ' — it is password-protected. Unlock it first with the PDF Toolkit.' : ': ' + (e && e.message));
   }

@@ -30,7 +30,7 @@
     .frame.over { border-color: var(--primary); }
     .frame img { width: 100%; height: 72px; object-fit: contain; display: block; pointer-events: none; }
     .frame .num { font-size: .72rem; color: var(--text-muted); text-align: center; }
-    .frame .del { position: absolute; top: 2px; right: 2px; border: none; background: var(--danger-dim); color: var(--danger); border-radius: 50%; width: 20px; height: 20px; cursor: pointer; font-size: .7rem; line-height: 1; }
+    .frame .del { position: absolute; top: 2px; right: 2px; border: none; background: var(--danger-dim); color: var(--danger); border-radius: 50%; width: 28px; height: 28px; cursor: pointer; font-size: .8rem; line-height: 1; }
     .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .6rem 1rem; }
     .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: .3rem; }
     .chk { display: inline-flex; gap: .4rem; align-items: center; font-size: .87rem; cursor: pointer; margin-top: 1.4rem; }
@@ -240,6 +240,7 @@ function encodeGif(w, h, palette, frames, loop) {
 }
 
 const $ = id => document.getElementById(id);
+const MAX_TOTAL_PIXELS = 60e6;   // frames × width × height; ~60 frames at 1000×1000
 let items = [];   // { url, bmp, name }
 let prevTimer = null, prevIdx = 0, composed = [];
 
@@ -265,6 +266,12 @@ function compose() {
   const [w, h] = outSize();
   const cv = $('prev');
   if (!w) { cv.width = 1; cv.height = 1; $('prevInfo').textContent = 'Add at least two images.'; return; }
+  // Checked before any canvas exists: the composed frames are the big allocation, not the encode.
+  if (w * h * items.length > MAX_TOTAL_PIXELS) {
+    composed = []; cv.width = 1; cv.height = 1;
+    $('prevInfo').textContent = 'Too big for a browser tab: ' + items.length + ' frames at ' + w + '×' + h + '. Lower the width or remove frames.';
+    return;
+  }
   composed = items.map(it => { const c = new OffscreenCanvas(w, h); drawFrame(c.getContext('2d'), it.bmp, w, h); return c; });
   cv.width = w; cv.height = h; prevIdx = 0;
   $('prevInfo').textContent = items.length + ' frame' + (items.length === 1 ? '' : 's') + ' · ' + w + '×' + h + ' px · ' + (items.length * (parseInt($('delay').value, 10) || 500) / 1000).toFixed(1) + ' s per loop';
@@ -313,17 +320,24 @@ $('makeBtn').addEventListener('click', async () => {
   const btn = $('makeBtn'); btn.disabled = true; $('dlBtn').hidden = true;
   try {
     const [w, h] = outSize();
+    // Each frame's RGBA is read only while it is needed (palette sampling, then mapping), never all at once.
+    // compose() already refused anything over MAX_TOTAL_PIXELS, so composed is empty in that case.
+    if (!composed.length) { $('status').textContent = 'Too big for a browser tab — lower the width or remove frames.'; return; }
     const delay = Math.max(20, parseInt($('delay').value, 10) || 500);
-    const datas = composed.map(c => c.getContext('2d').getImageData(0, 0, w, h).data);
+    const read = c => c.getContext('2d').getImageData(0, 0, w, h).data;
     $('status').textContent = 'Building palette…'; await pause();
-    const pal = medianCut(sampleFrames(datas, 400000), parseInt($('colors').value, 10));
+    const perFrame = Math.ceil(400000 / composed.length);
+    const samples = composed.map(c => sampleFrames([read(c)], perFrame));
+    const all = new Uint8Array(samples.reduce((n, s) => n + s.length, 0));
+    samples.reduce((o, s) => { all.set(s, o); return o + s.length; }, 0);
+    const pal = medianCut(all, parseInt($('colors').value, 10));
     const nearest = makeNearest(pal);
     const frames = [];
-    for (let i = 0; i < datas.length; i++) {
-      $('status').textContent = 'Encoding frame ' + (i + 1) + ' of ' + datas.length + '…';
-      $('barFill').style.width = ((i + 1) / datas.length * 100) + '%';
+    for (let i = 0; i < composed.length; i++) {
+      $('status').textContent = 'Encoding frame ' + (i + 1) + ' of ' + composed.length + '…';
+      $('barFill').style.width = ((i + 1) / composed.length * 100) + '%';
       await pause();
-      frames.push({ indices: mapFrame(datas[i], w, h, pal, $('dither').checked, nearest), delayMs: delay });
+      frames.push({ indices: mapFrame(read(composed[i]), w, h, pal, $('dither').checked, nearest), delayMs: delay });
     }
     const gif = encodeGif(w, h, pal, frames, Number($('loop').value));
     const url = URL.createObjectURL(new Blob([gif], { type: 'image/gif' }));

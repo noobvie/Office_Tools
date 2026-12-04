@@ -190,8 +190,10 @@ function show() {
 }
 async function load(file) {
   if (!file) return;
-  if (file.size > 1024 * 1024 * 1024) { $('typebox').textContent = 'That file is over 1 GB — too large to open in a browser tab.'; $('meta').hidden = false; return; }
-  data = new Uint8Array(await file.arrayBuffer());
+  const fail = msg => { $('info').textContent = ''; $('typebox').textContent = msg; $('typebox').className = 'typebox warn'; $('meta').hidden = false; $('viewCard').hidden = true; };
+  if (file.size > 512 * 1024 * 1024) { fail('That file is over 512 MB — too large to open in a browser tab.'); return; }
+  try { data = new Uint8Array(await file.arrayBuffer()); }
+  catch (e) { fail('Could not read ' + file.name + ' (' + (e.message || e.name) + ') — the browser may be out of memory.'); return; }
   page = 0; hl = [-1, -1]; lastFind = -1;
   const t = detectType(data, file.name);
   $('info').innerHTML = [['Name', file.name], ['Size', otFmtSize(data.length) + ' (' + data.length.toLocaleString() + ' bytes)'],

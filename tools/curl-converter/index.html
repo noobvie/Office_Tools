@@ -28,6 +28,8 @@
     .err { color: var(--danger); font-size: .86rem; min-height: 1.2em; margin-top: .4rem; }
     .warn { color: var(--warning); font-size: .84rem; margin-top: .3rem; }
     .summary { font-size: .85rem; color: var(--text-muted); margin-top: .4rem; }
+    #langTabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #langTabs .tab-btn { white-space: nowrap; flex-shrink: 0; }
   </style>
 </head>
 <body>
@@ -130,6 +132,7 @@ function shellSplit(cmd) {
   return out;
 }
 const NO_ARG = new Set(['-L', '--location', '-k', '--insecure', '--compressed', '-s', '--silent', '-S', '--show-error', '-v', '--verbose', '-i', '--include', '-G', '--get', '-I', '--head', '-f', '--fail', '-N', '--no-buffer', '-#', '--progress-bar', '--http1.1', '--http2', '-g', '--globoff']);
+const VALUE_SHORT = new Set(['-X', '-H', '-d', '-u', '-A', '-e', '-b', '-F', '-o', '-m', '-w', '-x', '-c']);
 function parseCurl(cmd) {
   const t = shellSplit(cmd.trim());
   if (!t.length || !/^curl(\.exe)?$/i.test(t[0])) throw new Error('The command must start with curl');
@@ -139,7 +142,18 @@ function parseCurl(cmd) {
     let a = t[i], v = null;
     const eq = a.startsWith('--') ? a.indexOf('=') : -1;
     if (eq > 0 && !NO_ARG.has(a.slice(0, eq))) { v = a.slice(eq + 1); a = a.slice(0, eq); }
-    if (/^-[a-zA-Z]{2,}$/.test(a) && [...a.slice(1)].every(ch => NO_ARG.has('-' + ch))) { [...a.slice(1)].forEach(ch => r.flags.add('-' + ch)); continue; }
+    // Short-option group: "-sSL" (flags only), "-XPOST" / "-H'X: y'" (value attached), "-sXPUT" (flags, then a
+    // value-taking letter whose value is the rest of the token or, if nothing is left, the next argument).
+    if (/^-[a-zA-Z#]./.test(a) && !a.startsWith('--')) {
+      let j = 1, split = null;
+      while (j < a.length && NO_ARG.has('-' + a[j])) j++;
+      if (j === a.length) { [...a.slice(1)].forEach(ch => r.flags.add('-' + ch)); continue; }
+      if (VALUE_SHORT.has('-' + a[j])) {
+        [...a.slice(1, j)].forEach(ch => r.flags.add('-' + ch));
+        split = ['-' + a[j], a.slice(j + 1) || null];
+      }
+      if (split) { a = split[0]; v = split[1]; }
+    }
     const take = () => { if (v !== null) return v; const x = next(i, a); i++; return x; };
     switch (a) {
       case '-X': case '--request': r.method = take().toUpperCase(); break;

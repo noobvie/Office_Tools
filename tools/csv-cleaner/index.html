@@ -189,7 +189,7 @@ const isDate = v => /^\d{4}-\d{1,2}-\d{1,2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?$|^\
 // table = { header: string[], rows: string[][] }; returns a new table, never mutates the input.
 function cleanTable(table, o) {
   const width = table.rows.reduce((m, r) => Math.max(m, r.length), table.header.length);
-  const header = Array.from({ length: width }, (_, i) => table.header[i] ?? ('Column ' + (i + 1)));
+  const header = Array.from({ length: width }, (_, i) => table.header[i] || ('Column ' + (i + 1)));
   let rows = table.rows.map(r => Array.from({ length: width }, (_, i) => r[i] ?? ''));
   if (o.trim || o.collapse) rows = rows.map(r => r.map(v => { let x = v; if (o.trim) x = x.trim(); if (o.collapse) x = x.replace(/[ \t]{2,}/g, ' '); return x; }));
   if (o.emptyRows) rows = rows.filter(r => r.some(v => v.trim() !== ''));
@@ -230,6 +230,16 @@ function cleanTable(table, o) {
   const idx = keep.map((k, i) => k ? i : -1).filter(i => i >= 0);
   return { header: idx.map(i => header[i]), rows: rows.map(r => idx.map(i => r[i])), removedDupes, colIndex: idx };
 }
+// JSON object keys must be distinct or later columns overwrite earlier ones: "Name", "Name" → "Name", "Name_2".
+function uniqueKeys(names) {
+  const used = new Set();
+  return names.map(n => {
+    let k = n, i = 1;
+    while (used.has(k)) k = n + '_' + (++i);
+    used.add(k);
+    return k;
+  });
+}
 function columnStats(table) {
   return table.header.map((name, i) => {
     const vals = table.rows.map(r => r[i] ?? '');
@@ -249,8 +259,10 @@ const delimOf = v => v === 'tab' ? '\t' : v;
 let raw = null;       // { header, rows }
 let hidden = new Set();
 let result = null;
+let lastText = '';    // the source text; a large file is not shown in the textarea, so re-parse from here
 
 function loadText(text) {
+  lastText = text;
   $('err').textContent = '';
   if (!text.trim()) { raw = null; $('cleanCard').hidden = $('viewCard').hidden = true; return; }
   const d = $('delim').value === 'auto' ? detectDelimiter(text) : delimOf($('delim').value);
@@ -298,7 +310,10 @@ function run() {
 }
 function exportText() {
   const d = delimOf($('exDelim').value);
-  if (d === 'json') return JSON.stringify(result.rows.map(r => Object.fromEntries(result.header.map((h, i) => [h, r[i]]))), null, 2);
+  if (d === 'json') {
+    const keys = uniqueKeys(result.header);
+    return JSON.stringify(result.rows.map(r => Object.fromEntries(keys.map((k, i) => [k, r[i]]))), null, 2);
+  }
   return toCSV(result.header.length && $('hasHeader').checked ? result.header : null, result.rows, d);
 }
 const zone = $('zone');
@@ -309,7 +324,7 @@ zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('
 $('fIn').addEventListener('change', () => loadFile($('fIn').files[0]));
 let pt = null;
 $('paste').addEventListener('input', () => { clearTimeout(pt); pt = setTimeout(() => loadText($('paste').value), 250); });
-['delim', 'hasHeader'].forEach(id => $(id).addEventListener('change', () => loadText($('paste').value)));
+['delim', 'hasHeader'].forEach(id => $(id).addEventListener('change', () => loadText(lastText)));
 ['oTrim', 'oCollapse', 'oEmptyRows', 'oEmptyCols', 'oDedupe', 'oDedupeCol', 'oDedupeCase', 'fCol', 'fOp', 'sCol', 'sDir'].forEach(id => $(id).addEventListener('change', run));
 $('fVal').addEventListener('input', run);
 $('cols').addEventListener('click', e => {

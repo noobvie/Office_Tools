@@ -120,11 +120,20 @@ Invoice INV-2024-001 was sent on 2024-03-15; INV-2024-002 on 2024-04-02.</textar
 <script>
 'use strict';
 function escapeRegex(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+// The 'u' flag is used only when needed: it rejects ordinary JS patterns such as \- or [\w-.].
+// Word mode prefers a Unicode letter boundary (needs 'u'); if the user's pattern only compiles without 'u',
+// it falls back to a boundary built from ASCII word characters plus the Latin-1+ letter range.
 function buildRegex(rule) {
   if (!rule.find) return null;
-  let src = rule.regex ? rule.find : escapeRegex(rule.find);
-  if (rule.word) src = '(?<![\\p{L}\\p{N}_])(?:' + src + ')(?![\\p{L}\\p{N}_])';
-  return new RegExp(src, 'gu' + (rule.caseSens ? '' : 'i') + (rule.regex && rule.multiline ? 'm' : ''));
+  const src = rule.regex ? rule.find : escapeRegex(rule.find);
+  const flags = 'g' + (rule.caseSens ? '' : 'i') + (rule.regex && rule.multiline ? 'm' : '');
+  const userNeedsU = rule.regex && /\\[pP]\{|\\u\{/.test(src);
+  if (!rule.word) return new RegExp(src, flags + (userNeedsU ? 'u' : ''));
+  try { return new RegExp('(?<![\\p{L}\\p{N}_])(?:' + src + ')(?![\\p{L}\\p{N}_])', flags + 'u'); }
+  catch (e) {
+    if (userNeedsU) throw e;
+    return new RegExp('(?<![A-Za-z0-9_\\u00C0-\\uFFFF])(?:' + src + ')(?![A-Za-z0-9_\\u00C0-\\uFFFF])', flags);
+  }
 }
 function applyRule(text, rule) {
   const re = buildRegex(rule);

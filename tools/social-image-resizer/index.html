@@ -32,7 +32,7 @@
     .field-label { font-size: .78rem; font-weight: 700; color: var(--text-muted); display: block; margin: .7rem 0 .3rem; }
     .grp { margin-bottom: .6rem; }
     .grp-h { font-size: .8rem; font-weight: 700; margin: .5rem 0 .25rem; display: flex; justify-content: space-between; align-items: center; }
-    .grp-h button { font-size: .72rem; background: none; border: none; color: var(--primary); cursor: pointer; }
+    .grp-h button { font-size: .76rem; background: none; border: 1px solid var(--border); border-radius: var(--radius); color: var(--primary); cursor: pointer; padding: .35rem .7rem; min-height: 32px; }
     .opt { display: flex; gap: .4rem; align-items: center; font-size: .84rem; padding: .12rem 0; cursor: pointer; }
     .opt .dim { margin-left: auto; color: var(--text-muted); font-size: .76rem; font-family: 'Courier New', monospace; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .7rem; }
@@ -157,10 +157,15 @@ function render(id, scaleTo) {
     g.drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
   } else {
     if ($('pad').value === 'blur') {
+      // Blur by shrinking to a tiny canvas and scaling back up with smoothing: works in every browser,
+      // unlike ctx.filter, which older Safari ignores (it would paint the background unblurred).
       const r = coverRect(bmp.width, bmp.height, p.w, p.h, 0.5, 0.5);
-      g.filter = 'blur(' + Math.round(Math.max(c.width, c.height) / 30) + 'px) brightness(0.85)';
-      g.drawImage(bmp, r.x, r.y, r.w, r.h, -c.width * 0.05, -c.height * 0.05, c.width * 1.1, c.height * 1.1);
-      g.filter = 'none';
+      const tw = Math.max(4, Math.round(c.width / 24)), th = Math.max(4, Math.round(c.height / 24));
+      const tiny = document.createElement('canvas'); tiny.width = tw; tiny.height = th;
+      const tg = tiny.getContext('2d'); tg.imageSmoothingQuality = 'high';
+      tg.drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, tw, th);
+      g.drawImage(tiny, 0, 0, c.width, c.height);
+      g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(0, 0, c.width, c.height);
     } else { g.fillStyle = $('padColor').value; g.fillRect(0, 0, c.width, c.height); }
     const r = containRect(bmp.width, bmp.height, c.width, c.height);
     g.drawImage(bmp, r.x, r.y, r.w, r.h);

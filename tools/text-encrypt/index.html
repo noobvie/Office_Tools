@@ -28,6 +28,9 @@
     .pw-row .form-input { flex: 1; }
     .strength { height: 5px; border-radius: 3px; background: var(--border); margin-top: .35rem; overflow: hidden; }
     .strength > div { height: 100%; width: 0; transition: width .2s; }
+    .strength > div.weak { background: var(--danger); }
+    .strength > div.fair { background: var(--warning); }
+    .strength > div.strong { background: var(--success); }
     .msg { font-size: .86rem; margin-top: .6rem; min-height: 1.2em; }
     .msg.err { color: var(--danger); }
     .msg.ok { color: var(--success); }
@@ -90,7 +93,7 @@
     <div class="tab-pane" id="tFile">
       <label class="drop-zone" id="fZone">
         <input type="file" id="fIn">
-        <div class="dz-prompt">📁 Drop a file here or click to choose<br><small>A normal file is encrypted; an <code>.otenc</code> file is decrypted. Up to ~500 MB.</small></div>
+        <div class="dz-prompt">📁 Drop a file here or click to choose<br><small>A normal file is encrypted; an <code>.otenc</code> file is decrypted. Up to 200 MB.</small></div>
       </label>
       <div class="mt-2" style="display:flex;gap:.6rem;flex-wrap:wrap">
         <button class="btn btn-primary" id="fEnc">🔒 Encrypt file</button>
@@ -133,20 +136,24 @@ async function deriveKey(password, salt) {
   return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: PBKDF2_ITER, hash: 'SHA-256' }, base,
     { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
-// Packed layout: salt(16) | iv(12) | AES-GCM ciphertext+tag
-async function sealBytes(plain, password) {
+// Packed layout: salt(16) | iv(12) | AES-GCM ciphertext+tag. aad is authenticated but not encrypted:
+// any header that sits outside the packed bytes must be passed here, or a change to it goes unnoticed.
+async function sealBytes(plain, password, aad) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deriveKey(password, salt), plain));
+  const alg = aad ? { name: 'AES-GCM', iv, additionalData: aad } : { name: 'AES-GCM', iv };
+  const ct = new Uint8Array(await crypto.subtle.encrypt(alg, await deriveKey(password, salt), plain));
   const out = new Uint8Array(28 + ct.length);
   out.set(salt, 0); out.set(iv, 16); out.set(ct, 28);
   return out;
 }
-async function openBytes(packed, password) {
+async function openBytes(packed, password, aad) {
   if (packed.length < 28 + 16) throw new Error('Data is too short to be encrypted output');
   const key = await deriveKey(password, packed.subarray(0, 16));
+  const iv = packed.subarray(16, 28);
+  const alg = aad ? { name: 'AES-GCM', iv, additionalData: aad } : { name: 'AES-GCM', iv };
   try {
-    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: packed.subarray(16, 28) }, key, packed.subarray(28)));
+    return new Uint8Array(await crypto.subtle.decrypt(alg, key, packed.subarray(28)));
   } catch (e) { throw new Error('Wrong password, or the data was changed or cut short'); }
 }
 async function encryptText(text, password) {
@@ -159,21 +166,24 @@ async function decryptText(block, password) {
   try { packed = b64uDecode(t.slice(OT_MAGIC.length)); } catch (e) { throw new Error('The block is damaged (invalid characters)'); }
   return new TextDecoder('utf-8', { fatal: false }).decode(await openBytes(packed, password));
 }
-// File layout: "OTENCF1" | nameLen(2, big-endian) | sealBytes(name UTF-8 | file bytes)
+// File layout: "OTENCF1" | nameLen(2, big-endian) | sealBytes(name UTF-8 | file bytes), with the 9-byte header as AAD.
 async function encryptFile(bytes, name, password) {
   const nameB = new TextEncoder().encode(name).subarray(0, 1024);
   const plain = new Uint8Array(nameB.length + bytes.length);
   plain.set(nameB, 0); plain.set(bytes, nameB.length);
-  const sealed = await sealBytes(plain, password);
+  const header = new Uint8Array(9);
+  header.set(FILE_MAGIC, 0); header[7] = nameB.length >> 8; header[8] = nameB.length & 255;
+  const sealed = await sealBytes(plain, password, header);
   const out = new Uint8Array(9 + sealed.length);
-  out.set(FILE_MAGIC, 0); out[7] = nameB.length >> 8; out[8] = nameB.length & 255; out.set(sealed, 9);
+  out.set(header, 0); out.set(sealed, 9);
   return out;
 }
 function isEncryptedFile(bytes) { return bytes.length > 9 && FILE_MAGIC.every((b, i) => bytes[i] === b); }
 async function decryptFile(bytes, password) {
   if (!isEncryptedFile(bytes)) throw new Error('This is not an .otenc file made by this tool');
   const nameLen = (bytes[7] << 8) | bytes[8];
-  const plain = await openBytes(bytes.subarray(9), password);
+  const plain = await openBytes(bytes.subarray(9), password, bytes.slice(0, 9));
+  if (nameLen > plain.length) throw new Error('The file header is damaged');
   const name = new TextDecoder().decode(plain.subarray(0, nameLen)).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') || 'decrypted';
   return { name, data: plain.subarray(nameLen) };
 }
@@ -196,7 +206,7 @@ $('pw').addEventListener('input', () => {
   const pct = Math.min(100, bits / 100 * 100);
   const bar = $('pwBar');
   bar.style.width = pct + '%';
-  bar.style.background = bits < 45 ? 'var(--danger)' : bits < 70 ? 'var(--warning)' : 'var(--success)';
+  bar.className = bits < 45 ? 'weak' : bits < 70 ? 'fair' : 'strong';
   $('pwMsg').textContent = $('pw').value ? '≈ ' + Math.round(bits) + ' bits — ' + (bits < 45 ? 'weak: easy to guess offline' : bits < 70 ? 'fair' : 'strong') : '';
 });
 $('pwShow').addEventListener('click', () => {
@@ -211,19 +221,21 @@ $('pwGen').addEventListener('click', () => {
   $('pw').dispatchEvent(new Event('input'));
 });
 
-async function busy(btns, fn) {
+async function busy(btns, msgEl, fn) {
   btns.forEach(b => b.disabled = true);
-  try { await fn(); } finally { btns.forEach(b => b.disabled = false); }
+  try { await fn(); }
+  catch (e) { say(msgEl, 'Failed: ' + (e.message || e.name) + (e.name === 'RangeError' ? ' — the file is too large for this browser.' : ''), 'err'); }
+  finally { btns.forEach(b => b.disabled = false); }
 }
 const tBtns = [$('encBtn'), $('decBtn')];
-$('encBtn').addEventListener('click', () => busy(tBtns, async () => {
+$('encBtn').addEventListener('click', () => busy(tBtns, $('tMsg'), async () => {
   const pw = needPw($('tMsg')); if (!pw) return;
   if (!$('inTa').value) { say($('tMsg'), 'Nothing to encrypt.', 'err'); return; }
   say($('tMsg'), 'Encrypting…');
   $('outTa').value = await encryptText($('inTa').value, pw);
   say($('tMsg'), '✓ Encrypted. Share the password separately.', 'ok');
 }));
-$('decBtn').addEventListener('click', () => busy(tBtns, async () => {
+$('decBtn').addEventListener('click', () => busy(tBtns, $('tMsg'), async () => {
   const pw = needPw($('tMsg')); if (!pw) return;
   say($('tMsg'), 'Decrypting…');
   try { $('outTa').value = await decryptText($('inTa').value, pw); say($('tMsg'), '✓ Decrypted.', 'ok'); }
@@ -244,15 +256,17 @@ function download(data, name) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 const fBtns = [$('fEnc'), $('fDec')];
-$('fEnc').addEventListener('click', () => busy(fBtns, async () => {
+const MAX_FILE = 200 * 1024 * 1024;   // the file is held ~3× over in memory while it is sealed
+$('fEnc').addEventListener('click', () => busy(fBtns, $('fMsg'), async () => {
   const pw = needPw($('fMsg')); if (!pw) return;
   if (!pickedFile) { say($('fMsg'), 'Choose a file first.', 'err'); return; }
+  if (pickedFile.size > MAX_FILE) { say($('fMsg'), pickedFile.name + ' is ' + otFmtSize(pickedFile.size) + ' — the limit here is 200 MB.', 'err'); return; }
   say($('fMsg'), 'Encrypting ' + pickedFile.name + '…');
   const out = await encryptFile(new Uint8Array(await pickedFile.arrayBuffer()), pickedFile.name, pw);
   download(out, pickedFile.name + '.otenc');
   say($('fMsg'), '✓ Saved ' + pickedFile.name + '.otenc (' + otFmtSize(out.length) + '). The original file name is hidden inside.', 'ok');
 }));
-$('fDec').addEventListener('click', () => busy(fBtns, async () => {
+$('fDec').addEventListener('click', () => busy(fBtns, $('fMsg'), async () => {
   const pw = needPw($('fMsg')); if (!pw) return;
   if (!pickedFile) { say($('fMsg'), 'Choose an .otenc file first.', 'err'); return; }
   say($('fMsg'), 'Decrypting…');

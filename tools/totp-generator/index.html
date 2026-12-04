@@ -173,10 +173,12 @@ function parseOtpauth(uri) {
   const label = decodeURIComponent(u.pathname.replace(/^\/+/, '').replace(/^totp\//i, ''));
   const p = u.searchParams;
   const algo = (p.get('algorithm') || 'SHA1').toUpperCase().replace(/^SHA(\d)/, 'SHA-$1');
+  if (!['SHA-1', 'SHA-256', 'SHA-512'].includes(algo)) throw new Error('Unsupported algorithm "' + p.get('algorithm') + '" (SHA1, SHA256 or SHA512)');
+  const digits = Number(p.get('digits') || '6'), period = Number(p.get('period') || '30');
+  if (![6, 7, 8].includes(digits)) throw new Error('Unsupported digits=' + p.get('digits') + ' (6, 7 or 8)');
+  if (!Number.isInteger(period) || period < 5 || period > 300) throw new Error('Unsupported period=' + p.get('period') + ' (5–300 seconds)');
   return { secret: p.get('secret') || '', issuer: p.get('issuer') || (label.includes(':') ? label.split(':')[0] : ''),
-    account: label.includes(':') ? label.split(':').slice(1).join(':') : label,
-    algo: ['SHA-1', 'SHA-256', 'SHA-512'].includes(algo) ? algo : 'SHA-1',
-    digits: parseInt(p.get('digits') || '6', 10), period: parseInt(p.get('period') || '30', 10) };
+    account: label.includes(':') ? label.split(':').slice(1).join(':') : label, algo, digits, period };
 }
 function buildOtpauth(issuer, account, secret) {
   const label = encodeURIComponent(issuer) + ':' + encodeURIComponent(account);
