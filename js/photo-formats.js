@@ -275,7 +275,7 @@
     maxBytes: Infinity,                                                // its size is not what is wrong with it
     toBlob: file => {
       const kind = file.name.split('.').pop().toUpperCase();
-      throw new Error(`This is a ${kind} file. Canon CR3 is the only RAW format that can be opened here. ` +
+      throw new Error(`This photo is in ${kind} format. Canon CR3 is the only RAW format that can be opened here. ` +
         'Export the photo as a JPG or TIFF in your camera maker\'s software.');
     },
   });

@@ -42,7 +42,7 @@ describe('formats', () => {
     for (const ext of ['CR2', 'nef', 'ARW', 'dng', 'RAF', 'orf', 'rw2']) {
       assert.ok(!F.accept.includes('.' + ext.toLowerCase()), ext);
       await assert.rejects(F.prepare(fake('DSC_1.' + ext, 300 * MB)), e =>
-        e.message.includes(` ${ext.toUpperCase()} file`) && /Canon CR3 is the only RAW/.test(e.message) && /Export the photo as a JPG/.test(e.message), ext);
+        e.message.includes(` ${ext.toUpperCase()} format`) && /Canon CR3 is the only RAW/.test(e.message) && /Export the photo as a JPG/.test(e.message), ext);
     }
     assert.ok(!F.FORMATS.some(f => f.id === 'raw'));
   });
@@ -440,6 +440,45 @@ describe('recipe in words', () => {
     const notes = [...source.matchAll(/(?:notes|changes)\.push\('([a-z-]+)'\)/g)].map(m => m[1]);
     assert.ok(notes.length >= 9);
     for (const note of notes) assert.notEqual(say(note), '', note);
+  });
+});
+
+describe('pictures for a list', () => {
+  const small = { blob: new Blob(['small']), width: 100, height: 50 };
+  const url = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+  let live;
+  beforeEach(() => {
+    live = new Set();
+    let n = 0;
+    URL.createObjectURL = () => { live.add('u' + ++n); return 'u' + n; };
+    URL.revokeObjectURL = u => live.delete(u);
+  });
+  afterEach(() => Object.assign(URL, { createObjectURL: url.create, revokeObjectURL: url.revoke }));
+
+  /** One item whose new picture is held up in renew() until draw() is called. */
+  async function drawing(t, item) {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let draw, key = 'plain', from = small;
+    const held = new Promise(done => { draw = done; }), shown = [];
+    const pictures = B.livePictures({
+      source: () => from, look: () => ({ edits: {}, key }), show: (_, u) => shown.push(u), renew: () => held,
+    });
+    pictures.update([item]);
+    [key, from] = ['changed', { ...small, blob: new Blob(['newer']) }];
+    t.mock.timers.tick(1000);
+    return { pictures, shown, finish: async () => { draw(); await new Promise(done => setImmediate(done)); } };
+  }
+
+  test('a changed photo gets a new picture, and the old one is released', async t => {
+    const { shown, finish } = await drawing(t, {});
+    await finish();
+    assert.deepEqual([shown, [...live]], [['u1', 'u2'], ['u2']]);
+  });
+  test('a picture that is finished after its photo is gone is dropped', async t => {
+    const item = {}, { pictures, shown, finish } = await drawing(t, item);
+    pictures.forget(item);
+    await finish();
+    assert.deepEqual([shown, [...live]], [['u1'], []]);
   });
 });
 

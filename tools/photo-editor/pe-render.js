@@ -13,7 +13,7 @@
 const peRender = (() => {
   'use strict';
 
-  const { fit, canvasContext, release } = OTPhotoRender;
+  const { fit, canvasContext, release, nextTask } = OTPhotoRender;
   const { draw, drawAll } = peOverlays;
 
   const PREVIEW_SIDE = 1600;
@@ -34,7 +34,6 @@ const peRender = (() => {
   let draft = null;                                  // a shape while it is being drawn
   let comparing = false, resting = false;
 
-  const nextTask = () => new Promise(next => setTimeout(next));
   /** A band has to be much taller than the rows it needs from its neighbours, or most of the work is
       done twice. That matters for a wide blur. */
   const rowsPerBand = (width, wanted) => Math.max(16, Math.round(BAND_PIXELS / width)) + 4 * OTEnhance.bandPadding(wanted);

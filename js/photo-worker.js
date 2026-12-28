@@ -109,6 +109,18 @@
     return { blob: await encode(ctx.canvas, type, quality) };
   }
 
+  /** For work on the page: resolves after the page had a chance to react to clicks and keys. Browsers
+      slow timers down in a tab in the background, where only a message arrives without delay. */
+  const nextTask = () => new Promise(next => {
+    if (!document.hidden) {
+      setTimeout(next);
+      return;
+    }
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => { port1.close(); next(); };
+    port2.postMessage(null);
+  });
+
   /* ---- tasks: one plain object in, one plain object out ---- */
 
   const tasks = {
@@ -188,7 +200,7 @@
     root.postMessage({ ready });
   }
 
-  const api = Object.freeze({ fit, tasks, CANVAS_TOO_LARGE, canvasContext, encode, whiteBackground, release });
+  const api = Object.freeze({ fit, tasks, CANVAS_TOO_LARGE, canvasContext, encode, whiteBackground, release, nextTask });
   root.OTPhotoRender = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

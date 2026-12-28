@@ -19,7 +19,7 @@ const icPreview = (() => {
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     const edits = comparing ? {} : host.editsOf(item);
     await OTEnhance.renderBands(bitmap, canvas.getContext('2d'), width, height, edits, {
-      onYield: () => new Promise(next => setTimeout(next)),        // several slider steps can arrive meanwhile
+      onYield: OTPhotoRender.nextTask,        // several slider steps can arrive meanwhile
       isCancelled: () => mine !== latest,
     });
   }

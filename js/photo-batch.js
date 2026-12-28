@@ -90,7 +90,7 @@
       }
       return root.OTPhotoRender.tasks[task](input, {
         paint,
-        onYield: () => new Promise(next => setTimeout(next)),        // lets the page react between bands
+        onYield: root.OTPhotoRender.nextTask,
         isCancelled: () => !!signal && signal.aborted,
       });
     });
@@ -119,15 +119,17 @@
    */
   function livePictures({ source, look, show, renew = () => {} }) {
     const made = new Map();                 // item -> { from, key, blob, url }
+    const gone = new WeakSet();             // items that were let go, perhaps while their picture was being drawn
     let timer = 0, latest = 0;
 
     function place(item, from, key, blob) {
+      if (gone.has(item)) return;
       const before = made.get(item);
       if (before && before.blob === blob) {
         before.key = key;
         return;
       }
-      forget(item);
+      release(item);
       const url = URL.createObjectURL(blob);
       made.set(item, { from: from.blob, key, blob, url });
       show(item, url);
@@ -157,9 +159,14 @@
       }
     }
 
-    function forget(item) {
+    function release(item) {
       if (made.has(item)) URL.revokeObjectURL(made.get(item).url);
       made.delete(item);
+    }
+
+    function forget(item) {
+      gone.add(item);
+      release(item);
     }
 
     return {
