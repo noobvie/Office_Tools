@@ -57,7 +57,7 @@ sudo bash deploy.sh          # install/update/add domain
 
 ### Frontend — no framework, no build
 
-Every tool is a self-contained `tools/<name>/index.html`. There is no bundler, no transpilation. Each page includes:
+Every tool is a `tools/<name>/index.html`; larger ones keep their script in files next to it. There is no bundler, no transpilation. Each page includes:
 - an **inline** theme-init `<script>` in `<head>` before the stylesheet — sets `data-theme` (default `matrix`) with zero fetch delay so there is no flash of the wrong theme on first paint. The static `<html data-theme="matrix">` attribute must match this default. (Inlined rather than an external file precisely to avoid the fetch round-trip that caused the flash.)
 - `../../css/style.css` — all shared styles and CSS variables
 - `../../js/config.js` — exposes `window.OT_CONFIG.API_SERVER_URL`
@@ -85,6 +85,15 @@ Every tool is a self-contained `tools/<name>/index.html`. There is no bundler, n
   (3) a document may mix two legacy fonts, so encoding is chosen **per `item.fontName`**
   (`pageSpans`), not per document — one global encoding repairs most of such a file and
   quietly damages the rest, which is exactly what "a few words are still wrong" looks like.
+
+- `../../js/photo-*.js` — **shared by image-converter (`ic-*.js`) and photo-editor (`pe-*.js`)**. One way only:
+  page → `photo-ui` (controls), `photo-batch` (queue, names, ZIP) → `photo-formats` (the table of input formats: a new
+  format is a new row) → `photo-cr3`; `photo-worker` holds the pixel work, `photo-enhance` the Auto Enhance math.
+  - All of them and the `ic-`/`pe-` files carry **one `?v=`** in both pages: change any, bump all (the worker takes it over).
+  - CR3 gives the JPEG the camera stored. It has no EXIF orientation and no color space of its own, so `photo-cr3` adds
+    EXIF and ICC blocks from the CR3; without them photos lie on their side and Adobe RGB looks dull.
+  - Only one photo is worked on at a time (the editor also holds the one on screen); the rest are Blobs and data.
+  - Tests: `backend/test/photo-*.test.js` (no pixels: check drawing and encoding in a real browser).
 
 The hub (`index.html`) renders a tool grid with search and category filters. Adding a tool = creating the `tools/<name>/` directory and inserting a card into the correct `<section class="category-section">` in `index.html`.
 

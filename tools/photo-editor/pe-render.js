@@ -1,0 +1,425 @@
+/* The pixels of the photo being edited. Global peRender.
+
+     base       full size, without adjustments, texts and shapes. The only pixels that are ever edited
+     main       #mainCanvas: base with all of that. This is what is saved
+     small      base at PREVIEW_SIDE at most; toned = small with the adjustments
+     preview    #previewCanvas: toned with texts and shapes, laid exactly over main
+
+   After a change the preview is shown at once, and main is rendered when the user pauses. Every
+   change raises `version`; main is up to date when `done` has caught up with it.
+
+   Only the photo on screen has these canvases. clear() empties them, and store() before it keeps
+   edited pixels as a file. While there is no photo, `base` is null. */
+const peRender = (() => {
+  'use strict';
+
+  const { fit, canvasContext, release } = OTPhotoRender;
+  const { draw, drawAll } = peOverlays;
+
+  const PREVIEW_SIDE = 1600;
+  const PAUSE_MS = 250;
+  // Work between two yields: the page reacts to the next click or key after one band at the latest.
+  const BAND_PIXELS = 5e5;
+
+  const stage = document.getElementById('peStage');
+  const main = document.getElementById('mainCanvas');
+  const preview = document.getElementById('previewCanvas');
+  const mainCtx = main.getContext('2d', { willReadFrequently: true });
+  const previewCtx = preview.getContext('2d');
+
+  let base = null, small = null, toned = null;       // 2d contexts
+  let tonedFor = '';                                 // the settings that `toned` was rendered with
+  let version = 0, done = 0;
+  let timer = 0, running = null;                     // running: { version, promise } of the last full render
+  let draft = null;                                  // a shape while it is being drawn
+  let comparing = false, resting = false;
+
+  const nextTask = () => new Promise(next => setTimeout(next));
+  /** A band has to be much taller than the rows it needs from its neighbours, or most of the work is
+      done twice. That matters for a wide blur. */
+  const rowsPerBand = (width, wanted) => Math.max(16, Math.round(BAND_PIXELS / width)) + 4 * OTEnhance.bandPadding(wanted);
+
+  /* ── settings ── */
+
+  /** The photo without settings, texts and shapes at 512 px at most, on a canvas of its own. */
+  function makeMini() {
+    makeSmall();
+    const { width, height } = fit(small.canvas.width, small.canvas.height, { longest: 512 });
+    const ctx = canvasContext(width, height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(small.canvas, 0, 0, width, height);
+    return ctx;
+  }
+
+  function measure() {
+    const { photo } = peState;
+    if (photo.stats) return photo.stats;
+    const ctx = makeMini(), { width, height } = ctx.canvas;
+    photo.stats = OTEnhance.analyse(ctx.getImageData(0, 0, width, height).data);
+    release(ctx.canvas);
+    return photo.stats;
+  }
+
+  /** The same as a small JPEG, for the list. */
+  async function copy() {
+    const ctx = makeMini();
+    try {
+      return await OTPhotoBatch.encode(ctx.canvas, 'image/jpeg', 0.8);
+    } finally {
+      release(ctx.canvas);
+    }
+  }
+
+  function settings() {
+    if (peState.photo.auto.on) measure();
+    return peState.settingsOf(peState.photo);
+  }
+
+  /* ── preview ── */
+
+  function makeSmall() {
+    if (small) return;
+    const { width, height } = fit(main.width, main.height, { longest: PREVIEW_SIDE });
+    small = canvasContext(width, height);
+    toned = canvasContext(width, height);
+    tonedFor = '';
+    small.imageSmoothingQuality = 'high';
+    small.drawImage(base.canvas, 0, 0, width, height);
+  }
+
+  /** Other pixels in base: its copies are out of date. They are not emptied, a preview may be using them. */
+  function dropCopies() {
+    small = toned = null;
+  }
+
+  function markEdited() {
+    const { photo } = peState;
+    dropCopies();
+    Object.assign(photo, { edits: peState.nextEdit(), edited: null, stats: null });
+  }
+
+  /** Brings `toned` up to date. -> false when base changed meanwhile, so that it has to be done again */
+  async function tone() {
+    const source = small, target = toned, { width, height } = small.canvas;
+    const wanted = OTEnhance.atScale(settings(), width / main.width), key = JSON.stringify(wanted);
+    if (key === tonedFor) return true;
+    tonedFor = '';
+    await OTEnhance.renderBands(source.canvas, target, width, height, wanted, { bandRows: rowsPerBand(width, wanted), onYield: nextTask });
+    if (target !== toned) return false;
+    tonedFor = key;
+    return true;
+  }
+
+  function compose() {
+    const { width, height } = small.canvas;
+    if (preview.width !== width || preview.height !== height) Object.assign(preview, { width, height });
+    previewCtx.clearRect(0, 0, width, height);
+    previewCtx.drawImage((comparing ? small : toned).canvas, 0, 0);
+    drawAll(previewCtx, [...peState.photo.overlays, ...(draft ? [draft] : [])], main);
+  }
+
+  const needsPreview = () => !!base && (comparing || resting || !!draft || done !== version);
+  let painting = false, paintAgain = false;
+
+  function choosePreview() {
+    stage.classList.toggle('pe-live', needsPreview());
+    if (base) stage.classList.remove('pe-loading');
+  }
+
+  /** Shows the preview while it is needed, and main otherwise. Changes that arrive during a preview
+      are drawn together in the next one, so that the photo keeps moving under a dragged slider. */
+  async function paint() {
+    paintAgain = true;
+    if (painting) return;
+    painting = true;
+    try {
+      while (paintAgain && needsPreview()) {
+        paintAgain = false;
+        makeSmall();
+        if (comparing || await tone()) {
+          compose();
+          choosePreview();
+        } else {
+          paintAgain = true;
+        }
+      }
+    } finally {
+      painting = false;
+    }
+    choosePreview();
+  }
+
+  /* ── full size ── */
+
+  async function renderFull(mine) {
+    const { width, height } = main, wanted = settings();
+    const complete = await OTEnhance.renderBands(base.canvas, mainCtx, width, height, wanted, {
+      bandRows: rowsPerBand(width, wanted), onYield: nextTask, isCancelled: () => mine !== version,
+    });
+    if (!complete || mine !== version) return;
+    drawAll(mainCtx, peState.photo.overlays);
+    done = mine;
+    paint();
+  }
+
+  /** Renders main now. A render of older settings stops at its next band. */
+  function finish() {
+    clearTimeout(timer);
+    if (done === version) return Promise.resolve();
+    if (!running || running.version !== version) running = { version, promise: renderFull(version) };
+    return running.promise;
+  }
+
+  /** finish() for callers that do not wait for it. */
+  const finishSoon = () => { finish().catch(e => peState.say(e.message, 'err')); };
+
+  /** Resolves when main shows the photo as it is now. */
+  async function settled() {
+    while (done !== version) await finish();
+  }
+
+  /** After a change of settings, or of texts and shapes other than a new one on top. */
+  function update() {
+    if (!base) return;
+    version++;
+    paint();
+    clearTimeout(timer);
+    timer = setTimeout(finishSoon, PAUSE_MS);
+  }
+
+  function showSize({ width, height }) {
+    stage.style.setProperty('--w', width);
+    stage.style.setProperty('--h', height);
+  }
+
+  /** Goes on with other pixels. The caller starts the full render. */
+  function setBase(ctx) {
+    if (base) release(base.canvas);
+    base = ctx;
+    const { width, height } = ctx.canvas;
+    peState.photo.size = { width, height };
+    Object.assign(main, { width, height });
+    showSize(main);
+    stage.inert = false;
+    dropCopies();
+    version++;
+    peState.changed();
+    if (!OTEnhance.isNeutral(settings())) paint();
+  }
+
+  /* ── opening and editing: call these through peState.exclusive() ── */
+
+  /** The pixels of { blob, width, height } on a new canvas -> { value: context, note } */
+  const decode = source => OTPhotoBatch.atDeviceSize(source, async ({ width, height }) => {
+    const ctx = canvasContext(width, height);        // first: cheap to find out before decoding
+    try {
+      const bitmap = await OTPhotoBatch.proxy(source.blob, Math.max(width, height));
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      release(bitmap);
+      return ctx;
+    } catch (e) {
+      release(ctx.canvas);
+      throw e;
+    }
+  });
+
+  /** Keeps the edited pixels of the current photo with it, as a file. Settings, texts and shapes are data
+      anyway, and pixels that were never edited come from the original. -> true when there was something to do */
+  async function store() {
+    const { photo } = peState, needed = photo.edits > 0 && !photo.edited;
+    if (needed) peState.say('Saving edits…');
+    while (photo.edits > 0 && !photo.edited) {       // again when a stroke went on meanwhile
+      const { edits } = photo, blob = await OTPhotoBatch.encode(base.canvas, 'image/png');
+      if (edits === photo.edits) photo.edited = { blob, ...photo.size };
+    }
+    return needed;
+  }
+
+  /** Lets go of the current photo and its canvases. @param {object} [next]  shown as its thumbnail
+      until its pixels are there */
+  function clear(next) {
+    clearTimeout(timer);
+    done = ++version;                                // stops a render at its next band
+    release(base && base.canvas, main);
+    base = draft = null;
+    comparing = false;
+    dropCopies();
+    peState.select(null);
+    stage.inert = true;
+    choosePreview();
+    if (!next) return;
+    showSize(next.size || next.prepared);
+    stage.style.setProperty('--thumb', next.thumbUrl ? `url("${next.thumbUrl}")` : 'none');
+    stage.classList.add('pe-loading');
+  }
+
+  /** Makes `photo` the current one, after clear(). It is on screen as soon as its preview is ready; the
+      full size follows. @returns {Promise<string>} a note for the user, or '' */
+  async function open(photo) {
+    const { value: ctx, note } = await decode(peState.pixelsOf(photo));
+    peState.select(photo);
+    setBase(ctx);
+    finishSoon();
+    return note;
+  }
+
+  /** Back to the photo as it was opened. */
+  async function reset() {
+    const { photo } = peState;
+    const original = photo.edits ? await decode(photo.prepared) : null;
+    peState.resetEdits(photo);
+    if (original) {
+      setBase(original.value);
+    } else {
+      version++;
+      peState.changed();
+    }
+    return finish();
+  }
+
+  /** Undoes reset(). edits = peState.editsOf(photo) from before it. The photo may be off the screen by now;
+      then its data is all there is to put back. */
+  async function restore(photo, edits) {
+    const visible = photo === peState.photo;
+    const pixels = visible && edits.edits !== photo.edits ? await decode(edits.edited || photo.prepared) : null;
+    Object.assign(photo, edits);
+    if (pixels) setBase(pixels.value);
+    else version++;
+    peState.changed();
+    if (visible) await finish();
+  }
+
+  /** Makes the adjustments part of the pixels and sets their controls back, because an edit of base has
+      to happen on what the user sees. Texts and shapes stay separate. -> true when there were any */
+  async function applySettings() {
+    const { photo } = peState;
+    await settled();
+    const wanted = settings(), needed = !OTEnhance.isNeutral(wanted);
+    if (needed) {
+      if (photo.overlays.length) {                   // main has them on it
+        version++;
+        paint();
+        await OTEnhance.renderBands(base.canvas, mainCtx, main.width, main.height, wanted,
+          { bandRows: rowsPerBand(main.width, wanted), onYield: nextTask });
+      }
+      base.clearRect(0, 0, main.width, main.height);
+      base.drawImage(main, 0, 0);
+      drawAll(mainCtx, photo.overlays);
+      markEdited();
+    }
+    // Even when it changes nothing now, Auto Enhance would judge the edited photo anew.
+    peState.resetSettings(photo);
+    done = ++version;
+    paint();
+    if (needed) peState.changed();
+    return needed;
+  }
+
+  /** Edits base inside a rectangle of whole pixels and shows it. After applySettings() only, and with
+      endEdit() after the last one. change(context) must stay inside the rectangle. */
+  function edit({ x, y, width, height }, change) {
+    change(base);
+    markEdited();
+    mainCtx.save();
+    mainCtx.beginPath();
+    mainCtx.rect(x, y, width, height);
+    mainCtx.clip();
+    mainCtx.clearRect(x, y, width, height);
+    mainCtx.drawImage(base.canvas, x, y, width, height, x, y, width, height);
+    drawAll(mainCtx, peState.photo.overlays);
+    mainCtx.restore();
+  }
+
+  /** The browser smooths the edges of a shape a little differently when only a part of it is drawn, as edit()
+      does. Drawn whole again, the photo is the same as after any other full render. */
+  function endEdit() {
+    const { overlays } = peState.photo;
+    peState.changed();
+    if (!overlays.length || done !== version) return;
+    mainCtx.clearRect(0, 0, main.width, main.height);
+    mainCtx.drawImage(base.canvas, 0, 0);
+    drawAll(mainCtx, overlays);
+  }
+
+  /** change(rgba) for all pixels of the photo, part by part. After applySettings() only. */
+  async function editPixels(change) {
+    const { width } = main;
+    for (const { y, rows } of OTEnhance.bandPlan(main.height, rowsPerBand(width, null), 0)) {
+      edit({ x: 0, y, width, height: rows }, ctx => {
+        const image = ctx.getImageData(0, y, width, rows);
+        change(image.data);
+        ctx.putImageData(image, 0, y);
+      });
+      await nextTask();
+    }
+    endEdit();
+  }
+
+  /** Goes on with other pixels, which already contain all edits made so far. */
+  function replace(ctx) {
+    peState.photo.overlays = [];
+    peState.resetSettings(peState.photo);
+    markEdited();
+    setBase(ctx);
+    return finish();
+  }
+
+  async function resize(width, height) {
+    OTPhotoFormats.checkPixels(width, height);
+    await settled();
+    const ctx = canvasContext(width, height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(main, 0, 0, width, height);
+    await replace(ctx);
+  }
+
+  /* ── texts and shapes on the photo ── */
+
+  function showDraft(overlay) {
+    draft = overlay;
+    paint();
+  }
+
+  function addOverlay(overlay) {
+    draft = null;
+    peState.photo.overlays.push(overlay);
+    if (done === version) draw(mainCtx, overlay);        // on top of all others: nothing else to render
+    paint();
+    peState.changed();
+  }
+
+  function removeLastOverlay(type) {
+    const { overlays } = peState.photo;
+    const last = overlays.findLastIndex(o => o.type === type);
+    if (last < 0) return;
+    overlays.splice(last, 1);
+    update();
+    peState.changed();
+  }
+
+  /* ── reading ── */
+
+  /** The visible colour of one pixel -> [r, g, b] */
+  async function colourAt({ x, y }) {
+    await settled();
+    return [...mainCtx.getImageData(x, y, 1, 1).data.slice(0, 3)];
+  }
+
+  /** The finished photo as a file. type = MIME type, quality 0..1
+      @returns {Promise<{blob:Blob, look:string}>} look = fingerprint of what is in the file */
+  async function toFile(type, quality) {
+    await settled();
+    const look = peState.fingerprint(peState.photo);                 // encode() copies the canvas before it first waits
+    return { blob: await OTPhotoBatch.encode(main, type, quality), look };
+  }
+
+  return {
+    get size() { return { width: main.width, height: main.height }; },
+    open, store, clear, reset, restore, applySettings, edit, endEdit, editPixels, replace, resize,
+    update, finishSoon, measure, copy, showDraft, addOverlay, removeLastOverlay, colourAt, toFile,
+    /** Shows the photo without its adjustments while `on`. */
+    compare(on) { comparing = on; paint(); },
+    /** Keeps main off the screen while `on`: without a GPU, each frame that redraws it slows all other work. */
+    rest(on) { resting = on; paint(); },
+  };
+})();
