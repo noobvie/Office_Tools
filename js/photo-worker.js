@@ -1,10 +1,10 @@
 /* ---------- Photo pixels: decode, scale, render, encode --------------------------------
    One file for two places, so both do exactly the same:
-   - as a worker, it loads photo-enhance.js itself and answers messages (see the end);
-   - as an ordinary script after photo-enhance.js, it is the fallback for browsers without
+   - as a worker, it loads photo-enhance.js and photo-raw.js itself and answers messages (see the end);
+   - as an ordinary script after those two, it is the fallback for browsers without
      Worker or OffscreenCanvas. Global OTPhotoRender, module.exports in node (fit() only).
 
-   Pages do not call the tasks here directly: OTPhotoBatch decides where they run. The canvas
+   Pages do not call the tasks here directly: OTPhotoTasks decides where they run. The canvas
    helpers (canvasContext, encode, release) are for pages that keep canvases of
    their own.
 
@@ -15,7 +15,7 @@
 
   const isWorker = typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope;
   // The page's ?v= belongs to every photo script, so that a cached old one never meets a new one.
-  if (isWorker) root.importScripts('photo-enhance.js' + root.location.search);
+  if (isWorker) root.importScripts('photo-enhance.js' + root.location.search, 'photo-raw.js' + root.location.search);
 
   const CANVAS_TOO_LARGE = 'canvas-too-large';
 
@@ -146,6 +146,20 @@
         return { ...await toFile(ctx, 'image/jpeg', 0.8), stats, transparent };
       } finally {
         release(bitmap, ctx && ctx.canvas);
+      }
+    },
+
+    /** { file, exposure, half } -> { blob, width, height }: a RAW photo as a JPEG of the highest quality. As
+        a PNG it would be three times as large, and there are many of them. See OTRaw.develop(). */
+    async develop({ file, ...options }) {
+      const { rgba, width, height } = await root.OTRaw.develop(file, options);
+      let ctx = null;
+      try {
+        ctx = canvasContext(width, height);
+        ctx.putImageData(new ImageData(rgba, width, height), 0, 0);
+        return { ...await toFile(ctx, 'image/jpeg', 1), width, height };
+      } finally {
+        release(ctx && ctx.canvas);
       }
     },
 

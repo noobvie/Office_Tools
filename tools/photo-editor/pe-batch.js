@@ -6,7 +6,7 @@
 const peBatch = (() => {
   'use strict';
 
-  const { methodHint } = OTPhotoFormats;
+  const { methodHint, prepare } = OTPhotoFormats;
 
   const photos = [];
   let wanted = null;               // the photo that should be on screen; it may still have to be read
@@ -99,7 +99,7 @@ const peBatch = (() => {
     if (photo === wanted) peState.say(`Opening ${photo.name}…`);
     changed();
     try {
-      const prepared = await (pePdf.match(file) ? pePdf : OTPhotoFormats).prepare(file);
+      const prepared = await (pePdf.match(file) ? pePdf.prepare(file) : prepare(file, photo.raw));
       Object.assign(photo, {
         prepared, note: noteFor(file, prepared), sourceFormat: EXPORT_FIRST[prepared.source] || 'jpg', state: 'ready',
       });
@@ -109,6 +109,20 @@ const peBatch = (() => {
     }
     if (photo === wanted) await show(photo);         // before its thumbnail: the user is waiting for it
     if (photo.state === 'ready') await makeThumbnail(photo);
+  }
+
+  /** Reads the RAW file of the photo on screen in another way. Inside peState.exclusive() only. Rejects when it
+      cannot be read; the photo is as before then. */
+  async function readAgain(photo, raw) {
+    const prepared = await prepare(photo.file, raw);
+    const apply = async () => {
+      const sizeNote = await peRender.reread(prepared);
+      Object.assign(photo, { raw, note: [noteFor(photo.file, prepared), sizeNote && sizeNote + '.'].filter(Boolean).join(' ') });
+    };
+    // Everything else about the photo stays, so there is only something to undo when its pixels were edited.
+    if (photo.edits) await peUndo.around(photo, `${photo.name} was developed anew, without brush, color and background edits.`, apply);
+    else await apply();
+    await makeThumbnail(photo);
   }
 
   /** The small copy for the list, and the statistics of a photo that is not on screen. */
@@ -236,7 +250,7 @@ const peBatch = (() => {
   peState.onChange(changed);
 
   return {
-    photos, usable, add, show, remove, setForAll,
+    photos, usable, add, show, remove, setForAll, readAgain,
     get wanted() { return wanted; },
     isReading: () => !!reading,
     onChange(show) { listeners.push(show); },

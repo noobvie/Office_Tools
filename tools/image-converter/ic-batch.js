@@ -5,7 +5,7 @@ const icBatch = (() => {
   'use strict';
 
   const $ = id => document.getElementById(id);
-  const { FORMATS, accept, methodHint, prepare } = OTPhotoFormats;
+  const { FORMATS, accept, formatOf, methodHint, prepare } = OTPhotoFormats;
   const { OUTPUTS } = OTPhotoBatch;
 
   /* An item: { file, opened: Promise, prepared, recipe, thumb, auto, state, error, result, row }
@@ -13,9 +13,11 @@ const icBatch = (() => {
        thumb    a small copy as a blob, without Auto Enhance
        auto     this photo's own { on, strength }, or null = the setting for all photos
        error    of opening or of the last conversion
-       result   { blob, width, height, note, key }; key says which settings it was made with */
+       result   { blob, width, height, note, key, saved }; key says which settings it was made with, saved
+                that it was downloaded */
   const items = [];
   let opening = Promise.resolve();          // photos are opened one after another
+  let reading = null;                       // AbortController of the one that is being opened
   let running = false;
 
   /* ── settings ── */
@@ -54,6 +56,24 @@ const icBatch = (() => {
       longest: Number($('icLongest').value),
       ...editsOf(item),
     };
+  }
+
+  /* Photos in a RAW format can be read in more than one way. The choice is for all of them. */
+  const isRaw = item => !!formatOf(item.file).methods;
+  const raw = OTPhotoUi.developControl(
+    { method: $('icRawMethod'), exposure: $('icExposure'), output: $('icExposureValue'), row: $('icExposureGroup') },
+    FORMATS.find(f => f.methods).methods, readRawAgain);
+
+  function readRawAgain() {
+    for (const item of items.filter(isRaw)) {
+      if (item.state === 'opening') {
+        reading.abort();                    // open() starts again
+      } else {
+        Object.assign(item, { state: 'waiting', error: '', result: null });
+        openLater(item);
+      }
+    }
+    changed();
   }
 
   const keyOf = settings => JSON.stringify(settings);
@@ -123,11 +143,17 @@ const icBatch = (() => {
     if (item.state !== 'waiting' || !items.includes(item)) return;    // removed while it waited; if it comes back, so does its turn
     item.state = 'opening';
     refresh();
+    const { signal } = reading = new AbortController();
     try {
-      const prepared = await prepare(item.file);
-      const { blob, stats } = await OTPhotoBatch.thumbnail(prepared.blob);
+      const prepared = await prepare(item.file, { ...raw.value, signal });
+      const { blob, stats } = await OTPhotoBatch.thumbnail(prepared.blob, { signal });
       Object.assign(item, { prepared, recipe: OTEnhance.autoRecipe(stats), thumb: blob, state: 'ready' });
     } catch (e) {
+      if (signal.aborted) {
+        item.state = 'waiting';
+        await open(item);
+        return;
+      }
       Object.assign(item, { state: 'unusable', error: e.message });
     }
     refresh();
@@ -167,17 +193,17 @@ const icBatch = (() => {
     row.querySelector('.ic-thumb').addEventListener('click', () => icPreview.show(item));
     row.querySelector('.ic-remove').addEventListener('click', () => removeOne(item));
     row.querySelector('.ic-save').addEventListener('click', () => {
-      const { blob, name } = results().find(r => r.item === item);
-      OTPhotoBatch.saveBlob(blob, name);
+      saveOne(results().find(r => r.item === item));
     });
   }
 
-  const STATES = { ...OTPhotoUi.STATES, converting: 'Converting…' };
+  const STATES = { ...OTPhotoUi.STATES, converting: 'Converting…', developing: 'Developing…' };
 
   function paintRow(item) {
     const { row, file, prepared, state } = item;
     const done = state === 'ready' && isCurrent(item);
-    const shown = done ? 'done' : state === 'unusable' || (state === 'ready' && item.error) ? 'failed' : state;
+    const developing = state === 'opening' && isRaw(item) && raw.value.method === 'develop';
+    const shown = done ? 'done' : developing ? 'developing' : state === 'unusable' || (state === 'ready' && item.error) ? 'failed' : state;
     row.dataset.state = shown;
     row.querySelector('.ic-state').textContent = STATES[shown];
 
@@ -213,9 +239,13 @@ const icBatch = (() => {
     const format = $('icFormat').value;
     $('icQualityGroup').hidden = !OUTPUTS[format].lossy;
     $('icQualityValue').textContent = $('icQuality').value;
-    $('icUnchangedHint').hidden = format !== 'jpg' || !items.some(item => item.prepared && item.prepared.finished);
+    $('icRawGroup').hidden = !items.some(isRaw);
+    $('icExposureGroup').hidden = $('icRawGroup').hidden || raw.value.method !== 'develop';
 
-    const hints = new Set(usable().map(item => methodHint(item.file, item.prepared)).filter(Boolean));
+    // About the way that is chosen. A photo that had to be read in another way says so itself.
+    const asChosen = usable().filter(({ prepared }) => !prepared || !prepared.method || prepared.method === raw.value.method);
+    $('icUnchangedHint').hidden = format !== 'jpg' || !asChosen.some(item => item.prepared && item.prepared.finished);
+    const hints = new Set(asChosen.map(item => methodHint(item.file, item.prepared || raw.value)).filter(Boolean));
     $('icMethod').hidden = !hints.size;
     $('icMethod').textContent = [...hints].join(' ');
 
@@ -275,9 +305,9 @@ const icBatch = (() => {
       remarks.before = 'Nothing new to convert.';
     }
     if (items.length === 1 && remarks.before !== 'Cancelled.') {
-      for (const { blob, name } of results()) {
-        OTPhotoBatch.saveBlob(blob, name);
-        remarks = { before: '', after: `Saved as ${name}.` };
+      for (const file of results()) {
+        saveOne(file);
+        remarks = { before: '', after: `Saved as ${file.name}.` };
       }
     }
     refresh();
@@ -293,11 +323,17 @@ const icBatch = (() => {
     });
   }
 
+  function saveOne({ item, blob, name }) {
+    OTPhotoBatch.saveBlob(blob, name);
+    item.result.saved = true;
+  }
+
   async function saveAll() {
-    const files = results();
+    const files = results(), saved = files.map(({ item }) => item.result);
     $('icSaveAll').disabled = true;
     $('icSaveAll').textContent = OTPhotoBatch.canZip(files) ? 'Building the ZIP…' : 'Saving…';
     const how = await OTPhotoBatch.saveFiles(files, 'photos.zip');
+    for (const result of saved) result.saved = true;
     remarks = { before: '', after: how };
     $('icSaveAll').disabled = false;
     refresh();
@@ -316,6 +352,10 @@ const icBatch = (() => {
   $('icConvert').addEventListener('click', convertAll);
   $('icSaveAll').addEventListener('click', saveAll);
   $('icClear').addEventListener('click', () => { remove([...items]); notice.undo.focus(); });
+  // Converted photos exist only on this page. The originals are safe, so an unfinished list alone is no reason to ask.
+  window.addEventListener('beforeunload', e => {
+    if (running || results().some(({ item }) => !item.result.saved)) e.preventDefault();
+  });
 
   icPreview.connect({
     items: () => items.filter(item => item.prepared),

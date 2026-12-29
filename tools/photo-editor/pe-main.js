@@ -38,33 +38,13 @@
   /** Back to the photo as it was opened, with one step back. */
   async function reset(photo) {
     const edited = peState.isEdited(photo);
-    let before = null;
     try {
-      await peRender.store();
-      before = peState.editsOf(photo);
-    } catch { /* no memory for a copy: the reset works, but cannot be undone */ }
-    try {
-      await peRender.reset();
+      const undoable = edited && await peUndo.around(photo, `All edits of ${photo.name} were reset.`, peRender.reset);
+      if (!undoable) peState.say('↺ All edits reset.');
     } catch (e) {
       peState.say('The original photo could not be read again: ' + e.message, 'err');
-      return;
-    }
-    peState.say(edited && before ? '' : '↺ All edits reset.');
-    if (!edited || !before) return;
-    offered = { photo, run };
-    peState.notice.offer(`All edits of ${photo.name} were reset.`, run);
-
-    function run() {
-      offered = null;
-      peState.exclusive(() => peRender.restore(photo, before)).catch(e => peState.say(e.message, 'err'));
     }
   }
-
-  let offered = null;
-  // New edits after a reset would be lost by undoing it.
-  peState.onChange(photo => {
-    if (offered && offered.photo === photo && peState.isEdited(photo)) peState.notice.clear(offered.run);
-  });
 
   $('resetBtn').addEventListener('click', () => peState.onPhoto(reset));
 

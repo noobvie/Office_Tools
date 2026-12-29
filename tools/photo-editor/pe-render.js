@@ -276,12 +276,25 @@ const peRender = (() => {
     return finish();
   }
 
-  /** Undoes reset(). edits = peState.editsOf(photo) from before it. The photo may be off the screen by now;
+  /** Goes on with other pixels from the photo's file. Settings, texts and shapes stay, edits of the pixels do
+      not. prepared = what OTPhotoFormats.prepare() gave -> a note for the user, or '' */
+  async function reread(prepared) {
+    const { photo } = peState, { value, note } = await decode(prepared), { auto, adj } = photo;
+    const overlays = peOverlays.scaled(photo.overlays, value.canvas.width / main.width);
+    peState.resetEdits(photo);
+    Object.assign(photo, { prepared, overlays, auto, adj });
+    setBase(value);
+    await finish();
+    return note;
+  }
+
+  /** Puts a photo back. before = peState.stateOf(photo) from then. The photo may be off the screen by now;
       then its data is all there is to put back. */
-  async function restore(photo, edits) {
+  async function restore(photo, before) {
     const visible = photo === peState.photo;
-    const pixels = visible && edits.edits !== photo.edits ? await decode(edits.edited || photo.prepared) : null;
-    Object.assign(photo, edits);
+    const other = before.edits !== photo.edits || before.prepared !== photo.prepared;
+    const pixels = visible && other ? await decode(before.edited || before.prepared) : null;
+    Object.assign(photo, before);
     if (pixels) setBase(pixels.value);
     else version++;
     peState.changed();
@@ -354,6 +367,29 @@ const peRender = (() => {
     endEdit();
   }
 
+  /** Makes everything but the main subject transparent. findSubject(canvas) -> an ImageBitmap whose alpha says
+      what stays. Texts and shapes are not part of it. When it rejects, nothing has changed.
+      -> true when adjustments were applied to the photo first */
+  async function cutOut(findSubject) {
+    makeSmall();
+    const mask = await findSubject(small.canvas);
+    try {
+      const applied = await applySettings(), { width, height } = main;
+      peState.photo.hasTransparency = true;
+      edit({ x: 0, y: 0, width, height }, ctx => {
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(mask, 0, 0, width, height);
+        ctx.restore();
+      });
+      endEdit();
+      return applied;
+    } finally {
+      release(mask);
+    }
+  }
+
   /** Goes on with other pixels, which already contain all edits made so far. */
   function replace(ctx) {
     peState.photo.overlays = [];
@@ -414,7 +450,7 @@ const peRender = (() => {
 
   return {
     get size() { return { width: main.width, height: main.height }; },
-    open, store, clear, reset, restore, applySettings, edit, endEdit, editPixels, replace, resize,
+    open, store, clear, reset, reread, restore, applySettings, edit, endEdit, editPixels, cutOut, replace, resize,
     update, finishSoon, measure, copy, showDraft, addOverlay, removeLastOverlay, colourAt, toFile,
     /** Shows the photo without its adjustments while `on`. */
     compare(on) { comparing = on; paint(); },

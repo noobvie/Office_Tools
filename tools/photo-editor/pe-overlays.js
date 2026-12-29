@@ -14,6 +14,13 @@ const peOverlays = (() => {
     ctx.restore();
   }
 
+  const LENGTHS = ['x', 'y', 'size', 'x1', 'y1', 'x2', 'y2', 'strokeW'];
+
+  /** The same texts and shapes for a photo that is `factor` times as wide. */
+  const scaled = (overlays, factor) => overlays.map(o => ({
+    ...o, ...Object.fromEntries(LENGTHS.filter(key => key in o).map(key => [key, o[key] * factor])),
+  }));
+
   function drawText(ctx, o) {
     ctx.globalAlpha = o.opacity;
     ctx.font = `${o.bold ? 'bold ' : ''}${o.italic ? 'italic ' : ''}${o.size}px ${o.font}`;
@@ -56,6 +63,7 @@ const peOverlays = (() => {
   }
 
   return {
+    scaled,
     draw,
     /** All of them. size = that of the photo they were placed on, if the canvas has another one. */
     drawAll(ctx, overlays, size = ctx.canvas) {

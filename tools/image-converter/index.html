@@ -17,7 +17,7 @@
   <meta name="twitter:title" content="Free Image Converter — Canon CR3, HEIC and TIFF to JPG, PNG, WebP">
   <meta name="twitter:description" content="Convert Canon CR3, HEIC (iPhone), TIFF, PNG and WebP photos to JPG, PNG or WebP, many at once. Auto Enhance, resize, compress and ZIP download. Runs in your browser, no uploads.">
   <link rel="canonical" href="https://tools.grin.money/tools/image-converter/">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Image Converter","description":"Convert Canon CR3, HEIC (iPhone), TIFF, PNG and WebP photos to JPG, PNG or WebP, many at once. Auto Enhance, resize, compress and ZIP download. Runs in your browser, no uploads.","applicationCategory":"WebApplication","operatingSystem":"Any","featureList":["Canon CR3 to JPG: extracts the full-size JPEG the camera stored","HEIC, TIFF, SVG, PNG, WebP, GIF and BMP to JPG, PNG or WebP","Batch conversion with ZIP download","Auto Enhance for exposure, contrast and color, with adjustable strength","Compress and resize"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/image-converter/"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Image Converter","description":"Convert Canon CR3, HEIC (iPhone), TIFF, PNG and WebP photos to JPG, PNG or WebP, many at once. Auto Enhance, resize, compress and ZIP download. Runs in your browser, no uploads.","applicationCategory":"WebApplication","operatingSystem":"Any","featureList":["Canon CR3 to JPG: extracts the full-size JPEG the camera stored, or develops the RAW data with adjustable exposure","HEIC, TIFF, SVG, PNG, WebP, GIF and BMP to JPG, PNG or WebP","Batch conversion with ZIP download","Auto Enhance for exposure, contrast and color, with adjustable strength","Compress and resize"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/image-converter/"}</script>
   <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
   <link rel="stylesheet" href="../../css/style.css">
   <style>
@@ -62,7 +62,7 @@
     .ic-note { font-size: .77rem; color: var(--ink-warn); overflow-wrap: anywhere; }
     .ic-note.ic-error { color: var(--ink-err); }
     .ic-state { font-size: .8rem; font-weight: 600; white-space: nowrap; color: var(--ink-muted); }
-    .ic-item[data-state=opening] .ic-state, .ic-item[data-state=converting] .ic-state { color: var(--ink-warn); }
+    .ic-item:is([data-state=opening], [data-state=developing], [data-state=converting]) .ic-state { color: var(--ink-warn); }
     .ic-item[data-state=done] .ic-state { color: var(--ink-ok); }
     .ic-item[data-state=failed] .ic-state { color: var(--ink-err); }
     .ic-remove { grid-column: 5; width: 2.1rem; height: 2.1rem; border: 0; border-radius: 6px; background: transparent; color: var(--ink-muted); font-size: 1rem; cursor: pointer; }
@@ -166,7 +166,7 @@
 
 <section class="tool-about">
   <h2>About Image Converter</h2>
-  <p>Photos from a <strong>Canon camera (CR3)</strong> or an <strong>iPhone (HEIC)</strong> do not open in every app. This tool turns a whole folder of them into <strong>JPG, PNG or WebP</strong>, and also reads TIFF, SVG, WebP, GIF and BMP. For CR3 it extracts the full-size JPEG the camera stored in the file, so you get the colors you saw on the camera screen. It does not develop the RAW data.</p>
+  <p>Photos from a <strong>Canon camera (CR3)</strong> or an <strong>iPhone (HEIC)</strong> do not open in every app. This tool turns a whole folder of them into <strong>JPG, PNG or WebP</strong>, and also reads TIFF, SVG, WebP, GIF and BMP. For CR3 it takes the full-size JPEG the camera stored in the file, so you get the colors you saw on the camera screen. Or choose <strong>Develop from RAW</strong> to build the photo from the sensor data: that takes a few seconds, brings back detail in photos that are too bright or too dark, and also opens photos shot in HDR mode.</p>
   <p><strong>Auto Enhance</strong> brightens dark photos, tones down washed-out ones, reduces color casts and sharpens lightly. It looks at each photo separately and leaves good ones almost alone. Set the strength for all photos, or click one to compare and adjust it. Your photos never leave your device: there is no upload, no account and no watermark.</p>
 </section>
 
@@ -206,6 +206,14 @@
           <div class="form-group" id="icQualityGroup">
             <label for="icQuality">Quality: <span id="icQualityValue">85</span>%</label>
             <input type="range" id="icQuality" min="1" max="100" value="85">
+          </div>
+          <div class="form-group" id="icRawGroup" hidden>
+            <label for="icRawMethod">Canon CR3 photos</label>
+            <select id="icRawMethod"></select>
+          </div>
+          <div class="form-group" id="icExposureGroup">
+            <label for="icExposure">RAW exposure: <output id="icExposureValue" for="icExposure"></output></label>
+            <input type="range" id="icExposure" min="-3" max="3" step="0.5" value="0" title="Brings back detail in photos that are too bright or too dark">
           </div>
           <p class="ic-text ic-wide" id="icUnchangedHint" hidden>At 100%, with the original size and no Auto Enhance, the camera's JPEG from a CR3 file is saved unchanged.</p>
         </fieldset>
@@ -371,14 +379,16 @@
 </dialog>
 
 <script src="../../js/common.js"></script>
-<script src="../../js/photo-cr3.js?v=20270101"></script>
-<script src="../../js/photo-enhance.js?v=20270101"></script>
-<script src="../../js/photo-formats.js?v=20270101"></script>
-<script src="../../js/photo-worker.js?v=20270101"></script>
-<script src="../../js/photo-batch.js?v=20270101"></script>
-<script src="../../js/photo-ui.js?v=20270101"></script>
-<script src="ic-preview.js?v=20270101"></script>
-<script src="ic-batch.js?v=20270101"></script>
-<script src="ic-single.js?v=20270101"></script>
+<script src="../../js/photo-cr3.js?v=20270102"></script>
+<script src="../../js/photo-enhance.js?v=20270102"></script>
+<script src="../../js/photo-raw.js?v=20270102"></script>
+<script src="../../js/photo-worker.js?v=20270102"></script>
+<script src="../../js/photo-tasks.js?v=20270102"></script>
+<script src="../../js/photo-formats.js?v=20270102"></script>
+<script src="../../js/photo-batch.js?v=20270102"></script>
+<script src="../../js/photo-ui.js?v=20270102"></script>
+<script src="ic-preview.js?v=20270102"></script>
+<script src="ic-batch.js?v=20270102"></script>
+<script src="ic-single.js?v=20270102"></script>
 </body>
 </html>

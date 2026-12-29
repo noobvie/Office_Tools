@@ -1,19 +1,16 @@
 /* ---------- Photo batch: work on many photos, one at a time -------------------------------
-   Global OTPhotoBatch, module.exports in node. Needs photo-enhance.js, photo-formats.js and
-   photo-worker.js. Knows nothing about file formats (photo-formats.js) or page elements.
+   Global OTPhotoBatch, module.exports in node. Needs photo-enhance.js, photo-formats.js,
+   photo-worker.js and photo-tasks.js. Knows nothing about file formats (photo-formats.js) or page elements.
 
      const { blob, stats } = await OTPhotoBatch.thumbnail(prepared.blob);
      const out = await OTPhotoBatch.process({ prepared }, { format: 'jpg', quality: 90 });
      OTPhotoBatch.saveBlob(out.blob, OTPhotoBatch.outputName(file.name, out.blob));
 
-   Pixel work runs in js/photo-worker.js, or on the page when no worker can be used. Jobs from the whole
-   page wait in one line, so there is never more than one photo's worth of pixels in memory. */
+   All pixel work goes through OTPhotoTasks.run(), so only one photo is worked on at a time. */
 (function (root) {
   'use strict';
 
-  // The worker must have the same ?v= as this script: see photo-worker.js.
-  const SCRIPT = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
-  const WORKER_URL = SCRIPT.replace('photo-batch.js', 'photo-worker.js');
+  const runTask = (...args) => root.OTPhotoTasks.run(...args);
 
   const OUTPUTS = Object.freeze({
     jpg: { label: 'JPG', type: 'image/jpeg', lossy: true },
@@ -24,79 +21,6 @@
   const THUMBNAIL_SIDE = 512;               // also the size that Auto Enhance's statistics are made for
   // JSZip builds the archive in memory next to the photos.
   const ZIP_MAX_BYTES = 1024 * 1024 * 1024;
-
-  const cancelled = () => new DOMException('Cancelled', 'AbortError');
-  const throwIfCancelled = signal => { if (signal && signal.aborted) throw cancelled(); };
-
-  /* ══ Running a task ══ */
-
-  let worker = null;                        // Promise of a Worker, or of null when the page must do the work
-
-  function startWorker() {
-    return new Promise(resolve => {
-      let w;
-      try {
-        if (typeof OffscreenCanvas === 'undefined') throw new Error('no OffscreenCanvas');
-        w = new Worker(WORKER_URL);         // throws from file:, and where Worker is missing
-      } catch {
-        resolve(null);
-        return;
-      }
-      const settle = ok => {
-        w.onmessage = w.onerror = null;
-        if (!ok) w.terminate();
-        resolve(ok ? w : null);
-      };
-      w.onmessage = e => settle(e.data.ready);
-      w.onerror = e => { e.preventDefault(); settle(false); };       // the script is missing or blocked
-    });
-  }
-
-  function runInWorker(w, task, input, signal) {
-    return new Promise((resolve, reject) => {
-      const finish = (settle, value) => {
-        w.onmessage = w.onerror = null;
-        if (signal) signal.removeEventListener('abort', stop);
-        settle(value);
-      };
-      // A running task cannot be interrupted, so its worker ends with it. The next task starts a new one.
-      const abandon = error => { w.terminate(); worker = null; finish(reject, error); };
-      const stop = () => abandon(cancelled());
-      if (signal) signal.addEventListener('abort', stop);
-      w.onmessage = ({ data }) => {
-        if (data.output) finish(resolve, data.output);
-        else finish(reject, Object.assign(new Error(data.error), { code: data.code }));
-      };
-      w.onerror = e => {
-        e.preventDefault();
-        abandon(new Error('This photo could not be processed. The browser may be out of memory.'));
-      };
-      w.postMessage({ task, input }, input.bitmap ? [input.bitmap] : []);
-    });
-  }
-
-  let line = Promise.resolve();
-
-  /** Runs one task of photo-worker.js after all earlier ones. Rejects with AbortError when cancelled.
-      A function cannot be sent to a worker, so a task with `paint` runs on the page. */
-  function runTask(task, input, { signal, paint } = {}) {
-    const result = line.then(async () => {
-      throwIfCancelled(signal);
-      if (!paint) {
-        worker = worker || startWorker();
-        const w = await worker;
-        throwIfCancelled(signal);
-        if (w) return runInWorker(w, task, input, signal);
-      }
-      return root.OTPhotoRender.tasks[task](input, {
-        paint,
-        onYield: root.OTPhotoRender.nextTask,
-        isCancelled: () => !!signal && signal.aborted,
-      });
-    });
-    line = result.catch(() => {});
-    return result;
-  }
 
   /* ══ Photos ══ */
 

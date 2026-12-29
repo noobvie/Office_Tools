@@ -13,6 +13,7 @@ require('../../js/photo-cr3.js');
 require('../../js/photo-enhance.js');
 const F = require('../../js/photo-formats.js');
 const { fit, tasks, CANVAS_TOO_LARGE } = require('../../js/photo-worker.js');
+require('../../js/photo-tasks.js');
 const B = require('../../js/photo-batch.js');
 const Ui = require('../../js/photo-ui.js');
 
@@ -48,6 +49,8 @@ describe('formats', () => {
   });
   test('how a CR3 is read is said in plain words, and not for a small preview', () => {
     assert.equal(F.methodHint(fake('a.cr3')), 'Canon CR3: uses the picture your camera saved inside the file.');
+    assert.equal(F.methodHint(fake('a.cr3'), { method: 'quick' }), F.methodHint(fake('a.cr3')));
+    assert.match(F.methodHint(fake('a.cr3'), { method: 'develop' }), /^Canon CR3: developed from the sensor data/);
     assert.equal(F.methodHint(fake('a.cr3'), { partial: true }), '');
     assert.equal(F.methodHint(fake('a.jpg')), '');
   });
@@ -484,14 +487,14 @@ describe('pictures for a list', () => {
 
 test('both photo pages load every photo script, all with one shared version', () => {
   const versions = new Set();
-  for (const [tool, prefix] of [['image-converter', 'ic-'], ['photo-editor', 'pe-']]) {
+  for (const [tool, prefix, shared] of [['image-converter', 'ic-', 8], ['photo-editor', 'pe-', 9]]) {
     const dir = path.join(__dirname, '../../tools', tool);
     const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
     const scripts = [...page.matchAll(/<script src="((?:\.\.\/\.\.\/js\/photo-|(?:ic|pe)-)[^"?]+)(?:\?v=(\d{8}))?"/g)];
     const own = fs.readdirSync(dir).filter(name => name.endsWith('.js'));
     assert.ok(own.length && own.every(name => name.startsWith(prefix)));
     assert.deepEqual(scripts.map(m => m[1]).filter(name => name.startsWith(prefix)).sort(), own.sort(), tool);
-    assert.equal(scripts.length - own.length, 6, tool);
+    assert.equal(scripts.length - own.length, shared, tool);
     scripts.forEach(m => versions.add(m[2]));
   }
   assert.equal(versions.size, 1);

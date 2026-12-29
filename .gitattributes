@@ -8,6 +8,7 @@
 *.gif binary
 *.ico binary
 *.pdf binary
+*.wasm binary
 *.zip binary
 *.tar binary
 *.gz binary

@@ -5,7 +5,7 @@
      input.accept = OTPhotoFormats.accept;
      const prepared = await OTPhotoFormats.prepare(file);   // rejects with a message for the user
 
-   Needs photo-cr3.js, and otIsHeic / otHeicToPng from common.js.
+   Needs photo-cr3.js, photo-tasks.js, and otIsHeic / otHeicToPng from common.js.
 
    To add a format, add one row to FORMATS:
      id, label      label is what the supported-formats badges show
@@ -13,11 +13,11 @@
      match(file)    the first row that matches wins
      maxBytes       checked before anything is read
      toBlob(file, options)
-                    -> a Blob, or { blob, warning, finished, partial }. Check the pixel count with
+                    -> a Blob, or { blob, warning, finished, partial, method }. Check the pixel count with
                     checkPixels() before decoding where the header allows it.
-     methods        optional: how the photo is read, as [{ id, hint }]. The page shows the hint (see
-                    methodHint), and the chosen id reaches toBlob as options.method. The first one is
-                    the default.
+     methods        optional: the ways to read the photo, as [{ id, label, hint }]. The page offers the labels
+                    and shows the hint (see methodHint), and the chosen id reaches toBlob as options.method.
+                    The first one is the default. toBlob says which one it used.
    A decoder is loaded the first time a file needs it, so pages pay nothing for formats
    nobody opens. No image data leaves the browser. */
 (function (root) {
@@ -108,29 +108,62 @@
 
   /* ---- Canon CR3 ---- */
 
-  async function cr3ToBlob(file) {
-    const info = await root.OTCr3.parse(file);
+  const burstWarning = count => (count > 1 ? `This is a burst file with ${count} photos. Only the first one is used.` : '');
+
+  /** What the camera stored as a finished picture, or null. */
+  function cameraPicture(file, info) {
     if (info.jpeg) {
-      const { count } = info.jpeg;
-      return {
-        blob: root.OTCr3.jpegBlob(file, info),
-        warning: count > 1 ? `This is a burst file with ${count} photos. Only the first one is used.` : '',
-        finished: true,
-      };
+      return { blob: root.OTCr3.jpegBlob(file, info), warning: burstWarning(info.jpeg.count), finished: true };
     }
-    if (info.preview) {
-      let { width, height } = info.preview;
-      if (info.orientation > 4) [width, height] = [height, width];   // 5 to 8 are turned by 90 degrees
-      return {
-        blob: root.OTCr3.jpegBlob(file, info, info.preview),
-        warning: `Only a small preview (${width} x ${height}) was found in this file.`,
-        finished: true, partial: true,
-      };
+    if (!info.preview) return null;
+    let { width, height } = info.preview;
+    if (info.orientation > 4) [width, height] = [height, width];     // 5 to 8 are turned by 90 degrees
+    return {
+      blob: root.OTCr3.jpegBlob(file, info, info.preview),
+      warning: `Only a small preview (${width} x ${height}) was found in this file.`,
+      finished: true, partial: true,
+    };
+  }
+
+  /** Makes the picture from the sensor data, at half the width and height where the device is too small. */
+  async function developRaw(file, { exposure = 0, signal }) {
+    // The decoder's memory is only given back when its worker ends.
+    const run = half => root.OTPhotoTasks.run('develop', { file, exposure, half }, { signal, once: true });
+    let half = isSmallDevice(), out;
+    try {
+      out = await run(half);
+    } catch (e) {
+      if (half || e.code !== root.OTPhotoRender.CANVAS_TOO_LARGE) throw e;
+      half = true;
+      out = await run(half);
     }
-    throw new Error(info.hevc
-      ? 'This photo was shot in HDR mode, so the file has no JPEG inside. Export it as a JPG in Canon\'s software. ' +
-        'For new photos, turn off HDR shooting in the camera.'
-      : 'This CR3 file is damaged or incomplete. Copy it from the camera or its card again.');
+    return { blob: out.blob, warning: half ? 'Developed at half its width and height: the full size needs more memory than this device offers.' : '' };
+  }
+
+  async function cr3ToBlob(file, { method, exposure, signal } = {}) {
+    const info = await root.OTCr3.parse(file), picture = cameraPicture(file, info);
+    const asked = method === 'develop';
+    // Without a full-size picture inside, the sensor data is the only good source.
+    if (!asked && info.jpeg) return { ...picture, method: 'quick' };
+    try {
+      const { blob, warning } = await developRaw(file, { exposure: asked ? exposure : 0, signal });
+      return {
+        blob, method: 'develop',
+        warning: [
+          !asked && `Developed from RAW, because ${info.hevc ? 'photos shot in HDR mode have' : 'this file has'} no ordinary picture inside.`,
+          warning, info.jpeg && burstWarning(info.jpeg.count),
+        ].filter(Boolean).join(' '),
+      };
+    } catch (e) {
+      if (signal && signal.aborted) throw e;
+      if (picture) {
+        const failed = 'This photo could not be developed from RAW, so the picture from the camera is used.';
+        return { ...picture, method: 'quick', warning: [asked && failed, picture.warning].filter(Boolean).join(' ') };
+      }
+      throw new Error(info.hevc
+        ? 'This photo was shot in HDR mode and could not be developed here. Export it as a JPG in Canon\'s software.'
+        : 'This CR3 file is damaged or incomplete. Copy it from the camera or its card again.');
+    }
   }
 
   /* ---- HEIC ---- */
@@ -256,9 +289,10 @@
     row('cr3', 'Canon CR3', ['.cr3'], [], {
       match: file => root.OTCr3.isCr3(file),
       toBlob: cr3ToBlob,
-      methods: [{
-        id: 'quick', hint: 'uses the picture your camera saved inside the file',
-      }],
+      methods: [
+        { id: 'quick', label: 'Camera picture (fast)', hint: 'uses the picture your camera saved inside the file' },
+        { id: 'develop', label: 'Develop from RAW (slower)', hint: 'developed from the sensor data, so colors differ a little from the camera\'s picture' },
+      ],
     }),
     row('heic', 'HEIC/HEIF (iPhone)', ['.heic', '.heif'], [], { match: file => root.otIsHeic(file), toBlob: heicToBlob }),
     row('tiff', 'TIFF', ['.tif', '.tiff'], ['image/tiff'], { maxBytes: LIMITS.tiffBytes, toBlob: tiffToBlob }),
@@ -289,7 +323,8 @@
   /** How this file is read, for the user, or ''. @param {object} [prepared]  of the file, once there is one */
   function methodHint(file, prepared) {
     const { label, methods } = formatOf(file);
-    return methods && !(prepared && prepared.partial) ? `${label}: ${methods[0].hint}.` : '';
+    if (!methods || (prepared && prepared.partial)) return '';
+    return `${label}: ${(methods.find(m => prepared && m.id === prepared.method) || methods[0]).hint}.`;
   }
 
   /** Throws when the file is empty or larger than its format allows. */
@@ -303,9 +338,10 @@
 
   /**
    * @param {File} file
-   * @param {object} [options]  passed on to the format's toBlob, for example { method }
-   * @returns {Promise<{blob:Blob, width:number, height:number, warning:string, source:string, finished:boolean, partial:boolean}>}
-   *   width and height are as shown, after rotation. source is the format's id. finished: the blob
+   * @param {{method?:string, exposure?:number, signal?:AbortSignal}} [options]  passed on to the format's toBlob.
+   *   method: one of the format's methods; exposure in EV, for a RAW photo that is developed
+   * @returns {Promise<{blob:Blob, width:number, height:number, warning:string, source:string, method:string, finished:boolean, partial:boolean}>}
+   *   width and height are as shown, after rotation. source is the format's id, method the way it was read, or ''. finished: the blob
    *   is a complete file by itself, so it may be saved unchanged when no edit is asked for. partial: it
    *   is not the whole photo, only a preview of it.
    */
@@ -313,11 +349,11 @@
     checkFile(file);
     const format = formatOf(file);
     const out = await format.toBlob(file, options);
-    const { blob, warning = '', finished = false, partial = false } = out instanceof Blob ? { blob: out } : out;
+    const { blob, warning = '', method = '', finished = false, partial = false } = out instanceof Blob ? { blob: out } : out;
     // Asks the blob itself: a header elsewhere in the file may state a smaller size than the image has.
     const { width, height } = await withImage(blob, img => ({ width: img.naturalWidth, height: img.naturalHeight }));
     checkPixels(width, height);
-    return { blob, width, height, warning, source: format.id, finished, partial };
+    return { blob, width, height, warning, source: format.id, method, finished, partial };
   }
 
   const api = Object.freeze({

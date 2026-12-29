@@ -43,7 +43,7 @@ the script — adding a third-party host or a hub category is an edit there, not
 - **SRI:** every CDN `<script>`/`<link>` is pinned to an exact version with `integrity` + `crossorigin="anonymous"`; injected loaders set `integrity`/`crossOrigin` too (speech-voice fetches with `integrity` and imports a blob: URL). Hash: `curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A` → `sha384-…`. jsDelivr *generates* some `.min.js` (docx, jsqr) with unstable bytes — confirm the file exists in `data.jsdelivr.com/v1/packages/npm/<pkg>@<ver>?structure=flat` before hashing.
 - **escHtml:** every interpolation of non-literal data into `innerHTML` goes through `escHtml` (common.js; it does NOT escape `'`). In an `onclick` JS string use `data-*` + `this.dataset`. Rendering HTML you did not write (marked output, pasted HTML) goes through `otSetSafeHtml`. A page-local `escHtml` without `"` shadows common.js — never put it in an attribute. Peer/network ids are validated at the source (file-drop `FD_FID_RE`).
 - **Colours:** no `#hex` in a tool's CSS — use theme tokens; ink on a solid accent fill is `var(--on-primary)`, badges are `--X-dim` background + `--X` text. Every `var(--x)` must be defined in all four theme blocks of `css/style.css`.
-- **Accepted residuals** (the `ACCEPTED` table in check-tools.js — file-level, so review those files by eye): intrinsic colours (game boards, syntax/category scales, white paper/QR/iframe surfaces, transparency checkerboards, donate.html brand palette) and server/sample `console.log`. SRI cannot cover tesseract.js's worker/core/wasm and `tessdata` language files, transformers.js's onnx wasm + HuggingFace weights, or the pdf.js worker (pinned only). Known broken, not fixed: photo-editor Remove Background (`@imgly/background-removal` 404). image-upscale uses Upscaler's default model only.
+- **Accepted residuals** (the `ACCEPTED` table in check-tools.js — file-level, so review those files by eye): intrinsic colours (game boards, syntax/category scales, white paper/QR/iframe surfaces, transparency checkerboards, donate.html brand palette) and server/sample `console.log`. SRI cannot cover tesseract.js's worker/core/wasm and `tessdata` language files, transformers.js's onnx wasm + HuggingFace weights, or the pdf.js worker (pinned only). image-upscale uses Upscaler's default model only.
 - **Analytics:** GA4 (`OT_GA_ID` in common.js) is kept site-wide, disclosed in `pages/privacy.html`; skipped on localhost/file:. No other tracker — the `hosts` rule fails any other.
 
 **Deploy to server:**
@@ -88,10 +88,15 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
 
 - `../../js/photo-*.js` — **shared by image-converter (`ic-*.js`) and photo-editor (`pe-*.js`)**. One way only:
   page → `photo-ui` (controls), `photo-batch` (queue, names, ZIP) → `photo-formats` (the table of input formats: a new
-  format is a new row) → `photo-cr3`; `photo-worker` holds the pixel work, `photo-enhance` the Auto Enhance math.
+  format is a new row) → `photo-cr3` and `photo-tasks` (one line for all pixel work, worker or page) → `photo-worker` (the
+  pixel work) → `photo-enhance` (Auto Enhance math), `photo-raw` (RAW decoding with `js/vendor/flashraw-*`).
   - All of them and the `ic-`/`pe-` files carry **one `?v=`** in both pages: change any, bump all (the worker takes it over).
   - CR3 gives the JPEG the camera stored. It has no EXIF orientation and no color space of its own, so `photo-cr3` adds
     EXIF and ICC blocks from the CR3; without them photos lie on their side and Adobe RGB looks dull.
+  - "Develop from RAW" is optional, and automatic for a CR3 without a JPEG (HDR mode). The decoder is young: before an
+    update, compare all sample cameras by eye, also at -2 EV, where wrong sensor limits show as pink highlights.
+  - Remove Background: `photo-cutout.js` + its worker, which checks runtime and model against a SHA-256. Do not go back to
+    `@imgly/background-removal`: it is AGPL.
   - Only one photo is worked on at a time (the editor also holds the one on screen); the rest are Blobs and data.
   - Tests: `backend/test/photo-*.test.js` (no pixels: check drawing and encoding in a real browser).
 

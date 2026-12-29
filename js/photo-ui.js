@@ -106,6 +106,44 @@
     };
   }
 
+  const SETTLE_MS = 400;
+
+  /**
+   * How RAW photos are read, and the exposure for the method that develops them. Reading takes seconds, so
+   * onChange waits until the slider is released and rests.
+   * @param {{method:HTMLSelectElement, exposure:HTMLInputElement, output:HTMLElement, row:HTMLElement}} elements
+   *   row holds the slider and is hidden while it has no effect
+   * @param {{id:string, label:string}[]} methods  of the format, see photo-formats.js
+   * @param {function} onChange  gets { method, exposure }, exposure in EV
+   * @returns {{value:{method,exposure}, set:function}} set() shows a value without calling onChange
+   */
+  function developControl({ method, exposure, output, row }, methods, onChange) {
+    let timer = 0;
+    const read = () => ({ method: method.value, exposure: Number(exposure.value) });
+    const paint = () => {
+      row.hidden = method.value !== 'develop';
+      const ev = Number(exposure.value);
+      output.textContent = `${ev > 0 ? '+' : ev < 0 ? '−' : ''}${Math.abs(ev)} EV`;
+    };
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => onChange(read()), SETTLE_MS);
+    };
+    method.append(...methods.map(({ id, label }) => new Option(label, id)));
+    exposure.addEventListener('input', paint);
+    exposure.addEventListener('change', later);
+    method.addEventListener('change', () => { paint(); later(); });
+    paint();
+    return {
+      get value() { return read(); },
+      set(value) {
+        method.value = value.method;
+        exposure.value = value.exposure;
+        paint();
+      },
+    };
+  }
+
   /** Buttons of which one is chosen, like tabs. aria-pressed tells which. onChoose(button) is optional. */
   function choice(buttons, onChoose = () => {}) {
     const choose = chosen => {
@@ -267,7 +305,7 @@
   }
 
   const api = Object.freeze({
-    passFocus, bindDrop, bindDropZone, holdToCompare, strengthControl, choice, noticeBar, removeWithUndo, progressControl,
+    passFocus, bindDrop, bindDropZone, holdToCompare, strengthControl, developControl, choice, noticeBar, removeWithUndo, progressControl,
     STATES, describeRun, describeCount, describeRecipe,
   });
   root.OTPhotoUi = api;

@@ -5,6 +5,7 @@
      state              'waiting' -> 'opening' -> 'ready', or 'unusable'; 'saving' while its file is made
      error              why it could not be opened or saved, or ''
      prepared           what OTPhotoFormats.prepare() made of the file; brings the untouched photo back
+     raw                how a RAW file was asked to be read: { method, exposure }, see OTPhotoFormats.prepare()
      note               what the user should know about the opened file
      sourceFormat       the export format offered first, a key of OTPhotoBatch.OUTPUTS
      transparent        the file itself has transparent parts
@@ -40,7 +41,7 @@ const peState = (() => {
 
   const create = file => ({
     id: ++lastId, file, name: file.name, state: 'waiting', error: '',
-    prepared: null, note: '', sourceFormat: 'jpg', transparent: false, thumb: null, thumbUrl: '', size: null, ...noEdits(),
+    prepared: null, raw: { method: 'quick', exposure: 0 }, note: '', sourceFormat: 'jpg', transparent: false, thumb: null, thumbUrl: '', size: null, ...noEdits(),
   });
 
   /** Tells the panels that something about the photo on screen changed, so that they show it. */
@@ -114,8 +115,10 @@ const peState = (() => {
     create, changed, settingsOf, pixelsOf, isEdited, isSaved, fingerprint, exclusive, onPhoto, notice, say,
     /** The number for `edits` after the pixels were changed. */
     nextEdit: () => ++lastEdit,
-    /** Everything that resetEdits() forgets, to be put back with Object.assign(). */
-    editsOf: target => Object.fromEntries(['size', ...Object.keys(noEdits())].map(key => [key, target[key]])),
+    /** Everything about a photo that an edit, a reset or reading its file anew can change, to be put back with
+        Object.assign(). */
+    stateOf: target => Object.fromEntries(
+      ['size', 'prepared', 'raw', 'note', 'thumb', ...Object.keys(noEdits())].map(key => [key, target[key]])),
     resetSettings: target => Object.assign(target, neutralSettings()),
     resetEdits: target => Object.assign(target, noEdits()),
   };

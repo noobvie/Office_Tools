@@ -282,37 +282,35 @@ const peTools = (() => {
 
   /* ── remove background ── */
 
-  function progress(percent, label) {
-    $('bgProg').hidden = false;
-    $('bgProgFill').style.width = percent + '%';
-    $('bgProgLabel').textContent = label;
+  const cutProgress = OTPhotoUi.progressControl({
+    box: $('bgProgress'), bar: $('bgProgressBar'), text: $('bgProgressText'), cancel: $('bgCancel'),
+  });
+
+  function showCutStage({ stage: step, done, total }) {
+    if (step === 'download') {
+      cutProgress.update({ done, total });
+      $('bgProgressText').textContent = 'Loading the AI model…';
+    } else {
+      $('bgProgressBar').removeAttribute('value');             // how long it will take is not known
+      $('bgProgressText').textContent = step === 'start' ? 'Starting the AI model…' : 'Finding the subject…';
+    }
   }
 
-  $('removeBgBtn').addEventListener('click', () => peState.onPhoto(async photo => {
-    $('removeBgBtn').textContent = '⏳ Loading…';
+  $('removeBgBtn').addEventListener('click', () => run('bgStatus', async photo => {
+    const signal = cutProgress.start();
     report('bgStatus', '');
+    OTPhotoUi.passFocus($('removeBgBtn'), $('bgCancel'));
     try {
-      progress(5, 'Loading AI model (~40 MB)…');
-      const { removeBackground } = await import(
-        'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.4.5/dist/browser/index.js'
-      );
-      progress(40, 'Processing image…');
-      const cutOut = await removeBackground((await peRender.toFile('image/png')).blob);
-      progress(95, 'Processing image…');
-      const { width, height } = peRender.size;
-      const bitmap = await OTPhotoBatch.proxy(cutOut, Math.max(width, height));
-      const ctx = OTPhotoRender.canvasContext(width, height);
-      ctx.drawImage(bitmap, 0, 0, width, height);
-      OTPhotoRender.release(bitmap);
-      photo.hasTransparency = true;
-      await peRender.replace(ctx);
-      progress(100, '✅ Background removed!');
-      report('bgStatus', '✅ Export format locked to PNG (transparent background).', 'ok');
-      $('removeBgBtn').textContent = '🔄 Remove Background Again';
+      let applied = false;
+      await peUndo.around(photo, `The background of ${photo.name} was removed.`, async () => {
+        applied = await peRender.cutOut(canvas => OTCutout.findSubject(canvas, { signal, onProgress: showCutStage }));
+      });
+      report('bgStatus', '✅ Background removed. The photo will be saved as PNG.' + (applied ? ' ' + APPLIED : ''), 'ok');
     } catch (e) {
-      progress(0, 'Error: ' + e.message);
-      report('bgStatus', '❌ Failed: ' + e.message, 'err');
-      $('removeBgBtn').textContent = '🤖 Retry Remove Background';
+      if (!signal.aborted) throw e;
+      report('bgStatus', 'Cancelled. The photo was not changed.');
+    } finally {
+      cutProgress.finish('');
     }
   }));
 
@@ -354,7 +352,6 @@ const peTools = (() => {
     if (photo === shown) return;
     shown = photo;
     for (const id of ['resizeStatus', 'shapeStatus', 'replaceStatus', 'bgStatus']) report(id, '');
-    $('bgProg').hidden = true;
   });
 
   return {

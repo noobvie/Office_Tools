@@ -17,8 +17,8 @@
   <meta name="twitter:title" content="Quick Photo Editor: Auto Enhance, Resize and Edit Many Photos at Once">
   <meta name="twitter:description" content="Edit one photo or many at once in your browser: Auto Enhance, colors, resizing, text, shapes and background removal, then download all as a ZIP. Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF. No uploads.">
   <link rel="canonical" href="https://tools.grin.money/tools/photo-editor/">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Quick Photo Editor","description":"Edit one photo or many at once in your browser: Auto Enhance, colors, resizing, text, shapes and background removal, then download all as a ZIP. Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF. No uploads.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/photo-editor/","featureList":["Several photos at once, each with its own edits, and one ZIP download","Auto Enhance for exposure, contrast and color, with adjustable strength, for one photo or all","Remove background (AI, browser-based)","Resize with social media presets (Facebook, LinkedIn, YouTube, Instagram, Passport)","Color adjustments: brightness, contrast, saturation, hue, temperature","Add text overlays","Draw shapes","Replace a color everywhere in the photo","Blur and sharpen","No file upload — 100% client-side","Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF (page 1)"]}</script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does this tool upload my photos?","acceptedAnswer":{"@type":"Answer","text":"No. All editing happens entirely in your browser using the Canvas API and WebAssembly. Your images never leave your device."}},{"@type":"Question","name":"What file formats are supported?","acceptedAnswer":{"@type":"Answer","text":"You can open JPG, PNG, WebP, HEIC (iPhone), Canon CR3, TIFF (first page), SVG, GIF (first frame) and BMP files. PDF files are opened as an image of page 1. For a CR3 file the editor uses the full-size JPEG the camera stored in it. Photos are saved as JPG, PNG or WebP."}},{"@type":"Question","name":"Can I edit several photos at once?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open or drop several files and switch between them in the strip above the photo. Each photo keeps its own edits. Auto Enhance, its strength and the color sliders can be applied to all photos in one step, and Download all saves every photo in one ZIP file."}},{"@type":"Question","name":"What does Auto Enhance do?","acceptedAnswer":{"@type":"Answer","text":"It measures the brightness, contrast and color cast of each photo, corrects them and sharpens lightly. Photos that are already well exposed are left almost alone. You set the strength, and can hold Compare to see the original. It cannot bring back parts that are completely white or black, or make a badly blurred photo sharp."}},{"@type":"Question","name":"How large can a photo be?","acceptedAnswer":{"@type":"Answer","text":"Up to 100 MB (TIFF: 200 MB) and 60 megapixels. The photo is edited and saved at full size. On a device with little memory a very large photo is scaled down to 16 megapixels, and the editor tells you so."}},{"@type":"Question","name":"How does background removal work?","acceptedAnswer":{"@type":"Answer","text":"Background removal uses an AI model (@imgly/background-removal) that runs entirely in your browser via WebAssembly. The ~40 MB model is downloaded once and cached — your image never leaves your device."}}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Quick Photo Editor","description":"Edit one photo or many at once in your browser: Auto Enhance, colors, resizing, text, shapes and background removal, then download all as a ZIP. Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF. No uploads.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/photo-editor/","featureList":["Several photos at once, each with its own edits, and one ZIP download","Auto Enhance for exposure, contrast and color, with adjustable strength, for one photo or all","Remove the background with an AI model that runs in the browser","Resize with social media presets (Facebook, LinkedIn, YouTube, Instagram, Passport)","Color adjustments: brightness, contrast, saturation, hue, temperature","Add text overlays","Draw shapes","Replace a color everywhere in the photo","Blur and sharpen","No file upload — 100% client-side","Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF (page 1)"]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does this tool upload my photos?","acceptedAnswer":{"@type":"Answer","text":"No. All editing happens entirely in your browser using the Canvas API and WebAssembly. Your images never leave your device."}},{"@type":"Question","name":"What file formats are supported?","acceptedAnswer":{"@type":"Answer","text":"You can open JPG, PNG, WebP, HEIC (iPhone), Canon CR3, TIFF (first page), SVG, GIF (first frame) and BMP files. PDF files are opened as an image of page 1. For a CR3 file the editor uses the full-size JPEG the camera stored in it. You can also have it developed from the RAW data and set the exposure, which brings back detail in photos that are too bright or too dark. Photos are saved as JPG, PNG or WebP."}},{"@type":"Question","name":"Can I edit several photos at once?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open or drop several files and switch between them in the strip above the photo. Each photo keeps its own edits. Auto Enhance, its strength and the color sliders can be applied to all photos in one step, and Download all saves every photo in one ZIP file."}},{"@type":"Question","name":"What does Auto Enhance do?","acceptedAnswer":{"@type":"Answer","text":"It measures the brightness, contrast and color cast of each photo, corrects them and sharpens lightly. Photos that are already well exposed are left almost alone. You set the strength, and can hold Compare to see the original. It cannot bring back parts that are completely white or black, or make a badly blurred photo sharp."}},{"@type":"Question","name":"How large can a photo be?","acceptedAnswer":{"@type":"Answer","text":"Up to 100 MB (TIFF: 200 MB) and 60 megapixels. The photo is edited and saved at full size. On a device with little memory a very large photo is scaled down to 16 megapixels, and the editor tells you so."}},{"@type":"Question","name":"How does background removal work?","acceptedAnswer":{"@type":"Answer","text":"An AI model finds the person, animal or object in front and makes everything else transparent. It runs in your browser, on the graphics card where possible, so your photo never leaves your device. The first time, about 50 MB are downloaded and kept for later. It works best with one clear subject; fine hair, glass and busy scenes can come out imperfect."}}]}</script>
   <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
   <link rel="stylesheet" href="../../css/style.css">
   <style>
@@ -154,6 +154,7 @@
     /* ── Sliders ── */
     .adj-row { display: grid; grid-template-columns: 100px minmax(0, 1fr) 42px; align-items: center; gap: .5rem; margin-bottom: .5rem; }
     .pe-sized { grid-template-columns: 100px minmax(0, 1fr) 100px; }
+    #rawMethod { grid-column: 2 / -1; }   /* no value beside it, and its options are long */
     .adj-label { font-size: .82rem; font-weight: 500; color: var(--ink-muted); }
     .adj-val { font-size: .78rem; color: var(--ink-accent); font-weight: 700; text-align: right; }
 
@@ -181,12 +182,6 @@
     /* ── Colors ── */
     .color-swatch { width: 28px; height: 28px; border-radius: 5px; border: 2px solid var(--border); display: inline-block; background: var(--bg-secondary); }
     input[type=color] { width: 40px; height: 30px; cursor: pointer; border: none; background: none; }
-
-    /* ── Progress ── */
-    .prog-wrap { margin-top: .5rem; }
-    .prog-bar { height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
-    .prog-fill { height: 100%; background: var(--primary); border-radius: 3px; transition: width .3s; width: 0%; }
-    .prog-label { font-size: .76rem; color: var(--ink-muted); margin-top: .25rem; }
 
     /* ── Status ── */
     .status-bar { font-size: .82rem; color: var(--ink-muted); margin-top: .4rem; min-height: 1.2rem; }
@@ -244,7 +239,7 @@
 
 <section class="tool-about">
   <h2>About Quick Photo Editor</h2>
-  <p>Need to make quick adjustments to a photo without installing anything or uploading to a cloud editor? This <strong>browser-based photo editor</strong> covers the most common edits: <strong>Auto Enhance</strong> for dark or washed-out photos, sliders for <strong>brightness, contrast, saturation, and sharpness</strong>, resizing, text, shapes and replacing a color. It also opens iPhone HEIC, TIFF and <strong>Canon CR3</strong> files; for CR3 it uses the full-size JPEG the camera stored. Open <strong>several photos at once</strong>, switch between them, apply Auto Enhance or your slider settings to all of them, and download them together as a ZIP. All image processing happens locally &mdash; your photos never leave your device.</p>
+  <p>Need to make quick adjustments to a photo without installing anything or uploading to a cloud editor? This <strong>browser-based photo editor</strong> covers the most common edits: <strong>Auto Enhance</strong> for dark or washed-out photos, sliders for <strong>brightness, contrast, saturation, and sharpness</strong>, resizing, text, shapes and replacing a color. It also opens iPhone HEIC, TIFF and <strong>Canon CR3</strong> files; for CR3 it uses the full-size JPEG the camera stored, or develops the RAW data with the exposure you choose. Open <strong>several photos at once</strong>, switch between them, apply Auto Enhance or your slider settings to all of them, and download them together as a ZIP. All image processing happens locally &mdash; your photos never leave your device.</p>
   <p>Perfect for <strong>quick touch-ups before sending a photo</strong>, preparing images for a blog post or presentation, or making simple corrections without the steep learning curve of Photoshop. No watermarks, no account, no cloud storage required.</p>
 </section>
 
@@ -340,6 +335,10 @@
             <div class="adj-row"><label class="adj-label" for="autoStrength">Strength</label><input type="range" id="autoStrength" min="0" max="150" step="5" value="100"><output class="adj-val" id="autoStrengthValue" for="autoStrength"></output></div>
             <p class="pe-note" id="autoNote" role="status" aria-live="polite"></p>
             <button class="btn btn-secondary btn-sm mt-1" id="autoStrengthAllBtn" type="button" data-pe-several hidden>Use this strength for all photos</button>
+          </div>
+          <div class="pe-auto" id="rawBox" hidden>
+            <div class="adj-row"><label class="adj-label" for="rawMethod">RAW file</label><select id="rawMethod"></select></div>
+            <div class="adj-row" id="rawExposureRow"><label class="adj-label" for="rawExposure">Exposure</label><input type="range" id="rawExposure" min="-3" max="3" step="0.5" value="0" title="Brings back detail in photos that are too bright or too dark"><output class="adj-val" id="rawExposureValue" for="rawExposure"></output></div>
           </div>
           <div>
             <div class="adj-row"><label class="adj-label" for="aBrightness">Brightness</label><input type="range" id="aBrightness" min="50" max="200" value="100"><span class="adj-val" id="vBrightness">100%</span></div>
@@ -441,16 +440,17 @@
         </div>
 
         <!-- ══ REMOVE BG PANEL ══ -->
-        <div class="card mt-2 panel-content" id="panelRemovebg" data-panel="removebg" data-pe-lock>
+        <div class="card mt-2 panel-content" id="panelRemovebg" data-panel="removebg">
           <h2>✂️ Remove Background</h2>
-          <p class="pe-note">Uses an AI model running locally in your browser (~40 MB, downloaded once and cached). Your image never leaves your device.</p>
-          <button class="btn btn-primary mt-1" id="removeBgBtn" type="button" style="width:100%">🤖 Load AI &amp; Remove Background</button>
-          <div class="prog-wrap" id="bgProg" hidden>
-            <div class="prog-bar"><div class="prog-fill" id="bgProgFill"></div></div>
-            <div class="prog-label" id="bgProgLabel">Loading model…</div>
+          <p class="pe-note">Keeps the person, animal or object in front and makes the rest transparent. An AI model does this in your browser, so your photo never leaves your device.</p>
+          <button class="btn btn-primary mt-1" id="removeBgBtn" type="button" style="width:100%" data-pe-lock>✂️ Remove background</button>
+          <div class="pe-progress" id="bgProgress" hidden>
+            <progress id="bgProgressBar" aria-label="Progress of Remove Background"></progress>
+            <button class="btn btn-secondary btn-sm" id="bgCancel" type="button">Cancel</button>
+            <span id="bgProgressText" role="status" aria-live="polite" style="flex-basis:100%"></span>
           </div>
-          <div class="status-bar" id="bgStatus"></div>
-          <p class="pe-note mt-1">⚠ Result will have a transparent background — export format will be locked to <strong>PNG</strong>.</p>
+          <div class="status-bar" id="bgStatus" role="status" aria-live="polite"></div>
+          <p class="pe-note mt-1">The first time, about 50 MB are downloaded and kept for later. A photo then takes a few seconds, or up to a minute on a slower device.</p>
         </div>
 
         <!-- ══ REPLACE COLOR PANEL ══ -->
@@ -507,21 +507,25 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="../../js/photo-cr3.js?v=20270101"></script>
-<script src="../../js/photo-enhance.js?v=20270101"></script>
-<script src="../../js/photo-formats.js?v=20270101"></script>
-<script src="../../js/photo-worker.js?v=20270101"></script>
-<script src="../../js/photo-batch.js?v=20270101"></script>
-<script src="../../js/photo-ui.js?v=20270101"></script>
-<script src="pe-state.js?v=20270101"></script>
-<script src="pe-overlays.js?v=20270101"></script>
-<script src="pe-render.js?v=20270101"></script>
-<script src="pe-pdf.js?v=20270101"></script>
-<script src="pe-batch.js?v=20270101"></script>
-<script src="pe-strip.js?v=20270101"></script>
-<script src="pe-adjust.js?v=20270101"></script>
-<script src="pe-tools.js?v=20270101"></script>
-<script src="pe-export.js?v=20270101"></script>
-<script src="pe-main.js?v=20270101"></script>
+<script src="../../js/photo-cr3.js?v=20270102"></script>
+<script src="../../js/photo-enhance.js?v=20270102"></script>
+<script src="../../js/photo-raw.js?v=20270102"></script>
+<script src="../../js/photo-worker.js?v=20270102"></script>
+<script src="../../js/photo-tasks.js?v=20270102"></script>
+<script src="../../js/photo-formats.js?v=20270102"></script>
+<script src="../../js/photo-batch.js?v=20270102"></script>
+<script src="../../js/photo-ui.js?v=20270102"></script>
+<script src="../../js/photo-cutout.js?v=20270102"></script>
+<script src="pe-state.js?v=20270102"></script>
+<script src="pe-overlays.js?v=20270102"></script>
+<script src="pe-render.js?v=20270102"></script>
+<script src="pe-undo.js?v=20270102"></script>
+<script src="pe-pdf.js?v=20270102"></script>
+<script src="pe-batch.js?v=20270102"></script>
+<script src="pe-strip.js?v=20270102"></script>
+<script src="pe-adjust.js?v=20270102"></script>
+<script src="pe-tools.js?v=20270102"></script>
+<script src="pe-export.js?v=20270102"></script>
+<script src="pe-main.js?v=20270102"></script>
 </body>
 </html>

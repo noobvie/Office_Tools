@@ -35,6 +35,22 @@
   OTPhotoUi.holdToCompare($('autoCompare'), $('peOriginal'), peRender.compare);
   $('resetAdjBtn').addEventListener('click', () => set('adj', { ...OTEnhance.NEUTRAL }));
 
+  /* ── RAW files ── */
+
+  const raw = OTPhotoUi.developControl(
+    { method: $('rawMethod'), exposure: $('rawExposure'), output: $('rawExposureValue'), row: $('rawExposureRow') },
+    OTPhotoFormats.FORMATS.find(f => f.methods).methods,
+    value => peState.onPhoto(async photo => {
+      peState.say(value.method === 'develop' ? 'Developing from RAW. This takes a few seconds…' : 'Opening…');
+      try {
+        await peBatch.readAgain(photo, value);
+        peState.say('');
+      } catch (e) {
+        peState.say(e.message, 'err');
+      }
+      peState.changed();                    // shows the method that was really used
+    }));
+
   /* ── all photos ── */
 
   const count = () => `all ${peBatch.usable().length} photos`;
@@ -57,7 +73,10 @@
   });
 
   peState.onChange(photo => {
-    const { auto, adj } = photo;
+    const { auto, adj, prepared } = photo;
+    $('rawBox').hidden = !prepared.method;
+    // An HDR file is developed without being asked for it, and at no other exposure.
+    if (prepared.method) raw.set({ method: prepared.method, exposure: photo.raw.method === 'develop' ? photo.raw.exposure : 0 });
     for (const { range, output, key, unit } of SLIDERS) {
       range.value = adj[key];
       output.textContent = adj[key] + unit;
