@@ -27,8 +27,9 @@
     .sx-camera { display: none; margin-top: .6rem; width: 100%; }
     @media (pointer: coarse) { .sx-camera { display: block; } }
 
+    /* The accent and error colors are too light for small text in some themes. */
+    :root { --sx-accent: color-mix(in srgb, var(--primary) 70%, var(--text)); --sx-error: color-mix(in srgb, var(--danger) 70%, var(--text)); }
     .sx-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.1rem; margin-top: 1rem; }
-    @media (max-width: 760px) { .sx-layout { grid-template-columns: minmax(0, 1fr); } }
     .sx-layout h2 { font-size: 1rem; margin: 0 0 .5rem; }
     .sx-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .55rem; font-size: .84rem; }
     .sx-row .btn { padding: .35rem .7rem; font-size: .82rem; }
@@ -51,15 +52,24 @@
 
     .sx-seg { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
     .sx-seg button { padding: .35rem .75rem; font-size: .84rem; font-weight: 600; color: var(--text); background: var(--bg-secondary); border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; }
-    .sx-seg button[aria-pressed=true] { color: var(--primary); border-color: var(--primary); background: var(--primary-dim); }
+    .sx-seg button[aria-pressed=true] { color: var(--sx-accent); border-color: var(--primary); background: var(--primary-dim); }
     .sx-label { min-width: 6.6rem; font-size: .84rem; font-weight: 600; }
     .sx-slider { display: flex; align-items: center; gap: .6rem; margin-top: .5rem; }
     .sx-slider input { flex: 1; min-width: 0; }
     .sx-slider output { min-width: 2.6rem; text-align: right; font-size: .84rem; font-weight: 700; }
     .sx-row input[type=color] { width: 38px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; cursor: pointer; }
+    /* Phones: one column, and the result stays in view while the sliders below it move. */
+    @media (max-width: 760px) {
+      .sx-layout { display: block; }
+      .sx-layout h2 { margin-top: 1.3rem; }
+      .sx-photo canvas { max-height: 260px; }
+      .sx-result { display: contents; }
+      .sx-out { position: sticky; top: 64px; z-index: 5; min-height: 110px; padding: .5rem; }
+      .sx-out canvas { max-height: 150px; }
+    }
     .sx-save { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
     .sx-status { min-height: 1.3em; margin-top: .6rem; font-size: .84rem; color: var(--text-muted); }
-    .sx-status.bad { color: var(--danger); }
+    .sx-status.bad { color: var(--sx-error); }
   </style>
 </head>
 <body>
@@ -98,22 +108,36 @@
     <div class="sx-layout" id="workspace" hidden>
       <section>
         <h2>1. Your photo</h2>
-        <div class="sx-photo" id="photo"><canvas id="photoCanvas"></canvas><div class="sx-box" id="box" hidden></div></div>
+        <div class="sx-photo" id="photo"><canvas id="photoCanvas" role="img" aria-label="Your photo"></canvas><div class="sx-box" id="box" hidden></div></div>
         <p class="sx-hint">Is there other writing in the photo? Drag a box around the signature.</p>
         <div class="sx-row">
           <button class="btn btn-secondary" id="wholeBtn" type="button" disabled>Whole photo</button>
           <button class="btn btn-secondary" id="leftBtn" type="button" aria-label="Rotate left">↺ 90°</button>
           <button class="btn btn-secondary" id="rightBtn" type="button" aria-label="Rotate right">↻ 90°</button>
         </div>
-        <div class="sx-slider"><label class="sx-label" for="tilt">Straighten</label><input type="range" id="tilt" min="-20" max="20" step="0.5" value="0"><output id="tiltVal">0°</output></div>
+        <div class="sx-slider"><label class="sx-label" for="tilt">Straighten</label><input type="range" id="tilt" min="-20" max="20" step="0.5" value="0"><output id="tiltVal" for="tilt">0°</output></div>
+      </section>
 
-        <h2 style="margin-top:1.2rem">2. Clean up</h2>
+      <section class="sx-result">
+        <h2>2. Result</h2>
+        <div class="sx-out" id="out" data-on="clear"><canvas id="outCanvas" width="1" height="1" role="img" aria-label="The extracted signature"></canvas><div class="sx-ring" id="ring" hidden></div></div>
+        <div class="sx-status" id="info" role="status"></div>
+        <div class="sx-row"><span class="sx-label">Preview on</span>
+          <span class="sx-seg" id="onSeg" role="group" aria-label="Preview on"><button type="button" data-v="clear">Transparent</button><button type="button" data-v="white">White</button><button type="button" data-v="dark">Dark</button></span></div>
+        <div class="sx-row"><span class="sx-label">Eraser</span>
+          <button class="btn btn-secondary" id="eraseBtn" type="button" aria-pressed="false">🧽 Erase</button>
+          <button class="btn btn-secondary" id="undoBtn" type="button" disabled>↶ Undo</button>
+          <input type="range" id="brush" min="6" max="80" value="22" aria-label="Eraser size" style="flex:1;min-width:70px" hidden></div>
+      </section>
+
+      <section>
+        <h2>3. Clean up</h2>
         <div id="sliders">
-          <div class="sx-slider"><label class="sx-label" for="strength">Ink strength</label><input type="range" id="strength" min="0" max="100"><output></output></div>
-          <div class="sx-slider"><label class="sx-label" for="crisp">Sharp edges</label><input type="range" id="crisp" min="0" max="100"><output></output></div>
-          <div class="sx-slider"><label class="sx-label" for="smooth">Smoothing</label><input type="range" id="smooth" min="0" max="100"><output></output></div>
-          <div class="sx-slider"><label class="sx-label" for="specks">Remove specks</label><input type="range" id="specks" min="0" max="100"><output></output></div>
-          <div class="sx-slider"><label class="sx-label" for="margin">Margin</label><input type="range" id="margin" min="0" max="30"><output></output></div>
+          <div class="sx-slider"><label class="sx-label" for="strength">Ink strength</label><input type="range" id="strength" min="0" max="100"><output for="strength"></output></div>
+          <div class="sx-slider"><label class="sx-label" for="crisp">Sharp edges</label><input type="range" id="crisp" min="0" max="100"><output for="crisp"></output></div>
+          <div class="sx-slider"><label class="sx-label" for="smooth">Smoothing</label><input type="range" id="smooth" min="0" max="100"><output for="smooth"></output></div>
+          <div class="sx-slider"><label class="sx-label" for="specks">Remove specks</label><input type="range" id="specks" min="0" max="100"><output for="specks"></output></div>
+          <div class="sx-slider"><label class="sx-label" for="margin">Margin</label><input type="range" id="margin" min="0" max="30"><output for="margin"></output></div>
         </div>
         <div class="sx-row">
           <label><input type="checkbox" id="stray"> Remove marks away from the signature</label>
@@ -122,22 +146,12 @@
       </section>
 
       <section>
-        <h2>3. Result</h2>
-        <div class="sx-out" id="out" data-on="clear"><canvas id="outCanvas" width="1" height="1"></canvas><div class="sx-ring" id="ring" hidden></div></div>
-        <div class="sx-status" id="info" role="status"></div>
-
-        <div class="sx-row"><span class="sx-label">Preview on</span>
-          <span class="sx-seg" id="onSeg"><button type="button" data-v="clear">Transparent</button><button type="button" data-v="white">White</button><button type="button" data-v="dark">Dark</button></span></div>
+        <h2>4. Size, color and save</h2>
         <div class="sx-row"><span class="sx-label">Resolution</span>
-          <span class="sx-seg" id="scaleSeg"><button type="button" data-v="1">1×</button><button type="button" data-v="2">2×</button><button type="button" data-v="3">3×</button><button type="button" data-v="4">4×</button></span></div>
+          <span class="sx-seg" id="scaleSeg" role="group" aria-label="Resolution"><button type="button" data-v="1">1×</button><button type="button" data-v="2">2×</button><button type="button" data-v="3">3×</button><button type="button" data-v="4">4×</button></span></div>
         <div class="sx-row"><span class="sx-label">Ink color</span>
-          <span class="sx-seg" id="inkSeg"><button type="button" data-v="own">Original</button><button type="button" data-v="black">Black</button><button type="button" data-v="blue">Blue</button><button type="button" data-v="pick">Custom</button></span>
+          <span class="sx-seg" id="inkSeg" role="group" aria-label="Ink color"><button type="button" data-v="own">Original</button><button type="button" data-v="black">Black</button><button type="button" data-v="blue">Blue</button><button type="button" data-v="pick">Custom</button></span>
           <input type="color" id="inkColor" value="#7a1f3d" aria-label="Custom ink color" hidden></div>
-        <div class="sx-row"><span class="sx-label">Eraser</span>
-          <button class="btn btn-secondary" id="eraseBtn" type="button" aria-pressed="false">🧽 Erase</button>
-          <button class="btn btn-secondary" id="undoBtn" type="button" disabled>↶ Undo</button>
-          <input type="range" id="brush" min="6" max="80" value="22" aria-label="Eraser size" style="flex:1;min-width:70px" hidden></div>
-
         <div class="sx-save">
           <button class="btn btn-primary" id="pngBtn" type="button" data-save>Download PNG</button>
           <button class="btn btn-secondary" id="webpBtn" type="button" data-save>WebP</button>
@@ -163,6 +177,6 @@
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
 <script src="../../js/signature-ink.js?v=20261229"></script>
-<script src="signature-extractor.js?v=20261229"></script>
+<script src="signature-extractor.js?v=20261230"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* Signature Extractor: the page. The pixel work is in js/signature-ink.js.
 
    Coordinates: `photo` is the picture as shown (turned and straightened). The box and the eraser are
-   kept in its pixels, so they survive every other setting; turning the photo clears them. */
+   kept in its pixels, so they survive every other setting; turning the photo turns them with it. */
 (() => {
   'use strict';
 
@@ -13,10 +13,11 @@
   const SLIDERS = ['strength', 'crisp', 'smooth', 'specks', 'margin'];
 
   let original = null, photo = null, name = 'signature';
-  let turns = 0, box = null, strokes = [];
+  let turns = 0, angle = 0, box = null, strokes = [];
   let job = null, part = null;         // part: { x, y, k }: photo pixel -> pixel of the part, (p - x) * k
   let result = null, scale = 2, inkMode = 'own', erasing = false;
   let running = false, again = false, loads = 0;
+  let stroke = null;                   // the eraser stroke being drawn
 
   const outCanvas = $('outCanvas'), photoCanvas = $('photoCanvas');
 
@@ -44,6 +45,7 @@
       ctx.fillStyle = 'white';                       // from here on, transparent means "outside the photo"
       ctx.fillRect(0, 0, original.width, original.height);
       ctx.drawImage(img, 0, 0, original.width, original.height);
+      ctx.getImageData(0, 0, 1, 1);                  // throws now if the browser will not give the pixels back
     } catch {
       if (mine === loads) say('loadStatus', 'This file could not be opened as a picture.', true);
       return;
@@ -51,7 +53,9 @@
       if (url) URL.revokeObjectURL(url);
     }
     name = (file.name || 'signature').replace(/\.[^.]+$/, '') || 'signature';
-    turns = 0; $('tilt').value = 0;
+    turns = 0; $('tilt').value = 0; angle = 0;
+    strokes = []; box = null; photo = null;
+    if (erasing) $('eraseBtn').click();
     say('loadStatus', '');
     $('workspace').hidden = false;
     turn();
@@ -74,20 +78,36 @@
   /* ---- turn, straighten, box ---- */
 
   function turn() {
-    const side = turns % 2 !== 0, w = side ? original.height : original.width, h = side ? original.width : original.height;
+    const old = photo, side = turns % 2 !== 0, w = side ? original.height : original.width, h = side ? original.width : original.height;
     photo = canvasOf(w, h);
     const ctx = photo.getContext('2d', { willReadFrequently: true });
     ctx.translate(w / 2, h / 2);
-    ctx.rotate((turns * 90 + Number($('tilt').value)) * Math.PI / 180);
+    const to = turns * 90 + Number($('tilt').value);
+    ctx.rotate(to * Math.PI / 180);
     ctx.drawImage(original, -original.width / 2, -original.height / 2);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
     const k = Math.min(1, 1200 / Math.max(w, h));
     photoCanvas.width = Math.round(w * k); photoCanvas.height = Math.round(h * k);
     photoCanvas.getContext('2d').drawImage(photo, 0, 0, photoCanvas.width, photoCanvas.height);
-    strokes = []; box = null;
+    if (old) turnMarks(old, to - angle);
+    angle = to;
     showBox();
     cut();
+  }
+  /** Turns the box and the eraser strokes around the middle, like the photo. */
+  function turnMarks(old, degrees) {
+    const sin = Math.sin(degrees * Math.PI / 180), cos = Math.cos(degrees * Math.PI / 180);
+    const move = p => {
+      const x = p.x - old.width / 2, y = p.y - old.height / 2;
+      return { ...p, x: photo.width / 2 + x * cos - y * sin, y: photo.height / 2 + x * sin + y * cos };
+    };
+    strokes = strokes.map(s => s.map(move));
+    if (!box) return;
+    const c = move({ x: box.x + box.w / 2, y: box.y + box.h / 2 }), lying = Math.abs(sin) > 0.7;      // the box itself stays upright
+    const w = lying ? box.h : box.w, h = lying ? box.w : box.h;
+    const x0 = Math.max(0, c.x - w / 2), y0 = Math.max(0, c.y - h / 2), x1 = Math.min(photo.width, c.x + w / 2), y1 = Math.min(photo.height, c.y + h / 2);
+    box = x1 - x0 > 8 && y1 - y0 > 8 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
   }
   $('leftBtn').addEventListener('click', () => { turns = (turns + 3) % 4; turn(); });
   $('rightBtn').addEventListener('click', () => { turns = (turns + 1) % 4; turn(); });
@@ -117,11 +137,11 @@
     box = { x: Math.min(p.x, corner.x), y: Math.min(p.y, corner.y), w: Math.abs(p.x - corner.x), h: Math.abs(p.y - corner.y) };
     showBox();
   });
-  const boxDone = () => {
+  const boxDone = e => {
     if (!corner) return;
     corner = null;
     if (box === before) return;
-    if (box.w < photo.width * 0.02 || box.h < photo.height * 0.02) { box = before; showBox(); return; }     // a click, not a box
+    if (e.type === 'pointercancel' || box.w < photo.width * 0.02 || box.h < photo.height * 0.02) { box = before; showBox(); return; }     // a click, not a box
     showBox(); cut();
   };
   $('photo').addEventListener('pointerup', boxDone);
@@ -168,7 +188,7 @@
       const used = job;
       try {
         const r = await used.render(settings());
-        if (used === job && !again) show(r);
+        if (used === job && !again && !stroke) show(r);          // the end of the stroke asks for a new run
       } catch (e) {
         if (used === job && !again) { show({ empty: true }); say('info', 'This photo could not be processed. It may be too large for this device.', true); }
       }
@@ -229,7 +249,7 @@
   });
   $('undoBtn').addEventListener('click', () => { strokes.pop(); refresh(); });
 
-  let stroke = null, last = null;
+  let last = null;
   function erase(e) {
     const r = outCanvas.getBoundingClientRect(), k = outCanvas.width / r.width, size = Number($('brush').value) / 2;
     const to = { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }, from = last || to, radius = size * k;
@@ -245,7 +265,7 @@
     last = to;
   }
   outCanvas.addEventListener('pointerdown', e => {
-    if (!erasing || !result || running || stroke || e.button) return;
+    if (!erasing || !result || stroke || e.button) return;
     outCanvas.setPointerCapture(e.pointerId);
     stroke = []; last = null;
     erase(e);

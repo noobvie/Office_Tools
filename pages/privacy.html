@@ -58,7 +58,7 @@
 
   <h2>1. What stays in your browser</h2>
   <p>The large majority of tools run <strong>100% client-side</strong>. Your input never leaves your device. This includes (among others) the password generator, hash generator, JSON/CSV/Base64/encoding tools, PDF Toolkit, Image Converter, Image Cropper, Image-to-PDF, OCR, calculators, and all games. For these tools we receive <strong>nothing</strong> about your content.</p>
-  <p>Some tools save small amounts of data in your browser's <code>localStorage</code> purely so the tool works (e.g. your theme choice, Notepad notes, prompt templates). This data stays on your device and is never transmitted to us.</p>
+  <p>Some tools save small amounts of data in your browser's <code>localStorage</code> purely so the tool works (e.g. your theme choice, Notepad notes, prompt templates). This data stays on your device and is never transmitted to us. When you press “Use in Sign PDF”, the Signature Extractor passes your signature on through this tab's <code>sessionStorage</code>; Sign PDF deletes it as soon as it has read it.</p>
 
   <h2>2. What is sent to our server (and why)</h2>
   <p>A small number of tools cannot work without sending your input to a backend. When you use these, you are knowingly submitting that data:</p>
