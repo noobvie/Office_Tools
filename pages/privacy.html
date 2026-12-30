@@ -58,7 +58,7 @@
 
   <h2>1. What stays in your browser</h2>
   <p>The large majority of tools run <strong>100% client-side</strong>. Your input never leaves your device. This includes (among others) the password generator, hash generator, JSON/CSV/Base64/encoding tools, PDF Toolkit, Image Converter, Image Cropper, Image-to-PDF, OCR, calculators, and all games. For these tools we receive <strong>nothing</strong> about your content.</p>
-  <p>Some tools save small amounts of data in your browser's <code>localStorage</code> purely so the tool works (e.g. your theme choice, Notepad notes, prompt templates). This data stays on your device and is never transmitted to us.</p>
+  <p>Some tools save small amounts of data in your browser's <code>localStorage</code> purely so the tool works (e.g. your theme choice, Notepad notes, prompt templates). This data stays on your device and is never transmitted to us. When you press “Use in Sign PDF”, the Signature Extractor passes your signature on through this tab's <code>sessionStorage</code>; Sign PDF deletes it as soon as it has read it.</p>
 
   <h2>2. What is sent to our server (and why)</h2>
   <p>A small number of tools cannot work without sending your input to a backend. When you use these, you are knowingly submitting that data:</p>
@@ -116,7 +116,7 @@
     <li><strong>Public price / IP / geolocation APIs</strong> — power the Currency, What-Is-My-IP, and IP Location tools</li>
     <li><strong>STUN servers (Google, Cloudflare)</strong> — File Drop, VPN Leak Test and WebRTC ICE Test contact them to discover your public network address; they see your IP address, not your files</li>
     <li><strong>YouTube / Google</strong> — the YouTube Downloader loads video thumbnails and titles from YouTube. If you enter your own YouTube Data API key (needed for playlists), it is stored only in your browser and sent only to Google</li>
-    <li><strong>Hugging Face and tessdata.projectnaptha.com</strong> — the Speech &amp; Voice tool downloads its speech-recognition model from Hugging Face, and the OCR tools (OCR, PDF to Text, PDF Enhance) download language data from tessdata.projectnaptha.com. Only the download request is made; your audio, images and documents are not uploaded</li>
+    <li><strong>Hugging Face and tessdata.projectnaptha.com</strong> — the Speech &amp; Voice tool downloads its speech-recognition model from Hugging Face, the Photo Editor downloads the AI model for Remove Background from there, and the OCR tools (OCR, PDF to Text, PDF Enhance) download language data from tessdata.projectnaptha.com. Only the download request is made; your audio, images and documents are not uploaded</li>
     <li><strong>OpenStreetMap</strong> — the map in IP Location is an OpenStreetMap embed, which receives the coordinates being displayed and your IP address</li>
   </ul>
 

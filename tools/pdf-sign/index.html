@@ -63,7 +63,7 @@
 
 <section class="tool-about">
   <h2>About Sign PDF</h2>
-  <p>Add a signature to a PDF without printing, scanning or uploading to a third party. <strong>Draw</strong> your signature with a mouse or finger, <strong>type</strong> it in a handwriting style, or <strong>upload</strong> an image of your signature. Then <strong>drag it onto the page</strong>, resize it, and download the flattened, signed PDF. Everything happens locally — your document never leaves your device.</p>
+  <p>Add a signature to a PDF without printing, scanning or uploading to a third party. <strong>Draw</strong> your signature with a mouse or finger, <strong>type</strong> it in a handwriting style, or <strong>upload</strong> a photo of your signature: the paper background is removed for you. For more control, higher resolution or a file to keep, use the <a href="../signature-extractor/index.html">Signature Extractor</a>. Then <strong>drag it onto the page</strong>, resize it, and download the flattened, signed PDF. Everything happens locally — your document never leaves your device.</p>
   <p style="font-size:.86rem;color:var(--text-muted)">Note: this places a visible signature image (a simple e-signature). It is not a cryptographic digital signature / certificate.</p>
 </section>
 
@@ -72,6 +72,7 @@
       Drop a PDF here or <strong>click to browse</strong>
       <input type="file" id="file" accept="application/pdf,.pdf">
     </div>
+    <div class="status" id="handoffNote" role="status" style="display:none">✓ Your extracted signature is ready. Choose the PDF you want to sign.</div>
 
     <div id="workspace" style="display:none">
       <div class="sign-layout">
@@ -107,10 +108,12 @@
 
           <div id="uploadPane" style="display:none">
             <div class="drop-zone" id="sigDrop" style="padding:1.2rem">
-              Drop a signature image (PNG with transparency works best)
+              Drop a photo or image of your signature
               <input type="file" id="sigFile" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif">
             </div>
             <div class="type-prev" id="sigPrev" style="margin-top:.5rem;display:none"></div>
+            <label id="cleanRow" style="display:none;font-size:.82rem;margin-top:.5rem"><input type="checkbox" id="cleanSig"> Remove the paper background and crop</label>
+            <div class="status" id="sigNote" role="status"></div>
           </div>
 
           <button class="btn btn-primary" id="placeBtn" style="width:100%;margin-top:.7rem">Place on Page</button>
@@ -147,6 +150,7 @@
 <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
+<script src="../../js/signature-ink.js?v=20261231"></script>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -180,6 +184,7 @@ bindDrop(drop, fileEl, async files => {
   catch { alert('Could not open this PDF — it may be encrypted or corrupt.'); return; }
   curPage = 1;
   workspace.style.display = '';
+  el('handoffNote').style.display = 'none';
   sizePad();
   await renderPage();
 });
@@ -246,16 +251,68 @@ function renderTyped() {
 ['typeText', 'typeFont', 'typeColor'].forEach(id => el(id).addEventListener('input', renderTyped));
 renderTyped();
 
-// Upload signature
-const sigPrev = el('sigPrev');
+// Upload signature. A photo gets its paper removed (js/signature-ink.js); a picture that is already
+// transparent is used as it is. sigReady settles when the picture to place is known.
+const sigPrev = el('sigPrev'), cleanSig = el('cleanSig'), sigNote = el('sigNote');
+const SIG_PIXELS = 4_000_000;
+let sigSource = null, sigCanvas = null, sigReady = Promise.resolve(), sigCount = 0;
+
+function useSignatureImage(img) {
+  const k = Math.min(1, Math.sqrt(SIG_PIXELS / (img.naturalWidth * img.naturalHeight)));
+  sigSource = document.createElement('canvas');
+  sigSource.width = Math.max(1, Math.round(img.naturalWidth * k)); sigSource.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const ctx = sigSource.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, sigSource.width, sigSource.height);
+  const transparent = OTSignature.hasTransparency(ctx.getImageData(0, 0, sigSource.width, sigSource.height));
+  cleanSig.checked = !transparent;
+  el('cleanRow').style.display = transparent ? 'none' : 'block';
+  return prepareSignature();
+}
+function prepareSignature() { return sigReady = cleanSignature(++sigCount); }
+async function cleanSignature(mine) {
+  let made = sigSource, note = '';
+  sigCanvas = null;
+  if (cleanSig.checked) {
+    sigNote.textContent = 'Removing the paper…';
+    const job = OTSignature.open(sigSource.getContext('2d').getImageData(0, 0, sigSource.width, sigSource.height));
+    try {
+      const r = await job.render({ scale: 2, maxPixels: SIG_PIXELS });
+      if (r.empty) note = 'No ink was found, so the picture is used as it is.';
+      else {
+        made = document.createElement('canvas'); made.width = r.width; made.height = r.height;
+        made.getContext('2d').putImageData(new ImageData(r.data, r.width, r.height), 0, 0);
+      }
+    } catch { note = 'The paper could not be removed, so the picture is used as it is.'; }
+    job.close();
+  }
+  if (mine !== sigCount) return sigReady;        // a newer picture or choice took over
+  sigCanvas = made;
+  sigNote.textContent = note;
+  made.style.cssText = 'max-height:80px;max-width:100%';
+  sigPrev.style.display = 'flex';
+  sigPrev.replaceChildren(made);
+}
+cleanSig.addEventListener('change', prepareSignature);
 bindDrop(el('sigDrop'), el('sigFile'), async files => {
   let f = files[0]; if (!f) return;
-  try { f = await otNormalizeImage(f); } catch (e) { return; }   // iPhone HEIC → PNG in-browser
-  const url = URL.createObjectURL(f);
-  sigPrev.style.display = 'flex';
-  sigPrev.innerHTML = `<img src="${escHtml(url)}" style="max-height:80px;max-width:100%">`;
-  sigPrev.dataset.url = url;
+  let url = '';
+  try {
+    f = await otNormalizeImage(f);               // iPhone HEIC → PNG in-browser
+    url = URL.createObjectURL(f);
+    await useSignatureImage(await loadImg(url));
+  } catch (e) { sigNote.textContent = 'This file could not be opened as a picture.'; }
+  finally { if (url) URL.revokeObjectURL(url); }
 });
+
+// A signature sent over by the Signature Extractor
+(async () => {
+  const url = OTSignature.takeHandOff();
+  if (!url) return;
+  try { await useSignatureImage(await loadImg(url)); } catch { return; }
+  document.querySelector('.tab-row .tb[data-mode="upload"]').click();
+  el('handoffNote').style.display = '';
+})();
 
 // Build the current signature as a transparent PNG data URL
 async function buildSignature() {
@@ -287,13 +344,8 @@ async function buildSignature() {
     return c.toDataURL('image/png');
   }
   // upload
-  if (sigPrev.dataset.url) {
-    const img = await loadImg(sigPrev.dataset.url);
-    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-    c.getContext('2d').drawImage(img, 0, 0);
-    return c.toDataURL('image/png');
-  }
-  return null;
+  await sigReady;
+  return sigCanvas ? sigCanvas.toDataURL('image/png') : null;
 }
 
 // ── Place a draggable/resizable overlay on the page ──────────────────

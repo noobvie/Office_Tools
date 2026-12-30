@@ -28,7 +28,7 @@ sudo bash Office_Tools/deploy.sh
 
 **🌐 Network & Security** — Currency & Crypto · What Is My IP? · VPN / IP Leak Test · IP Location Lookup · Campaign URL Builder · CSR Decoder · Port Checker · Domain Checker · Online Ping Test · Online Traceroute · DNS Lookup · Reverse DNS Lookup · IPv6 Analyzer · Subnet Calculator
 
-**🖼️ Media** — Image Converter · Image to Text (OCR) · Image Cropper · Image Upscaler · Image Redaction · Image Compare · Collage & Grid Maker · GIF Maker · Social Media Image Resizer · SVG to PNG · Color Converter · Contrast Checker · Palette Extractor · Color Picker / Eyedropper · EXIF Viewer & Remover · Screenshot Beautifier · Character Map · YouTube Downloader · Speech & Voice · Photo Editor
+**🖼️ Media** — Image Converter · Image to Text (OCR) · Image Cropper · Image Upscaler · Signature Extractor · Image Redaction · Image Compare · Collage & Grid Maker · GIF Maker · Social Media Image Resizer · SVG to PNG · Color Converter · Contrast Checker · Palette Extractor · Color Picker / Eyedropper · EXIF Viewer & Remover · Screenshot Beautifier · Character Map · YouTube Downloader · Speech & Voice · Photo Editor
 
 **📤 Share** — URL Shortener · Pastebin · File Share
 
@@ -69,7 +69,7 @@ Office_Tools/
 - **Frontend:** HTML / CSS / Vanilla JS — no framework, no build step
 - **Backend (optional):** Node.js + Express — URL shortener, Pastebin, File Share (SQLite), network tools
 - **YouTube downloads:** the API server queues jobs; yt-dlp + ffmpeg run on the operator's home download computer (`home-worker/`) or on the VPS (yt-server, systemd, 127.0.0.1:9000)
-- **AI (browser-only):** `@xenova/transformers` Whisper-tiny (Speech→Text) · `@imgly/background-removal` (Photo Editor)
+- **AI (browser-only):** `@xenova/transformers` Whisper-tiny (Speech→Text) · IS-Net on `onnxruntime-web` (Photo Editor: Remove Background)
 
 The frontend works fully without the backend. The backend is only needed for URL Shortener, Pastebin, File Share, Port Checker, Domain Checker, and Network Toolkit.
 

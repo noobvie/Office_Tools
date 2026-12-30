@@ -140,6 +140,13 @@
     .op-status.err { color: var(--danger); background: var(--danger-dim); }
     .op-status.ok  { color: var(--success); background: var(--success-dim); }
     #unlockPwRow .pw-grid { max-width: 420px; }
+    .unlock-list { list-style: none; margin: .75rem 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+    .unlock-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; padding: .45rem .75rem; font-size: .84rem; }
+    .unlock-list li + li { border-top: 1px solid var(--border); }
+    .unlock-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+    .unlock-size { color: var(--text-muted); font-size: .78rem; }
+    .unlock-note { flex-basis: 100%; color: var(--text-muted); font-size: .78rem; }
+    .unlock-note:empty { display: none; }
     .build-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .75rem; }
 
     /* Touch: buttons and tabs at least 44px tall, a checkbox's whole label row is its hit area,
@@ -216,7 +223,7 @@
   <h2>About PDF Toolkit</h2>
   <p>This is your all-in-one <strong>browser-based PDF workspace</strong>. Merge multiple PDFs and images into a single document, split a PDF to extract specific pages, or compress an oversized PDF to a smaller file size &mdash; all without anything leaving your device. No Adobe Acrobat subscription, no paid tools, no uploads to a cloud service.</p>
   <p>Perfect for <strong>office workers, students, accountants, and freelancers</strong> who regularly need to combine invoices and supporting documents into one file, pull out a few pages from a large report, or shrink PDFs before emailing them to clients. Fast, private, and free &mdash; the way tools should be.</p>
-  <p>In <strong>Build / Edit PDF</strong> you can also rotate pages by 90, 180 or 270 degrees and delete the pages you do not need &mdash; click thumbnails to select several at once. In Original quality the text stays selectable. <strong>Protect</strong> adds an AES-256 password that anyone must enter to open the file, with optional print, copy and edit restrictions; <strong>Unlock</strong> removes a password you know, or the restrictions of a file that opens without one. A forgotten password cannot be recovered &mdash; this tool does not crack passwords.</p>
+  <p>In <strong>Build / Edit PDF</strong> you can also rotate pages by 90, 180 or 270 degrees and delete the pages you do not need &mdash; click thumbnails to select several at once. In Original quality the text stays selectable. <strong>Protect</strong> adds an AES-256 password that anyone must enter to open the file, with optional print, copy and edit restrictions; <strong>Unlock</strong> removes a password you know, or the restrictions of a file that opens without one, from one PDF or a whole batch at once. A forgotten password cannot be recovered &mdash; this tool does not crack passwords.</p>
 </section>
 
   <div class="card" data-tabs>
@@ -490,12 +497,12 @@
         Forgotten passwords cannot be recovered. The decryption engine (qpdf, about 1.4 MB) downloads the first time you open this tab.
       </p>
       <div class="drop-zone" id="unlockDrop">
-        Drop a PDF here or <strong>click to browse</strong>
-        <input type="file" id="unlockFile" accept=".pdf,application/pdf">
+        Drop one or more PDFs here or <strong>click to browse</strong>
+        <input type="file" id="unlockFile" accept=".pdf,application/pdf" multiple>
       </div>
 
       <div id="unlockControls" style="display:none">
-        <div class="alert alert-info mt-2" id="unlockInfo" style="font-size:.84rem;padding:.45rem .85rem"></div>
+        <ul class="unlock-list" id="unlockList" aria-label="Files to unlock"></ul>
 
         <div id="unlockPwRow" style="display:none">
           <div class="pw-grid">
@@ -504,12 +511,14 @@
               <input type="password" id="unlockPw" autocomplete="current-password" spellcheck="false">
             </div>
           </div>
+          <p class="pw-note" id="unlockPwNote"></p>
           <div class="checkbox-row mt-1"><input type="checkbox" id="unlockShow"><label for="unlockShow">Show password</label></div>
         </div>
 
         <div class="btn-group mt-3">
-          <button class="btn btn-primary" id="unlockBtn" style="display:none">Unlock &amp; Download PDF</button>
+          <button class="btn btn-primary" id="unlockBtn" style="display:none">Unlock &amp; Download</button>
           <button class="btn btn-secondary" id="unlockToBuild" style="display:none">Edit in Build tab</button>
+          <button class="btn btn-secondary" id="unlockClear">Clear list</button>
         </div>
         <p class="op-status" id="unlockStatus" role="status"></p>
       </div>
@@ -1421,93 +1430,195 @@ document.getElementById('protectBtn').addEventListener('click', async () => {
 });
 
 // ── Unlock ───────────────────────────────────────────────────────
-let unlockPdfFile = null;
-let unlockState   = null;
-let unlockOut     = null;    // the decrypted File, for "Edit in Build tab"
-let unlockToken   = 0;       // ignores a check that finishes after another file was dropped
+// A list of files, checked and decrypted one at a time on one promise chain: qpdf holds about
+// three times a file in wasm memory, so two at once could exhaust it. One typed password is
+// tried on every file that needs one; a file it does not open stays in the list for the next.
+// unlockItems[i] = { file, key, state, err, out, repaired }
+//   state: 'checking' | 'none' | 'user' | 'owner' | 'unreadable' | 'error' (the check itself failed)
+//   err:   message of the last failed decrypt, shown until the next attempt
+//   out:   the decrypted File once unlocked (for the download and "Edit in Build tab")
+let unlockItems = [];
+let unlockChain = Promise.resolve();
+let unlockGen   = 0;       // bumped by "Clear list": work queued before it writes nothing
+let unlockBusy  = false;   // a decrypt run is queued or running
 
 bindShowToggle('unlockShow', ['unlockPw']);
 onEnter(['unlockPw'], 'unlockBtn');
 
+function unlockQueue(job) {
+  unlockChain = unlockChain.then(job).catch(() => {});
+  return unlockChain;
+}
+const unlockKey = f => [f.name, f.size, f.lastModified].join('|');
+const unlockPending = it => !it.out && (it.state === 'user' || it.state === 'owner');
+
+function unlockBadge(it) {
+  if (it.out)                     return ['badge-success', 'Unlocked'];
+  if (it.err)                     return ['badge-danger',  it.state === 'user' ? 'Wrong password' : 'Failed'];
+  switch (it.state) {
+    case 'checking':   return ['badge-primary', 'Checking…'];
+    case 'user':       return ['badge-warning', 'Needs password'];
+    case 'owner':      return ['badge-warning', 'Restrictions only'];
+    case 'none':       return ['badge-primary', 'Not encrypted'];
+    case 'unreadable': return ['badge-danger',  'Not a readable PDF'];
+    default:           return ['badge-danger',  'Check failed'];
+  }
+}
+function unlockNote(it) {
+  if (it.out) return `Saved as ${it.out.name} (${fmtSz(it.out.size)})` +
+    (it.repaired ? ' — qpdf repaired minor problems in the original.' : '');
+  if (it.err) return it.err;
+  const big = it.file.size > QPDF_BIG_FILE
+    ? ' Large file: decryption needs about three times its size in memory and may fail.' : '';
+  switch (it.state) {
+    case 'owner': return 'Opens without a password; Unlock removes its print/copy/edit restrictions.' + big;
+    case 'user':  return 'Needs the password it was protected with.' + big;
+    case 'none':  return 'Nothing to unlock — other tabs can open it as it is.';
+    case 'unreadable': return 'qpdf could not read this file — is it a PDF?';
+    case 'error': return 'The check could not run. Add the file again to retry.';
+    default: return big.trim();
+  }
+}
+
+function renderUnlock() {
+  const list = document.getElementById('unlockList');
+  list.replaceChildren(...unlockItems.map(it => {
+    const li = document.createElement('li');
+    const name = document.createElement('span'); name.className = 'unlock-name'; name.textContent = it.file.name;
+    const size = document.createElement('span'); size.className = 'unlock-size'; size.textContent = fmtSz(it.file.size);
+    const [cls, label] = unlockBadge(it);
+    const badge = document.createElement('span'); badge.className = 'badge ' + cls; badge.textContent = label;
+    const note = document.createElement('span'); note.className = 'unlock-note'; note.textContent = unlockNote(it);
+    li.append(name, size, badge, note);
+    return li;
+  }));
+  document.getElementById('unlockControls').style.display = unlockItems.length ? '' : 'none';
+
+  const pending  = unlockItems.filter(unlockPending);
+  const needPw   = pending.filter(it => it.state === 'user').length;
+  const checking = unlockItems.some(it => it.state === 'checking');
+  const btn = document.getElementById('unlockBtn');
+  btn.style.display = pending.length ? '' : 'none';
+  btn.disabled = unlockBusy || checking;
+  btn.textContent = pending.length > 1 ? `Unlock & Download ${pending.length} PDFs` : 'Unlock & Download PDF';
+  document.getElementById('unlockPwRow').style.display = needPw ? '' : 'none';
+  document.getElementById('unlockPwNote').textContent = needPw > 1
+    ? `${needPw} files need a password. The one you type is tried on each of them; any it does not open stay here for the next password.`
+    : '';
+  document.getElementById('unlockToBuild').style.display = unlockItems.some(it => it.out) ? '' : 'none';
+}
+
+async function unlockCheck(it, gen) {
+  if (gen !== unlockGen) return;
+  let state;
+  try { state = await pdfEncState(new Uint8Array(await it.file.arrayBuffer())); }
+  catch { state = 'error'; }
+  if (gen !== unlockGen) return;
+  it.state = state;
+  renderUnlock();
+}
+
 bindDrop(
   document.getElementById('unlockDrop'),
   document.getElementById('unlockFile'),
-  async files => {
-    const f = files[0]; if (!f) return;
-    document.getElementById('unlockFile').value = '';
-    const token = ++unlockToken;
-    unlockPdfFile = f; unlockState = null; unlockOut = null;
-    const info   = document.getElementById('unlockInfo');
+  files => {
+    const picked = Array.from(files).filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+    document.getElementById('unlockFile').value = '';   // the same files can be picked again
     const status = document.getElementById('unlockStatus');
-    const btn    = document.getElementById('unlockBtn');
-    const pwRow  = document.getElementById('unlockPwRow');
-    document.getElementById('unlockControls').style.display = '';
-    document.getElementById('unlockToBuild').style.display = 'none';
-    clearInputs(['unlockPw']);
-    btn.style.display = 'none'; pwRow.style.display = 'none';
-    info.className = 'alert alert-info mt-2';
-    info.textContent = `"${f.name}" — ${fmtSz(f.size)}` +
-      (f.size > QPDF_BIG_FILE ? ' — large file: decryption needs about three times its size in memory and may fail.' : '');
-    setOpStatus(status, 'Checking the file…');
-    let state;
-    try {
-      state = await pdfEncState(new Uint8Array(await f.arrayBuffer()));
-    } catch (e) {
-      if (token === unlockToken) setOpStatus(status, safeMsg(e) + ' Pick the file again to retry.', 'err');
-      return;
-    }
-    if (token !== unlockToken) return;
-    unlockState = state;
+    if (!picked.length) { setOpStatus(status, 'Only PDF files can be unlocked.', 'err'); return; }
     setOpStatus(status, '');
-    if (state === 'user') {
-      info.textContent += ' — needs a password to open. Enter it to remove it.';
-      pwRow.style.display = ''; btn.style.display = '';
-      document.getElementById('unlockPw').focus();
-    } else if (state === 'owner') {
-      info.textContent += ' — opens without a password but has an owner password (restrictions). Unlock removes them; no password needed.';
-      btn.style.display = '';
-    } else if (state === 'none') {
-      info.textContent += ' — not encrypted, there is nothing to unlock.';
-    } else {
-      info.className = 'alert alert-danger mt-2';
-      info.textContent = 'qpdf could not read this file — is it a PDF?';
+    const gen = unlockGen;
+    for (const f of picked) {
+      const key = unlockKey(f);
+      let it = unlockItems.find(x => x.key === key);
+      if (it && it.state !== 'error') continue;   // already listed; a failed check is retried
+      if (!it) { it = { file: f, key }; unlockItems.push(it); }
+      Object.assign(it, { file: f, state: 'checking', err: '', out: null, repaired: false });
+      unlockQueue(() => unlockCheck(it, gen));
     }
+    renderUnlock();
   }
 );
 
-document.getElementById('unlockBtn').addEventListener('click', async () => {
-  const file = unlockPdfFile, state = unlockState;
+document.getElementById('unlockBtn').addEventListener('click', () => {
   const status = document.getElementById('unlockStatus');
-  const btn = document.getElementById('unlockBtn');
-  if (!file || (state !== 'user' && state !== 'owner')) return;
   let pw = document.getElementById('unlockPw').value;
-  if (state === 'user' && !pw) { setOpStatus(status, 'Enter the password.', 'err'); return; }
-  const token = unlockToken;   // a file dropped meanwhile owns the status line and the Build button
-  btn.disabled = true;
-  document.getElementById('unlockToBuild').style.display = 'none';
-  setOpStatus(status, 'Decrypting…');
-  try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const args = state === 'user'
-      ? ['--password=' + pw, '--decrypt', '/in.pdf', '/out.pdf']
-      : ['--decrypt', '/in.pdf', '/out.pdf'];
-    const { rc, out } = await runQpdf(args, bytes);
-    if (!out) throw qpdfError(state === 'user' ? 'Wrong password.' : 'qpdf could not decrypt this file.');
-    const name = noExt(file.name) + '_unlocked.pdf';
-    const outFile = new File([out], name, { type: 'application/pdf' });
-    dlBlob(outFile, name);
-    if (token !== unlockToken) return;
-    unlockOut = outFile;
-    setOpStatus(status, `Done — password removed (${fmtSz(unlockOut.size)}), file downloaded.` +
-      (rc === 3 ? ' qpdf repaired minor problems in the original while saving.' : ''), 'ok');
-    document.getElementById('unlockToBuild').style.display = '';
-  } catch (e) {
-    if (token === unlockToken) setOpStatus(status, safeMsg(e), 'err');
-  } finally {
-    pw = '';
-    clearInputs(['unlockPw']);
-    btn.disabled = false;
-  }
+  clearInputs(['unlockPw']);
+  const todo = unlockItems.filter(unlockPending).filter(it => it.state === 'owner' || pw);
+  const skipped = unlockItems.filter(unlockPending).length - todo.length;
+  if (!todo.length) { pw = ''; setOpStatus(status, 'Enter the password.', 'err'); return; }
+  const gen = unlockGen;
+  unlockBusy = true;
+  renderUnlock();
+  unlockQueue(async () => {
+    const done = [];
+    let failed = 0;
+    try {
+      for (let i = 0; i < todo.length; i++) {
+        if (gen !== unlockGen) return;
+        const it = todo[i];
+        setOpStatus(status, todo.length > 1 ? `Decrypting ${i + 1} of ${todo.length}…` : 'Decrypting…');
+        it.err = '';
+        try {
+          const bytes = new Uint8Array(await it.file.arrayBuffer());
+          const args = it.state === 'user'
+            ? ['--password=' + pw, '--decrypt', '/in.pdf', '/out.pdf']
+            : ['--decrypt', '/in.pdf', '/out.pdf'];
+          const { rc, out } = await runQpdf(args, bytes);
+          if (!out) throw qpdfError(it.state === 'user' ? 'Wrong password.' : 'qpdf could not decrypt this file.');
+          it.out = new File([out], noExt(it.file.name) + '_unlocked.pdf', { type: 'application/pdf' });
+          it.repaired = rc === 3;
+          done.push(it);
+        } catch (e) {
+          it.err = safeMsg(e);
+          failed++;
+        }
+        if (gen === unlockGen) renderUnlock();
+      }
+    } finally {
+      pw = '';
+      if (gen === unlockGen) { unlockBusy = false; renderUnlock(); }
+    }
+    if (gen !== unlockGen) return;
+
+    let msg = '';
+    if (done.length === 1) {
+      dlBlob(done[0].out, done[0].out.name);
+      msg = `Done — ${done[0].out.name} downloaded (${fmtSz(done[0].out.size)}).`;
+    } else if (done.length > 1) {
+      setOpStatus(status, 'Building ZIP…');
+      const zip = new JSZip();
+      const used = new Set();
+      for (const it of done) {
+        // Two dropped files can share a name (different folders): later ones get " (2)", " (3)"…
+        let name = it.out.name, n = 1;
+        while (used.has(name.toLowerCase())) name = `${noExt(it.out.name)} (${++n}).pdf`;
+        used.add(name.toLowerCase());
+        zip.file(name, it.out);
+      }
+      let zipBlob;
+      try { zipBlob = await zip.generateAsync({ type: 'blob' }); }
+      catch {
+        if (gen === unlockGen) setOpStatus(status, 'The PDFs were unlocked but the ZIP could not be built (not enough memory?). Try fewer files at a time.', 'err');
+        return;
+      }
+      if (gen !== unlockGen) return;
+      dlBlob(zipBlob, 'unlocked_pdfs.zip');
+      msg = `Done — ${done.length} PDFs unlocked, downloaded as unlocked_pdfs.zip (${fmtSz(zipBlob.size)}).`;
+    }
+    if (failed)  msg += ` ${failed} could not be unlocked — see the list.`;
+    if (skipped) msg += ` ${skipped} still need${skipped === 1 ? 's' : ''} a password.`;
+    setOpStatus(status, msg.trim(), done.length ? 'ok' : 'err');
+  });
+});
+
+document.getElementById('unlockClear').addEventListener('click', () => {
+  unlockGen++;
+  unlockItems = [];
+  unlockBusy = false;
+  clearInputs(['unlockPw']);
+  setOpStatus(document.getElementById('unlockStatus'), '');
+  renderUnlock();
 });
 
 // A typed password never stays behind in a tab the user has left.
@@ -1520,9 +1631,10 @@ document.querySelectorAll('.card[data-tabs] > .tabs > .tab-btn').forEach(b => b.
 }));
 
 document.getElementById('unlockToBuild').addEventListener('click', () => {
-  if (!unlockOut) return;
+  const outs = unlockItems.filter(it => it.out).map(it => it.out);
+  if (!outs.length) return;
   document.querySelector('.tab-btn[data-tab="buildTab"]').click();
-  handleBuildFiles([unlockOut]);
+  handleBuildFiles(outs);
 });
 </script>
 </body>

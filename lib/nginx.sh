@@ -856,7 +856,7 @@ server {
     include ${OT_NGINX_SNIPPET_DIR}/security-headers.conf;
 
     gzip on; gzip_vary on;
-    gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+    gzip_types text/plain text/css text/javascript application/javascript application/json application/wasm image/svg+xml;
     gzip_min_length 1024;
 
     # File Share's multer limit is 100 MB; the chat location below sets its own larger cap.
