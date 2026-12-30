@@ -366,6 +366,7 @@ const OT_TOOLS = [
   { name: 'Image to Text (OCR)',     path: 'ocr',                   cat: '🎬 Media',                icon: '🔎', desc: 'Extract text from photos, screenshots and scans — 17 languages incl. Vietnamese, Thai, Chinese' },
   { name: 'Image Cropper',           path: 'image-cropper',         cat: '🎬 Media',                icon: '✂️', desc: 'Crop photos with aspect presets, rotate, flip and zoom' },
   { name: 'Image Upscaler',          path: 'image-upscale',         cat: '🎬 Media',                icon: '🔬', desc: 'Enlarge images 2×/3×/4× with high-quality resampling, sharpen and denoise',  isNew: true },
+  { name: 'Signature Extractor',     path: 'signature-extractor',   cat: '🎬 Media',                icon: '🖋️', desc: 'Photo of a signature to a clean, cropped PNG, WebP or SVG with a transparent background', isNew: true },
   { name: 'Image Redaction',         path: 'image-redact',          cat: '🎬 Media',                icon: '🚫', desc: 'Blur, pixelate or black-box sensitive areas; flattened and EXIF stripped',  isNew: true },
   { name: 'Image Compare', path: 'image-compare', cat: '🎬 Media', icon: '🔍', desc: 'Before/after slider, blink, overlay and a pixel-difference map for two images', isNew: true },
   { name: 'Collage & Grid Maker',    path: 'image-collage',         cat: '🎬 Media',                icon: '🧩', desc: 'Combine photos into one grid collage — columns, spacing, background, corners',  isNew: true },

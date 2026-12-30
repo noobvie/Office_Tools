@@ -28,7 +28,7 @@ sudo bash Office_Tools/deploy.sh
 
 **🌐 Network & Security** — Currency & Crypto · What Is My IP? · VPN / IP Leak Test · IP Location Lookup · Campaign URL Builder · CSR Decoder · Port Checker · Domain Checker · Online Ping Test · Online Traceroute · DNS Lookup · Reverse DNS Lookup · IPv6 Analyzer · Subnet Calculator
 
-**🖼️ Media** — Image Converter · Image to Text (OCR) · Image Cropper · Image Upscaler · Image Redaction · Image Compare · Collage & Grid Maker · GIF Maker · Social Media Image Resizer · SVG to PNG · Color Converter · Contrast Checker · Palette Extractor · Color Picker / Eyedropper · EXIF Viewer & Remover · Screenshot Beautifier · Character Map · YouTube Downloader · Speech & Voice · Photo Editor
+**🖼️ Media** — Image Converter · Image to Text (OCR) · Image Cropper · Image Upscaler · Signature Extractor · Image Redaction · Image Compare · Collage & Grid Maker · GIF Maker · Social Media Image Resizer · SVG to PNG · Color Converter · Contrast Checker · Palette Extractor · Color Picker / Eyedropper · EXIF Viewer & Remover · Screenshot Beautifier · Character Map · YouTube Downloader · Speech & Voice · Photo Editor
 
 **📤 Share** — URL Shortener · Pastebin · File Share
 

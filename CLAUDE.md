@@ -100,6 +100,10 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
   - Only one photo is worked on at a time (the editor also holds the one on screen); the rest are Blobs and data.
   - Tests: `backend/test/photo-*.test.js` (no pixels: check drawing and encoding in a real browser).
 
+- `../../js/signature-ink.js` — shared by signature-extractor and pdf-sign (Upload tab); the file is also its own worker.
+  Plain pixel math, no AI model: a cut-out network keeps the paper or loses thin strokes. One `?v=` in both pages. Tests:
+  `backend/test/signature-ink.test.js` (drawn photos; judge changes on real ones too).
+
 The hub (`index.html`) renders a tool grid with search and category filters. Adding a tool = creating the `tools/<name>/` directory and inserting a card into the correct `<section class="category-section">` in `index.html`.
 
 ### Backend — Express server + `backend/lib/`

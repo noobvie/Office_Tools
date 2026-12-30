@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="matrix">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <title>Signature Extractor — Photo to Transparent PNG or SVG Free | Office Tools</title>
+  <meta name="description" content="Turn a photo of your signature into a clean, cropped image with a transparent background. Remove paper and shadows, raise the resolution, save as PNG, WebP or SVG — no upload.">
+  <meta name="keywords" content="extract signature from image, signature background remover, transparent signature png, signature to png, signature to svg, digitize signature, scan signature, remove white background from signature, signature maker from photo">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office Tools">
+  <meta property="og:title" content="Free Signature Extractor — Photo to Transparent PNG or SVG">
+  <meta property="og:description" content="Turn a photo of your signature into a clean, cropped image with a transparent background. PNG, WebP or SVG, up to 4× resolution — no upload.">
+  <meta property="og:url" content="https://tools.grin.money/tools/signature-extractor/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Free Signature Extractor — Photo to Transparent PNG or SVG">
+  <meta name="twitter:description" content="Turn a photo of your signature into a clean, cropped image with a transparent background. PNG, WebP or SVG, up to 4× resolution — no upload.">
+  <link rel="canonical" href="https://tools.grin.money/tools/signature-extractor/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Signature Extractor","description":"Turn a photo of your signature into a clean, cropped image with a transparent background. Remove paper and shadows, raise the resolution, save as PNG, WebP or SVG — no upload.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/signature-extractor/"}</script>
+  <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 2rem 1.5rem; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .15s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
+    .drop-zone.has-files { padding: .8rem 1rem; }
+    .sx-camera { display: none; margin-top: .6rem; width: 100%; }
+    @media (pointer: coarse) { .sx-camera { display: block; } }
+
+    .sx-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.1rem; margin-top: 1rem; }
+    @media (max-width: 760px) { .sx-layout { grid-template-columns: minmax(0, 1fr); } }
+    .sx-layout h2 { font-size: 1rem; margin: 0 0 .5rem; }
+    .sx-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .55rem; font-size: .84rem; }
+    .sx-row .btn { padding: .35rem .7rem; font-size: .82rem; }
+    .sx-row .btn:disabled, .sx-save .btn:disabled { opacity: .45; cursor: default; }
+    .sx-hint { font-size: .8rem; color: var(--text-muted); margin: .4rem 0 0; }
+
+    .sx-photo { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; line-height: 0; border: 1px solid var(--border); touch-action: none; cursor: crosshair; user-select: none; overflow: hidden; }
+    .sx-photo canvas { max-width: 100%; max-height: 380px; }
+    .sx-box { position: absolute; border: 2px dashed var(--primary); box-shadow: 0 0 0 2000px rgba(0,0,0,.45); pointer-events: none; }
+
+    .sx-out { position: relative; display: flex; align-items: center; justify-content: center; min-height: 190px; padding: .8rem; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    /* What the signature will lie on, so these do not follow the theme. */
+    .sx-out[data-on=clear] { background: repeating-conic-gradient(gainsboro 0% 25%, white 0% 50%) 0 0 / 18px 18px; }
+    .sx-out[data-on=white] { background: white; }
+    .sx-out[data-on=dark]  { background: black; }
+    .sx-out canvas { max-width: 100%; max-height: 340px; }
+    .sx-out.erasing canvas { cursor: none; touch-action: none; }
+    .sx-ring { position: absolute; border: 2px solid red; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+    .sx-out.busy canvas { opacity: .55; }
+
+    .sx-seg { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
+    .sx-seg button { padding: .35rem .75rem; font-size: .84rem; font-weight: 600; color: var(--text); background: var(--bg-secondary); border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+    .sx-seg button[aria-pressed=true] { color: var(--primary); border-color: var(--primary); background: var(--primary-dim); }
+    .sx-label { min-width: 6.6rem; font-size: .84rem; font-weight: 600; }
+    .sx-slider { display: flex; align-items: center; gap: .6rem; margin-top: .5rem; }
+    .sx-slider input { flex: 1; min-width: 0; }
+    .sx-slider output { min-width: 2.6rem; text-align: right; font-size: .84rem; font-weight: 700; }
+    .sx-row input[type=color] { width: 38px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; cursor: pointer; }
+    .sx-save { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+    .sx-status { min-height: 1.3em; margin-top: .6rem; font-size: .84rem; color: var(--text-muted); }
+    .sx-status.bad { color: var(--danger); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="../../index.html" class="header-logo"><span class="logo-icon">🛠️</span> Office Tools</a>
+  <span class="header-tool-name">Signature Extractor</span>
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle"></button>
+  </div>
+</header>
+
+<main class="tool-main">
+  <div class="tool-header">
+    <h1>🖋️ Signature Extractor</h1>
+    <p>Photograph your signature and get it back clean, cropped and with a transparent background — all in your browser.</p>
+  </div>
+
+<section class="tool-about">
+  <h2>About the Signature Extractor</h2>
+  <p>Sign on plain paper, take a photo and drop it here. The tool removes the <strong>paper and its shadows</strong>, clears away specks, <strong>crops to the ink</strong> and gives you an image you can place on any document. Raise the <strong>resolution up to 4×</strong> for print, change the ink to black or blue, and save it as <strong>PNG</strong>, <strong>WebP</strong> or as an <strong>SVG</strong> that stays sharp at any size. To sign a document right away, send the result straight to <a href="../pdf-sign/index.html">Sign PDF</a>.</p>
+  <p><strong>For the best result</strong> use a dark pen on white, unlined paper and hold the camera straight above it. Pencil and very thin pens come out weaker. Where the signature crosses a printed line or a stamp, both are ink to the tool: use the eraser. Higher resolution gives smoother, sharper edges; it cannot bring back strokes the photo does not show.</p>
+  <p style="font-size:.86rem;color:var(--text-muted)">Your photo is never uploaded. Use only your own signature, or one you have permission to use.</p>
+</section>
+
+  <div class="card">
+    <div class="drop-zone" id="drop" role="button" tabindex="0">
+      Drop a photo of a signature here, <strong>click to browse</strong> or paste it
+      <p style="font-size:.77rem;margin:.25rem 0 0">JPG · PNG · WebP · HEIC</p>
+      <input type="file" id="file" hidden accept="image/png,image/jpeg,image/webp,image/bmp,image/gif,image/heic,image/heif,.heic,.heif">
+    </div>
+    <button class="btn btn-secondary sx-camera" id="cameraBtn" type="button">📷 Take a photo</button>
+    <input type="file" id="camera" hidden accept="image/*" capture="environment">
+    <div class="sx-status" id="loadStatus" role="status"></div>
+
+    <div class="sx-layout" id="workspace" hidden>
+      <section>
+        <h2>1. Your photo</h2>
+        <div class="sx-photo" id="photo"><canvas id="photoCanvas"></canvas><div class="sx-box" id="box" hidden></div></div>
+        <p class="sx-hint">Is there other writing in the photo? Drag a box around the signature.</p>
+        <div class="sx-row">
+          <button class="btn btn-secondary" id="wholeBtn" type="button" disabled>Whole photo</button>
+          <button class="btn btn-secondary" id="leftBtn" type="button" aria-label="Rotate left">↺ 90°</button>
+          <button class="btn btn-secondary" id="rightBtn" type="button" aria-label="Rotate right">↻ 90°</button>
+        </div>
+        <div class="sx-slider"><label class="sx-label" for="tilt">Straighten</label><input type="range" id="tilt" min="-20" max="20" step="0.5" value="0"><output id="tiltVal">0°</output></div>
+
+        <h2 style="margin-top:1.2rem">2. Clean up</h2>
+        <div id="sliders">
+          <div class="sx-slider"><label class="sx-label" for="strength">Ink strength</label><input type="range" id="strength" min="0" max="100"><output></output></div>
+          <div class="sx-slider"><label class="sx-label" for="crisp">Sharp edges</label><input type="range" id="crisp" min="0" max="100"><output></output></div>
+          <div class="sx-slider"><label class="sx-label" for="smooth">Smoothing</label><input type="range" id="smooth" min="0" max="100"><output></output></div>
+          <div class="sx-slider"><label class="sx-label" for="specks">Remove specks</label><input type="range" id="specks" min="0" max="100"><output></output></div>
+          <div class="sx-slider"><label class="sx-label" for="margin">Margin</label><input type="range" id="margin" min="0" max="30"><output></output></div>
+        </div>
+        <div class="sx-row">
+          <label><input type="checkbox" id="stray"> Remove marks away from the signature</label>
+          <button class="btn btn-secondary" id="resetBtn" type="button" style="margin-left:auto">Reset</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>3. Result</h2>
+        <div class="sx-out" id="out" data-on="clear"><canvas id="outCanvas" width="1" height="1"></canvas><div class="sx-ring" id="ring" hidden></div></div>
+        <div class="sx-status" id="info" role="status"></div>
+
+        <div class="sx-row"><span class="sx-label">Preview on</span>
+          <span class="sx-seg" id="onSeg"><button type="button" data-v="clear">Transparent</button><button type="button" data-v="white">White</button><button type="button" data-v="dark">Dark</button></span></div>
+        <div class="sx-row"><span class="sx-label">Resolution</span>
+          <span class="sx-seg" id="scaleSeg"><button type="button" data-v="1">1×</button><button type="button" data-v="2">2×</button><button type="button" data-v="3">3×</button><button type="button" data-v="4">4×</button></span></div>
+        <div class="sx-row"><span class="sx-label">Ink color</span>
+          <span class="sx-seg" id="inkSeg"><button type="button" data-v="own">Original</button><button type="button" data-v="black">Black</button><button type="button" data-v="blue">Blue</button><button type="button" data-v="pick">Custom</button></span>
+          <input type="color" id="inkColor" value="#7a1f3d" aria-label="Custom ink color" hidden></div>
+        <div class="sx-row"><span class="sx-label">Eraser</span>
+          <button class="btn btn-secondary" id="eraseBtn" type="button" aria-pressed="false">🧽 Erase</button>
+          <button class="btn btn-secondary" id="undoBtn" type="button" disabled>↶ Undo</button>
+          <input type="range" id="brush" min="6" max="80" value="22" aria-label="Eraser size" style="flex:1;min-width:70px" hidden></div>
+
+        <div class="sx-save">
+          <button class="btn btn-primary" id="pngBtn" type="button" data-save>Download PNG</button>
+          <button class="btn btn-secondary" id="webpBtn" type="button" data-save>WebP</button>
+          <button class="btn btn-secondary" id="svgBtn" type="button" data-save>SVG (vector)</button>
+          <button class="btn btn-secondary" id="copyBtn" type="button" data-save>Copy</button>
+          <button class="btn btn-secondary" id="signBtn" type="button" data-save>✍️ Use in Sign PDF</button>
+        </div>
+        <div class="sx-status" id="saveStatus" role="status"></div>
+        <p class="sx-hint">All three formats keep the transparent background. PNG works everywhere; SVG has one ink color and can be enlarged without limit.</p>
+      </section>
+    </div>
+  </div>
+
+<div class="page-tags">
+  <span class="page-tag">extract signature from photo</span>
+  <span class="page-tag">transparent signature PNG</span>
+  <span class="page-tag">signature background remover</span>
+  <span class="page-tag">signature to SVG</span>
+  <span class="page-tag">digitize signature</span>
+</div>
+</main>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/common.js"></script>
+<script src="../../js/signature-ink.js?v=20261229"></script>
+<script src="signature-extractor.js?v=20261229"></script>
+</body>
+</html>
