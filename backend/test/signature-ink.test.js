@@ -130,6 +130,13 @@ describe('which marks stay', () => {
     assert.ok(r.crop.y + r.crop.h > 187 && r.crop.x + r.crop.w > 375, 'the underline stays');
   });
 
+  test('a faint smudge with one dark pixel does not widen the crop', () => {
+    const p = photo({ noise: 0 });
+    for (let y = 190; y < 200; y++) for (let x = 200; x < 230; x++) for (let c = 0; c < 3; c++) p[0][(y * W + x) * 4 + c] *= x === 215 && y === 195 ? 0.2 : 0.88;
+    const { crop } = extract(p, { strength: 85, margin: 0 });
+    assert.ok(crop.y + crop.h < 182, String(crop.y + crop.h));
+  });
+
   test('a dark table around the paper is not ink', () => {
     const table = (x, y) => x < 40 || y > 235 ? [70, 50, 40] : [235, 232, 222];
     check(extract(photo({ paper: table })), [WAVE]);

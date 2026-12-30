@@ -21,55 +21,74 @@
   <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
   <link rel="stylesheet" href="../../css/style.css">
   <style>
-    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 2rem 1.5rem; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .15s; }
-    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
-    .drop-zone.has-files { padding: .8rem 1rem; }
+    /* The accent and error colors are too light for small text in some themes. */
+    :root { --sx-accent: color-mix(in srgb, var(--primary) 70%, var(--text)); --sx-error: color-mix(in srgb, var(--danger) 70%, var(--text)); }
+    .sx-card { scroll-margin-top: 76px; }
+    .sx-card h2 { font-size: 1.05rem; margin: 0 0 .5rem; outline: none; }
+    .sx-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .6rem; font-size: .84rem; }
+    .sx-row .btn { padding: .35rem .7rem; font-size: .82rem; }
+    .sx-card .btn:disabled { opacity: .45; cursor: default; }
+    .sx-hint { font-size: .82rem; color: var(--text-muted); margin: .4rem 0 0; }
+    .sx-status { min-height: 1.3em; margin-top: .5rem; font-size: .84rem; color: var(--text-muted); }
+    .sx-status.bad { color: var(--sx-error); }
+    .sx-label { min-width: 6.6rem; font-size: .84rem; font-weight: 600; }
+
+    .sx-steps { display: flex; gap: .4rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+    .sx-steps li { flex: 1; }
+    .sx-steps button { width: 100%; padding: .5rem .3rem; font: inherit; font-size: .86rem; font-weight: 600; color: var(--text-muted); background: none; border: 0; border-bottom: 3px solid var(--border); cursor: pointer; }
+    .sx-steps button:disabled { opacity: .5; cursor: default; }
+    .sx-steps button[aria-current=step] { color: var(--sx-accent); border-color: var(--primary); }
+
+    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 3rem 1.5rem; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .15s; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--primary-dim); color: var(--sx-accent); }
     .sx-camera { display: none; margin-top: .6rem; width: 100%; }
     @media (pointer: coarse) { .sx-camera { display: block; } }
 
-    /* The accent and error colors are too light for small text in some themes. */
-    :root { --sx-accent: color-mix(in srgb, var(--primary) 70%, var(--text)); --sx-error: color-mix(in srgb, var(--danger) 70%, var(--text)); }
-    .sx-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.1rem; margin-top: 1rem; }
-    .sx-layout h2 { font-size: 1rem; margin: 0 0 .5rem; }
-    .sx-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .55rem; font-size: .84rem; }
-    .sx-row .btn { padding: .35rem .7rem; font-size: .82rem; }
-    .sx-row .btn:disabled, .sx-save .btn:disabled { opacity: .45; cursor: default; }
-    .sx-hint { font-size: .8rem; color: var(--text-muted); margin: .4rem 0 0; }
+    .sx-photo { position: relative; width: fit-content; max-width: 100%; margin: .6rem auto 0; line-height: 0; border: 1px solid var(--border); touch-action: none; cursor: crosshair; user-select: none; overflow: hidden; }
+    .sx-photo canvas { max-width: 100%; max-height: min(58vh, 560px); }
+    .sx-box { position: absolute; border: 2px solid var(--primary); box-shadow: 0 0 0 3000px rgba(0,0,0,.5); cursor: move; }
+    .sx-box:focus-visible { outline: 3px solid var(--warning); outline-offset: 1px; }
+    .sx-box i { position: absolute; width: 36px; height: 36px; transform: translate(-50%, -50%); }
+    .sx-box i::after { content: ''; position: absolute; inset: 11px; background: var(--primary); border: 2px solid white; border-radius: 50%; }
+    .sx-box [data-h=nw] { left: 0; top: 0; cursor: nwse-resize; }      .sx-box [data-h=se] { left: 100%; top: 100%; cursor: nwse-resize; }
+    .sx-box [data-h=ne] { left: 100%; top: 0; cursor: nesw-resize; }   .sx-box [data-h=sw] { left: 0; top: 100%; cursor: nesw-resize; }
+    .sx-box [data-h=n] { left: 50%; top: 0; cursor: ns-resize; }       .sx-box [data-h=s] { left: 50%; top: 100%; cursor: ns-resize; }
+    .sx-box [data-h=w] { left: 0; top: 50%; cursor: ew-resize; }       .sx-box [data-h=e] { left: 100%; top: 50%; cursor: ew-resize; }
 
-    .sx-photo { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; line-height: 0; border: 1px solid var(--border); touch-action: none; cursor: crosshair; user-select: none; overflow: hidden; }
-    .sx-photo canvas { max-width: 100%; max-height: 380px; }
-    .sx-box { position: absolute; border: 2px dashed var(--primary); box-shadow: 0 0 0 2000px rgba(0,0,0,.45); pointer-events: none; }
+    .sx-slider { display: flex; align-items: center; gap: .6rem; margin-top: .6rem; }
+    .sx-slider input { flex: 1; min-width: 0; }
+    .sx-slider output { min-width: 2.6rem; text-align: right; font-size: .84rem; font-weight: 700; }
+    .sx-slider .sx-label { min-width: 9.6rem; }
+    .sx-go { display: flex; gap: .5rem; margin-top: 1rem; }
+    .sx-go .btn-primary { flex: 1; }
 
-    .sx-out { position: relative; display: flex; align-items: center; justify-content: center; min-height: 190px; padding: .8rem; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .sx-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas: "view controls" "save controls"; grid-template-rows: auto 1fr; gap: 1rem 1.3rem; }
+    .sx-view { grid-area: view; } .sx-controls { grid-area: controls; } .sx-savebox { grid-area: save; }
+    .sx-out { position: relative; display: flex; align-items: center; justify-content: center; min-height: 230px; padding: .8rem; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
     /* What the signature will lie on, so these do not follow the theme. */
     .sx-out[data-on=clear] { background: repeating-conic-gradient(gainsboro 0% 25%, white 0% 50%) 0 0 / 18px 18px; }
     .sx-out[data-on=white] { background: white; }
     .sx-out[data-on=dark]  { background: black; }
-    .sx-out canvas { max-width: 100%; max-height: 340px; }
+    .sx-out canvas { max-width: 100%; max-height: 360px; }
     .sx-out.erasing canvas { cursor: none; touch-action: none; }
     .sx-ring { position: absolute; border: 2px solid red; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
     .sx-out.busy canvas { opacity: .55; }
-
     .sx-seg { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
-    .sx-seg button { padding: .35rem .75rem; font-size: .84rem; font-weight: 600; color: var(--text); background: var(--bg-secondary); border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+    .sx-seg button { padding: .35rem .7rem; font-size: .84rem; font-weight: 600; color: var(--text); background: var(--bg-secondary); border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; }
     .sx-seg button[aria-pressed=true] { color: var(--sx-accent); border-color: var(--primary); background: var(--primary-dim); }
-    .sx-label { min-width: 6.6rem; font-size: .84rem; font-weight: 600; }
-    .sx-slider { display: flex; align-items: center; gap: .6rem; margin-top: .5rem; }
-    .sx-slider input { flex: 1; min-width: 0; }
-    .sx-slider output { min-width: 2.6rem; text-align: right; font-size: .84rem; font-weight: 700; }
     .sx-row input[type=color] { width: 38px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; cursor: pointer; }
-    /* Phones: one column, and the result stays in view while the sliders below it move. */
+    .sx-row input[type=number] { width: 5.4rem; padding: .3rem .5rem; }
+    .sx-more { margin-top: .9rem; padding-top: .7rem; border-top: 1px solid var(--border); }
+    .sx-more summary { font-size: .86rem; font-weight: 600; cursor: pointer; }
+    .sx-save { display: flex; flex-wrap: wrap; gap: .5rem; }
+    /* Phones: one column, and the result stays in view while the controls below it move. */
     @media (max-width: 760px) {
       .sx-layout { display: block; }
-      .sx-layout h2 { margin-top: 1.3rem; }
-      .sx-photo canvas { max-height: 260px; }
-      .sx-result { display: contents; }
+      .sx-view { display: contents; }
+      .sx-controls, .sx-savebox { margin-top: 1.2rem; }
       .sx-out { position: sticky; top: 64px; z-index: 5; min-height: 110px; padding: .5rem; }
       .sx-out canvas { max-height: 150px; }
     }
-    .sx-save { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-    .sx-status { min-height: 1.3em; margin-top: .6rem; font-size: .84rem; color: var(--text-muted); }
-    .sx-status.bad { color: var(--sx-error); }
   </style>
 </head>
 <body>
@@ -90,79 +109,103 @@
 
 <section class="tool-about">
   <h2>About the Signature Extractor</h2>
-  <p>Sign on plain paper, take a photo and drop it here. The tool removes the <strong>paper and its shadows</strong>, clears away specks, <strong>crops to the ink</strong> and gives you an image you can place on any document. Raise the <strong>resolution up to 4×</strong> for print, change the ink to black or blue, and save it as <strong>PNG</strong>, <strong>WebP</strong> or as an <strong>SVG</strong> that stays sharp at any size. To sign a document right away, send the result straight to <a href="../pdf-sign/index.html">Sign PDF</a>.</p>
+  <p>Sign on plain paper, take a photo and drop it here. The tool removes the <strong>paper and its shadows</strong>, clears away specks, <strong>crops to the ink</strong> and gives you an image you can place on any document. It finds the signature for you: check the box around it, set how much background to remove, and save. Raise the <strong>resolution up to 4×</strong> for print, ask for an exact size in pixels, change the ink to black or blue, and save it as <strong>PNG</strong>, <strong>WebP</strong> or as an <strong>SVG</strong> that stays sharp at any size. For forms that refuse transparent images there is JPG on white. To sign a document right away, send the result straight to <a href="../pdf-sign/index.html">Sign PDF</a>.</p>
   <p><strong>For the best result</strong> use a dark pen on white, unlined paper and hold the camera straight above it. Pencil and very thin pens come out weaker. Where the signature crosses a printed line or a stamp, both are ink to the tool: use the eraser. Higher resolution gives smoother, sharper edges; it cannot bring back strokes the photo does not show.</p>
   <p style="font-size:.86rem;color:var(--text-muted)">Your photo is never uploaded. Use only your own signature, or one you have permission to use.</p>
 </section>
 
-  <div class="card">
-    <div class="drop-zone" id="drop" role="button" tabindex="0">
-      Drop a photo of a signature here, <strong>click to browse</strong> or paste it
-      <p style="font-size:.77rem;margin:.25rem 0 0">JPG · PNG · WebP · HEIC</p>
-      <input type="file" id="file" hidden accept="image/png,image/jpeg,image/webp,image/bmp,image/gif,image/heic,image/heif,.heic,.heif">
-    </div>
-    <button class="btn btn-secondary sx-camera" id="cameraBtn" type="button">📷 Take a photo</button>
-    <input type="file" id="camera" hidden accept="image/*" capture="environment">
-    <div class="sx-status" id="loadStatus" role="status"></div>
+  <div class="card sx-card" id="card">
+    <ol class="sx-steps" id="steps" aria-label="Steps">
+      <li><button type="button" data-step="1">1. Photo</button></li>
+      <li><button type="button" data-step="2">2. Select</button></li>
+      <li><button type="button" data-step="3">3. Adjust</button></li>
+    </ol>
+    <div class="sx-status" id="loadStatus" role="status" hidden></div>
 
-    <div class="sx-layout" id="workspace" hidden>
-      <section>
-        <h2>1. Your photo</h2>
-        <div class="sx-photo" id="photo"><canvas id="photoCanvas" role="img" aria-label="Your photo"></canvas><div class="sx-box" id="box" hidden></div></div>
-        <p class="sx-hint">Is there other writing in the photo? Drag a box around the signature.</p>
-        <div class="sx-row">
-          <button class="btn btn-secondary" id="wholeBtn" type="button" disabled>Whole photo</button>
-          <button class="btn btn-secondary" id="leftBtn" type="button" aria-label="Rotate left">↺ 90°</button>
-          <button class="btn btn-secondary" id="rightBtn" type="button" aria-label="Rotate right">↻ 90°</button>
-        </div>
-        <div class="sx-slider"><label class="sx-label" for="tilt">Straighten</label><input type="range" id="tilt" min="-20" max="20" step="0.5" value="0"><output id="tiltVal" for="tilt">0°</output></div>
-      </section>
+    <section id="step1">
+      <h2 tabindex="-1">Choose a photo of the signature</h2>
+      <div class="drop-zone" id="drop" role="button" tabindex="0" data-ot-noauto>
+        Drop a photo here, <strong>click to browse</strong> or paste it
+        <p style="font-size:.77rem;margin:.25rem 0 0">JPG · PNG · WebP · HEIC</p>
+        <input type="file" id="file" hidden accept="image/png,image/jpeg,image/webp,image/bmp,image/gif,image/heic,image/heif,.heic,.heif">
+      </div>
+      <button class="btn btn-secondary sx-camera" id="cameraBtn" type="button">📷 Take a photo</button>
+      <input type="file" id="camera" hidden accept="image/*" capture="environment">
+      <p class="sx-hint">A dark pen on white, unlined paper gives the best result. The photo stays on your device.</p>
+    </section>
 
-      <section class="sx-result">
-        <h2>2. Result</h2>
-        <div class="sx-out" id="out" data-on="clear"><canvas id="outCanvas" width="1" height="1" role="img" aria-label="The extracted signature"></canvas><div class="sx-ring" id="ring" hidden></div></div>
-        <div class="sx-status" id="info" role="status"></div>
-        <div class="sx-row"><span class="sx-label">Preview on</span>
-          <span class="sx-seg" id="onSeg" role="group" aria-label="Preview on"><button type="button" data-v="clear">Transparent</button><button type="button" data-v="white">White</button><button type="button" data-v="dark">Dark</button></span></div>
-        <div class="sx-row"><span class="sx-label">Eraser</span>
-          <button class="btn btn-secondary" id="eraseBtn" type="button" aria-pressed="false">🧽 Erase</button>
-          <button class="btn btn-secondary" id="undoBtn" type="button" disabled>↶ Undo</button>
-          <input type="range" id="brush" min="6" max="80" value="22" aria-label="Eraser size" style="flex:1;min-width:70px" hidden></div>
-      </section>
+    <section id="step2" hidden>
+      <h2 tabindex="-1">Is the box around the signature?</h2>
+      <p class="sx-hint" id="boxHint">Drag its corners, or draw a new box. Everything outside is cut away.</p>
+      <div class="sx-photo" id="photo"><canvas id="photoCanvas" role="img" aria-label="Your photo"></canvas><div class="sx-box" id="box" role="group" tabindex="0" aria-label="Selected area. Arrow keys move it, Shift with arrow keys changes its size." hidden><i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i></div></div>
+      <div class="sx-status" id="findStatus" role="status"></div>
+      <div class="sx-row">
+        <button class="btn btn-secondary" id="findBtn" type="button">🎯 Find signature</button>
+        <button class="btn btn-secondary" id="wholeBtn" type="button">Whole photo</button>
+        <button class="btn btn-secondary" id="leftBtn" type="button" aria-label="Rotate left">↺ 90°</button>
+        <button class="btn btn-secondary" id="rightBtn" type="button" aria-label="Rotate right">↻ 90°</button>
+      </div>
+      <div class="sx-slider"><label class="sx-label" for="tilt">Straighten</label><input type="range" id="tilt" min="-20" max="20" step="0.5" value="0"><output id="tiltVal" for="tilt">0°</output></div>
+      <div class="sx-go">
+        <button class="btn btn-secondary" type="button" data-step="1">‹ Back</button>
+        <button class="btn btn-primary" id="nextBtn" type="button" data-step="3">Continue ›</button>
+      </div>
+    </section>
 
-      <section>
-        <h2>3. Clean up</h2>
-        <div id="sliders">
-          <div class="sx-slider"><label class="sx-label" for="strength">Ink strength</label><input type="range" id="strength" min="0" max="100"><output for="strength"></output></div>
-          <div class="sx-slider"><label class="sx-label" for="crisp">Sharp edges</label><input type="range" id="crisp" min="0" max="100"><output for="crisp"></output></div>
-          <div class="sx-slider"><label class="sx-label" for="smooth">Smoothing</label><input type="range" id="smooth" min="0" max="100"><output for="smooth"></output></div>
-          <div class="sx-slider"><label class="sx-label" for="specks">Remove specks</label><input type="range" id="specks" min="0" max="100"><output for="specks"></output></div>
-          <div class="sx-slider"><label class="sx-label" for="margin">Margin</label><input type="range" id="margin" min="0" max="30"><output for="margin"></output></div>
+    <section id="step3" hidden>
+      <div class="sx-layout">
+        <div class="sx-view">
+          <h2 tabindex="-1">Adjust and save</h2>
+          <div class="sx-out" id="out" data-on="clear"><canvas id="outCanvas" width="1" height="1" role="img" aria-label="The extracted signature"></canvas><canvas id="beforeCanvas" width="1" height="1" role="img" aria-label="The same part of your photo" hidden></canvas><div class="sx-ring" id="ring" hidden></div></div>
+          <div class="sx-status" id="info" role="status"></div>
+          <div class="sx-row"><span class="sx-label">Preview on</span>
+            <span class="sx-seg" id="onSeg" role="group" aria-label="Preview on"><button type="button" data-v="clear">Transparent</button><button type="button" data-v="white">White</button><button type="button" data-v="dark">Dark</button></span>
+            <button class="btn btn-secondary" id="beforeBtn" type="button" aria-pressed="false">Show original</button></div>
+          <div class="sx-row"><span class="sx-label">Eraser</span>
+            <button class="btn btn-secondary" id="eraseBtn" type="button" aria-pressed="false">🧽 Erase</button>
+            <button class="btn btn-secondary" id="undoBtn" type="button" disabled>↶ Undo</button>
+            <input type="range" id="brush" min="6" max="80" value="22" aria-label="Eraser size" style="flex:1;min-width:70px" hidden></div>
         </div>
-        <div class="sx-row">
-          <label><input type="checkbox" id="stray"> Remove marks away from the signature</label>
-          <button class="btn btn-secondary" id="resetBtn" type="button" style="margin-left:auto">Reset</button>
-        </div>
-      </section>
 
-      <section>
-        <h2>4. Size, color and save</h2>
-        <div class="sx-row"><span class="sx-label">Resolution</span>
-          <span class="sx-seg" id="scaleSeg" role="group" aria-label="Resolution"><button type="button" data-v="1">1×</button><button type="button" data-v="2">2×</button><button type="button" data-v="3">3×</button><button type="button" data-v="4">4×</button></span></div>
-        <div class="sx-row"><span class="sx-label">Ink color</span>
-          <span class="sx-seg" id="inkSeg" role="group" aria-label="Ink color"><button type="button" data-v="own">Original</button><button type="button" data-v="black">Black</button><button type="button" data-v="blue">Blue</button><button type="button" data-v="pick">Custom</button></span>
-          <input type="color" id="inkColor" value="#7a1f3d" aria-label="Custom ink color" hidden></div>
-        <div class="sx-save">
-          <button class="btn btn-primary" id="pngBtn" type="button" data-save>Download PNG</button>
-          <button class="btn btn-secondary" id="webpBtn" type="button" data-save>WebP</button>
-          <button class="btn btn-secondary" id="svgBtn" type="button" data-save>SVG (vector)</button>
-          <button class="btn btn-secondary" id="copyBtn" type="button" data-save>Copy</button>
-          <button class="btn btn-secondary" id="signBtn" type="button" data-save>✍️ Use in Sign PDF</button>
+        <div class="sx-controls" id="sliders">
+            <div class="sx-slider"><label class="sx-label" for="remove">Background removal</label><input type="range" id="remove" min="0" max="100"><output for="remove"></output></div>
+          <p class="sx-hint">Higher removes more paper and stains. Lower keeps faint strokes.</p>
+            <div class="sx-slider"><label class="sx-label" for="crisp">Sharpness</label><input type="range" id="crisp" min="0" max="100"><output for="crisp"></output></div>
+          <div class="sx-row"><span class="sx-label">Resolution</span>
+            <span class="sx-seg" id="scaleSeg" role="group" aria-label="Resolution"><button type="button" data-v="1">1×</button><button type="button" data-v="2">2×</button><button type="button" data-v="3">3×</button><button type="button" data-v="4">4×</button><button type="button" data-v="exact">Exact size</button></span></div>
+          <div class="sx-row" id="exactRow" hidden><span class="sx-label">Size in pixels</span>
+            <input type="number" id="exactW" min="16" max="4000" value="300" aria-label="Width in pixels"> × <input type="number" id="exactH" min="16" max="4000" value="100" aria-label="Height in pixels"></div>
+          <div class="sx-row"><span class="sx-label">Ink color</span>
+            <span class="sx-seg" id="inkSeg" role="group" aria-label="Ink color"><button type="button" data-v="own">Original</button><button type="button" data-v="black">Black</button><button type="button" data-v="blue">Blue</button><button type="button" data-v="pick">Custom</button></span>
+            <input type="color" id="inkColor" value="#7a1f3d" aria-label="Custom ink color" hidden></div>
+          <details class="sx-more">
+            <summary>More options</summary>
+            <div class="sx-slider"><label class="sx-label" for="smooth">Smoothing</label><input type="range" id="smooth" min="0" max="100"><output for="smooth"></output></div>
+            <div class="sx-slider"><label class="sx-label" for="specks">Remove specks</label><input type="range" id="specks" min="0" max="100"><output for="specks"></output></div>
+            <div class="sx-slider"><label class="sx-label" for="margin">Margin</label><input type="range" id="margin" min="0" max="30"><output for="margin"></output></div>
+            <div class="sx-row"><label><input type="checkbox" id="stray"> Remove marks away from the signature</label></div>
+          </details>
+          <div class="sx-row"><button class="btn btn-secondary" id="resetBtn" type="button">Reset adjustments</button></div>
         </div>
-        <div class="sx-status" id="saveStatus" role="status"></div>
-        <p class="sx-hint">All three formats keep the transparent background. PNG works everywhere; SVG has one ink color and can be enlarged without limit.</p>
-      </section>
-    </div>
+
+        <div class="sx-savebox">
+          <div class="sx-save">
+            <button class="btn btn-primary" id="pngBtn" type="button" data-save>Download PNG</button>
+            <button class="btn btn-secondary" id="signBtn" type="button" data-save>✍️ Use in Sign PDF</button>
+            <button class="btn btn-secondary" id="copyBtn" type="button" data-save>Copy</button>
+            <button class="btn btn-secondary" id="svgBtn" type="button" data-save>SVG (vector)</button>
+            <button class="btn btn-secondary" id="webpBtn" type="button" data-save>WebP</button>
+            <button class="btn btn-secondary" id="jpgBtn" type="button" data-save>JPG (white)</button>
+          </div>
+          <div class="sx-status" id="saveStatus" role="status"></div>
+          <p class="sx-hint">PNG, WebP and SVG keep the transparent background; JPG cannot. SVG has one ink color and can be enlarged without limit.</p>
+          <div class="sx-row">
+            <button class="btn btn-secondary" type="button" data-step="2">‹ Back to selection</button>
+            <button class="btn btn-secondary" type="button" data-step="1">Another photo</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
 <div class="page-tags">
@@ -176,7 +219,7 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="../../js/signature-ink.js?v=20261229"></script>
-<script src="signature-extractor.js?v=20261230"></script>
+<script src="../../js/signature-ink.js?v=20261231"></script>
+<script src="signature-extractor.js?v=20261231"></script>
 </body>
 </html>

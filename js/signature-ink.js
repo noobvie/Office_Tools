@@ -171,18 +171,19 @@
 
   /* ---- step 2: which marks belong to the signature ---- */
 
-  /** Connected marks: { label: Int32Array (0 = none), marks: [{ id, area, edge, peak, x0, y0, x1, y1, border }] } */
-  function findMarks(dark, w, h, limit) {
+  /** Connected marks: { label: Int32Array (0 = none), marks: [{ id, area, edge, core, x0, y0, x1, y1, border }] };
+      core counts the pixels above `solid`. */
+  function findMarks(dark, w, h, limit, solid) {
     const label = new Int32Array(w * h), stack = new Int32Array(w * h), marks = [];
     for (let s = 0; s < label.length; s++) {
       if (label[s] || dark[s] <= limit) continue;
-      const m = { id: marks.length + 1, area: 0, edge: 0, peak: 0, x0: w, y0: h, x1: 0, y1: 0, border: [0, 0, 0, 0] };
+      const m = { id: marks.length + 1, area: 0, edge: 0, core: 0, x0: w, y0: h, x1: 0, y1: 0, border: [0, 0, 0, 0] };
       let top = 0;
       stack[top++] = s; label[s] = m.id;
       while (top) {
         const i = stack[--top], x = i % w, y = (i - x) / w;
         m.area++;
-        if (dark[i] > m.peak) m.peak = dark[i];
+        if (dark[i] > solid) m.core++;
         if (x < m.x0) m.x0 = x; if (x > m.x1) m.x1 = x; if (y < m.y0) m.y0 = y; if (y > m.y1) m.y1 = y;
         if (x === 0) m.border[0]++; if (x === w - 1) m.border[1]++; if (y === 0) m.border[2]++; if (y === h - 1) m.border[3]++;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -208,13 +209,14 @@
     return Math.max(1, wide[i].width);
   }
 
-  function chooseMarks(marks, w, h, solid, { specks, stray }) {
+  function chooseMarks(marks, w, h, { specks, stray }) {
     if (!marks.length) return marks;
     // The signature is the mark with the longest outline; by area, a stain or a stamp could win.
     const longest = list => list.reduce((a, b) => b.edge > a.edge ? b : a);
     const pen = penWidth(marks), least = (specks / 100) ** 2 * 8 * pen * pen;
     let kept = marks.filter(m => {
-      if (specks > 0 && (m.area < least || m.peak < solid)) return false;
+      // A faint smudge can have a few dark pixels: too few to see, but the crop would grow around them.
+      if (specks > 0 && (m.area < least || m.core < Math.max(1, least / 2, 0.05 * m.area))) return false;
       // The edge of the paper or a table lies along the border of the photo; a stroke only crosses it.
       return !stray || m.border.every((n, side) => n <= Math.max(6 * pen, 0.08 * (side < 2 ? h : w)));
     });
@@ -268,8 +270,8 @@
     const more = 2 ** ((50 - o.strength) / 35), span = levels.ink - levels.paper;
     const lo = levels.paper + Math.max(2 * levels.noise, Math.max(3 * levels.noise, 0.15 * span) * more);
     const hi = Math.max(lo + 0.02, levels.paper + 0.65 * span * more);
-    const { label, marks } = findMarks(dark, w, h, lo + 0.2 * (hi - lo));
-    const kept = chooseMarks(marks, w, h, Math.min(0.95, lo + 0.5 * (hi - lo)), o);
+    const { label, marks } = findMarks(dark, w, h, lo + 0.2 * (hi - lo), Math.min(0.95, lo + 0.5 * (hi - lo)));
+    const kept = chooseMarks(marks, w, h, o);
     if (!kept.length) return { empty: true };
 
     // Only the kept marks, with the soft pixels around them.
