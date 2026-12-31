@@ -272,7 +272,7 @@ const OT_TOOLS = [
   // ⏱️ Productivity & Time
   { name: 'Pomodoro Timer',          path: 'pomodoro',              cat: '⏱️ Productivity & Time', icon: '🍅', desc: '25-min focus timer with short and long break intervals' },
   { name: 'Date & Time Calculator',  path: 'date-calculator',       cat: '⏱️ Productivity & Time', icon: '📅', desc: 'Date difference, age, countdown and time unit converter' },
-  { name: 'World Calendar',          path: 'calendar',              cat: '⏱️ Productivity & Time', icon: '🗓️', desc: 'Gregorian, Chinese Lunar and Islamic Hijri calendar' },
+  { name: 'World Calendar',          path: 'calendar',              cat: '⏱️ Productivity & Time', icon: '🗓️', desc: 'Chinese lunar and Islamic Hijri dates on a Western calendar' },
   { name: 'Stopwatch & Timer',       path: 'timer',                 cat: '⏱️ Productivity & Time', icon: '⏱️', desc: 'Precise stopwatch with lap times and countdown timer' },
   { name: 'Time Zone Converter',     path: 'timezone',              cat: '⏱️ Productivity & Time', icon: '🌐', desc: 'Convert times between any two time zones' },
   { name: 'Work Hours & Timesheet',  path: 'timesheet-calculator',  cat: '⏱️ Productivity & Time', icon: '⏲️', desc: 'Weekly hours from clock in/out and breaks, with overtime and pay',    isNew: true },

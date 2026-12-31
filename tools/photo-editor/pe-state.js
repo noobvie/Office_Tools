@@ -23,8 +23,9 @@
                         the pixels, and that no other edit ever had
      edited             { blob, width, height }: the changed pixels, stored when the photo left the screen.
                         null when there are none, or when the canvases in pe-render.js are ahead of them
-     saved              fingerprint() of what was downloaded last, or ''
-   `auto` and `adj` are replaced and never changed in place: undoing an action for all photos compares them.
+     saved              fingerprint() of what was downloaded last, or ''. Undo does not change what was downloaded
+     history            the steps that can be undone, see pe-history.js; null until the file was read
+   `auto`, `adj` and each text or shape are replaced and never changed in place: the history keeps them.
    Nothing else on the page remembers anything about a photo, except the canvases of the one on screen. */
 const peState = (() => {
   'use strict';
@@ -36,12 +37,12 @@ const peState = (() => {
 
   const noEdits = () => ({
     stats: null, ...neutralSettings(), overlays: [], sampled: null, hasTransparency: false,
-    edits: 0, edited: null, saved: '',
+    edits: 0, edited: null,
   });
 
   const create = file => ({
     id: ++lastId, file, name: file.name, state: 'waiting', error: '',
-    prepared: null, raw: { method: 'quick', exposure: 0 }, note: '', sourceFormat: 'jpg', transparent: false, thumb: null, thumbUrl: '', size: null, ...noEdits(),
+    prepared: null, raw: { method: 'quick', exposure: 0 }, note: '', sourceFormat: 'jpg', transparent: false, thumb: null, thumbUrl: '', size: null, saved: '', history: null, ...noEdits(),
   });
 
   /** Tells the panels that something about the photo on screen changed, so that they show it. */
@@ -115,8 +116,8 @@ const peState = (() => {
     create, changed, settingsOf, pixelsOf, isEdited, isSaved, fingerprint, exclusive, onPhoto, notice, say,
     /** The number for `edits` after the pixels were changed. */
     nextEdit: () => ++lastEdit,
-    /** Everything about a photo that an edit, a reset or reading its file anew can change, to be put back with
-        Object.assign(). */
+    /** Everything about a photo that an edit, a reset or reading its file anew can change. peRender.restore()
+        puts it back. */
     stateOf: target => Object.fromEntries(
       ['size', 'prepared', 'raw', 'note', 'thumb', ...Object.keys(noEdits())].map(key => [key, target[key]])),
     resetSettings: target => Object.assign(target, neutralSettings()),

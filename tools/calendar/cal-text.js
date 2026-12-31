@@ -29,7 +29,8 @@
       date: l.month + (l.leap ? '+' : '') + '/' + l.day,
       spoken: `Chinese ${Lunar.monthEn(l).toLowerCase()} day ${l.day}`,
       newYear: Lunar.isNewYear(l), official: l.official, leap: l.leap, day: l.day,
-      yearZh: Lunar.yearName(l.year).zh + '年', monthZh: Lunar.monthZh(l), dayZh: Lunar.dayZh(l),
+      yearZh: Lunar.yearName(l.year).zh + '年', monthZh: Lunar.monthZh(l), dayZh: Lunar.dayZh(l), pinyin: Lunar.pinyin(l),
+      month: l.month, lunarYear: l.year,
     };
   }
 
@@ -70,12 +71,30 @@
     return spans(year, month, chinese).map(s => s.info.yearZh + s.info.monthZh).join(' → ');
   }
 
-  /** 'Saturday 6 February 2027' */
+  /** 'Saturday, February 6, 2027' */
   function western(date) {
-    return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+    return `${WEEKDAYS[date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
   }
 
-  const api = { chinese, islamic, spans, spanText, spanZh, western, MONTHS, WEEKDAYS };
+  /** The Chinese date in full: 'Day 1 of Month 1, Year of the Goat' */
+  function chineseLong(c) { return `Day ${c.day} of ${c.leap ? c.name.toLowerCase() : c.name}, ${c.year}`; }
+
+  /** Before New Year's Day the old lunar year still runs. Says when the next one starts, else ''. */
+  function nextYearNote(date) {
+    const year = date.getFullYear(), c = chinese(date);
+    if (c.lunarYear >= year) return '';
+    const start = Lunar.newYearDay(year);
+    return `${Lunar.yearEn({ year })} starts on ${MONTHS[start.getMonth()]} ${start.getDate()}`.replace('Year', 'The Year');
+  }
+
+  /** The lines behind the Copy button. */
+  function copyText(date) {
+    const c = chinese(date), i = islamic(date);
+    return [western(date), `Chinese: ${chineseLong(c)} (${c.yearZh}${c.monthZh}${c.dayZh})` + (c.official ? '' : ', estimated'),
+      `Islamic: ${i.date} ${i.name} ${i.year}`].join('\n');
+  }
+
+  const api = { chineseLong, nextYearNote, copyText, chinese, islamic, spans, spanText, spanZh, western, MONTHS, WEEKDAYS };
   root.OTCalText = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

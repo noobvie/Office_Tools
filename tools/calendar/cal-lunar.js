@@ -41,6 +41,8 @@
   const DAY = 86400000;
 
   const MONTHS_ZH = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '臘月'];
+  const MONTHS_PINYIN = ['zhēng', 'èr', 'sān', 'sì', 'wǔ', 'liù', 'qī', 'bā', 'jiǔ', 'shí', 'dōng', 'là'];
+  const DIGITS_PINYIN = ['', 'yī', 'èr', 'sān', 'sì', 'wǔ', 'liù', 'qī', 'bā', 'jiǔ'];
   const STEMS = '甲乙丙丁戊己庚辛壬癸', BRANCHES = '子丑寅卯辰巳午未申酉戌亥';
   const ANIMALS_ZH = '鼠牛虎兔龍蛇馬羊猴雞狗豬';
   const ANIMALS_EN = ['Rat', 'Ox', 'Tiger', 'Rabbit', 'Dragon', 'Snake', 'Horse', 'Goat', 'Monkey', 'Rooster', 'Dog', 'Pig'];
@@ -109,6 +111,23 @@
     return '初十廿'[Math.floor(l.day / 10)] + '一二三四五六七八九'[l.day % 10 - 1];
   }
 
+  /** 'Zhēngyuè chūyī', the pronunciation of monthZh + dayZh. */
+  function pinyin(l) {
+    const month = (l.leap ? 'rùn ' : '') + MONTHS_PINYIN[l.month - 1] + 'yuè';
+    const ones = DIGITS_PINYIN[l.day % 10], tens = Math.floor(l.day / 10);
+    // an apostrophe separates 'èr' from the syllable before it
+    const join = head => head + (l.day % 10 === 2 ? "'" : '') + ones;
+    const day = l.day === 10 ? 'chūshí' : l.day === 20 ? 'èrshí' : l.day === 30 ? 'sānshí' : join(['chū', 'shí', 'niàn'][tens]);
+    return month[0].toUpperCase() + month.slice(1) + ' ' + day;
+  }
+
+  /** The Western date on which a lunar year starts: between 21 January and 20 February. */
+  function newYearDay(year) {
+    const d = new Date(year, 0, 1);
+    while (!isNewYear(fromDate(d))) d.setDate(d.getDate() + 1);
+    return d;
+  }
+
   /** 'Month 1'; 'Extra month 6' for the additional month that follows month 6 in some years. */
   function monthEn(l) { return (l.leap ? 'Extra month ' : 'Month ') + l.month; }
 
@@ -116,7 +135,7 @@
 
   const isNewYear = l => l.month === 1 && l.day === 1 && !l.leap;
 
-  const api = { fromDate, yearName, monthZh, dayZh, monthEn, yearEn, isNewYear, FROM_YEAR, TO_YEAR };
+  const api = { fromDate, yearName, monthZh, dayZh, monthEn, yearEn, pinyin, isNewYear, newYearDay, FROM_YEAR, TO_YEAR };
   root.OTLunar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

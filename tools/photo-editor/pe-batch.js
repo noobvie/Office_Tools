@@ -103,6 +103,7 @@ const peBatch = (() => {
       Object.assign(photo, {
         prepared, note: noteFor(file, prepared), sourceFormat: EXPORT_FIRST[prepared.source] || 'jpg', state: 'ready',
       });
+      peUndo.begin(photo);
     } catch (e) {
       fail(photo, e);
       return;
@@ -119,9 +120,9 @@ const peBatch = (() => {
       const sizeNote = await peRender.reread(prepared);
       Object.assign(photo, { raw, note: [noteFor(photo.file, prepared), sizeNote && sizeNote + '.'].filter(Boolean).join(' ') });
     };
-    // Everything else about the photo stays, so there is only something to undo when its pixels were edited.
-    if (photo.edits) await peUndo.around(photo, `${photo.name} was developed anew, without brush, color and background edits.`, apply);
-    else await apply();
+    // Everything else about the photo stays, so the message is only for edited pixels.
+    const lost = photo.edits ? `${photo.name} was developed anew, without brush, color and background edits.` : '';
+    await peUndo.around(photo, 'RAW setting', apply, lost);
     await makeThumbnail(photo);
   }
 
@@ -231,17 +232,22 @@ const peBatch = (() => {
 
   const usable = () => photos.filter(p => p.state !== 'unusable');
 
-  /** Sets `key`, 'auto' or 'adj', of every photo to valueOf(photo). Undoing it leaves photos alone that
-      got another value since. */
+  /** Sets `key`, 'auto' or 'adj', of every photo to valueOf(photo). It is a step in the history of each. Undoing
+      it for all leaves photos alone that got another value since. */
   function setForAll(key, valueOf, message) {
     const changes = usable().map(photo => {
       const before = photo[key];
       photo[key] = valueOf(photo);
+      peUndo.record(photo);
       return { photo, before, after: photo[key] };
     });
     const refresh = () => { peRender.update(); peState.changed(); };
     peState.notice.offer(message, () => {
-      for (const { photo, before, after } of changes) if (photo[key] === after) photo[key] = before;
+      for (const { photo, before, after } of changes) {
+        if (photo[key] !== after) continue;
+        photo[key] = before;
+        peUndo.takenBack(photo);
+      }
       refresh();
     });
     refresh();

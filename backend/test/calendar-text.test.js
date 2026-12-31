@@ -50,6 +50,40 @@ test('Chinese day names', () => {
   for (const d in names) assert.equal(L.dayZh({ day: +d }), names[d]);
 });
 
+test('pronunciation of every month name and of the days that differ in form', () => {
+  const at = (month, day, leap = false) => L.pinyin({ month, day, leap });
+  assert.deepEqual(Array.from({ length: 12 }, (_, i) => at(i + 1, 1).split(' ')[0]),
+    ['Zhēngyuè', 'Èryuè', 'Sānyuè', 'Sìyuè', 'Wǔyuè', 'Liùyuè', 'Qīyuè', 'Bāyuè', 'Jiǔyuè', 'Shíyuè', 'Dōngyuè', 'Làyuè']);
+  const days = { 1: 'chūyī', 2: "chū'èr", 10: 'chūshí', 11: 'shíyī', 12: "shí'èr", 20: 'èrshí', 21: 'niànyī', 22: "niàn'èr", 29: 'niànjiǔ', 30: 'sānshí' };
+  for (const d in days) assert.equal(at(1, +d), 'Zhēngyuè ' + days[d]);
+  assert.equal(at(6, 1, true), 'Rùn liùyuè chūyī');
+});
+
+test('before New Year the old animal year still runs, and the note says until when', () => {
+  assert.equal(T.chineseLong(T.chinese(day(2027, 2, 6))), 'Day 1 of Month 1, Year of the Goat');
+  assert.equal(T.chineseLong(T.chinese(day(2025, 7, 25))), 'Day 1 of extra month 6, Year of the Snake');
+  assert.equal(T.chinese(day(2027, 1, 15)).year, 'Year of the Horse');
+  assert.equal(T.nextYearNote(day(2027, 1, 15)), 'The Year of the Goat starts on February 6');
+  assert.equal(T.nextYearNote(day(2027, 2, 6)), '');
+  assert.equal(T.nextYearNote(day(2026, 12, 30)), '');
+});
+
+test('the facts in the guide hold for every year of the table', () => {
+  let extra = 0;
+  for (let y = 1901; y <= 2100; y++) {
+    const d = L.newYearDay(y), k = (d.getMonth() + 1) * 100 + d.getDate();
+    assert.ok(k >= 121 && k <= 220, d.toDateString());
+    if (y < 2100 && (L.newYearDay(y + 1) - d) / 864e5 > 370) extra++;
+  }
+  assert.ok(extra > 200 / 3 && extra < 200 / 2.5, String(extra));
+});
+
+test('the copied text', () => {
+  assert.match(T.copyText(day(2027, 2, 6)),
+    /^Saturday, February 6, 2027\nChinese: Day 1 of Month 1, Year of the Goat \(丁未年正月初一\)\nIslamic: 28 Sha.ban 1448 AH$/);
+  assert.match(T.copyText(day(2150, 6, 1)), /, estimated\n/);
+});
+
 test('the date is written out for screen readers', () => {
-  assert.equal(T.western(day(2027, 2, 6)), 'Saturday 6 February 2027');
+  assert.equal(T.western(day(2027, 2, 6)), 'Saturday, February 6, 2027');
 });

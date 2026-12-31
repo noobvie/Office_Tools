@@ -30,6 +30,10 @@
   let selected = today;
   let nav = new Date(today.getFullYear(), today.getMonth(), 1);
 
+  // The Western calendar in its present form starts in 1582; far in the future estimates mean little.
+  const MIN_YEAR = 1583, MAX_YEAR = 2999;
+  const inRange = year => year >= MIN_YEAR && year <= MAX_YEAR;
+
   /* ---- small DOM helper: text is always set as text ---- */
 
   function h(tag, attrs, ...children) {
@@ -119,6 +123,10 @@
   function drawTitle() {
     const y = nav.getFullYear(), m = nav.getMonth();
     $('monthLabel').textContent = T.MONTHS[m] + ' ' + y;
+    $('monthSelect').value = String(m);
+    if (+$('yearInput').value !== y) $('yearInput').value = y;
+    $('prevBtn').disabled = y === MIN_YEAR && m === 0;
+    $('nextBtn').disabled = y === MAX_YEAR && m === 11;
     const lines = [];
     if (showsChinese()) lines.push(h('div', { class: 'cal-span cal-zh' }, h('strong', {}, 'Chinese: '), T.spanText(y, m, T.chinese),
       settings.zh ? h('div', { lang: 'zh-Hant' }, T.spanZh(y, m)) : null));
@@ -143,15 +151,19 @@
 
   function drawDay() {
     const c = T.chinese(selected), i = T.islamic(selected);
-    const box = (label, main, ...subs) => h('div', { class: 'date-info-cal' },
-      h('div', { class: 'date-info-cal-label' }, label), h('div', { class: 'date-info-cal-main' }, main),
-      ...subs.filter(Boolean).map(s => h('div', { class: 'date-info-cal-sub' }, s)));
-    $('dateInfoTitle').textContent = 'Selected day' + (same(selected, today) ? ' (today)' : '');
+    const sub = (text, attrs) => text ? h('p', { class: 'cal-detail-sub', ...attrs }, text) : null;
+    const box = (cls, label, main, ...subs) => h('section', { class: 'cal-detail ' + cls },
+      h('h3', {}, label), h('p', { class: 'cal-detail-main' }, main), ...subs);
+    $('dateInfoTitle').textContent = T.western(selected) + (same(selected, today) ? ' (today)' : '');
     $('dateInfoGrid').replaceChildren(
-      box('🌍 Western', `${T.MONTHS[selected.getMonth()]} ${selected.getDate()}, ${selected.getFullYear()}`, T.WEEKDAYS[selected.getDay()]),
-      box('🐉 Chinese', `${c.name}, day ${c.day}`, c.year, c.yearZh + c.monthZh + c.dayZh, c.newYear && '🎊 Chinese New Year',
-        !c.official && `Estimated: official dates cover ${OTLunar.FROM_YEAR}–${OTLunar.TO_YEAR}`),
-      box('☪️ Islamic', `${i.date} ${i.name} ${i.year}`, i.newYear && 'Islamic New Year', i.ramadan && '🌙 Ramadan'));
+      box('cal-detail-zh', '🐉 Chinese', T.chineseLong(c),
+        h('p', { class: 'cal-detail-sub' }, h('span', { lang: 'zh-Hant' }, `${c.yearZh} ${c.monthZh}${c.dayZh}`), ' · ', h('span', { lang: 'zh-Latn-pinyin' }, c.pinyin)),
+        sub(c.newYear && '🎊 Chinese New Year'),
+        sub(c.leap && `This is an extra month. It repeats the number of month ${c.month}. Without it the calendar would drift away from the seasons.`),
+        sub(T.nextYearNote(selected)),
+        sub(!c.official && `Estimated. Official dates cover ${OTLunar.FROM_YEAR} to ${OTLunar.TO_YEAR}.`)),
+      box('cal-detail-is', '☪️ Islamic', `${i.date} ${i.name} ${i.year}`,
+        sub(i.newYear && 'Islamic New Year'), sub(i.ramadan && '🌙 Ramadan')));
   }
 
   function render() {
@@ -163,12 +175,17 @@
   /* ---- actions ---- */
 
   function select(date, focus) {
+    if (!inRange(date.getFullYear())) return;
     selected = date;
     nav = new Date(date.getFullYear(), date.getMonth(), 1);
     render();
     if (focus) focusDay(focus);
   }
-  function moveMonth(n) { nav = new Date(nav.getFullYear(), nav.getMonth() + n, 1); render(); }
+  function moveMonth(n) { showMonth(nav.getFullYear(), nav.getMonth() + n); }
+  function showMonth(year, month) {
+    const first = new Date(year, month, 1);
+    if (inRange(first.getFullYear())) { nav = first; render(); }
+  }
   /** The same day n months on, or the last day of a shorter month. */
   function sameDayInMonth(date, n) {
     const last = new Date(date.getFullYear(), date.getMonth() + n + 1, 0);
@@ -178,6 +195,18 @@
   $('prevBtn').addEventListener('click', () => moveMonth(-1));
   $('nextBtn').addEventListener('click', () => moveMonth(1));
   $('todayBtn').addEventListener('click', () => select(today));
+
+  $('monthSelect').append(...T.MONTHS.map((name, m) => h('option', { value: String(m) }, name)));
+  $('monthSelect').addEventListener('change', e => showMonth(nav.getFullYear(), +e.target.value));
+  $('yearInput').min = MIN_YEAR;
+  $('yearInput').max = MAX_YEAR;
+  // "202" on the way to "2027" is out of range and simply waits for the next digit
+  $('yearInput').addEventListener('input', e => { if (/^\d{4}$/.test(e.target.value)) showMonth(+e.target.value, nav.getMonth()); });
+  $('yearInput').addEventListener('change', e => { e.target.value = nav.getFullYear(); });
+
+  $('copyBtn').addEventListener('click', e => {
+    if (!e.target.classList.contains('copied')) copyText(T.copyText(selected), e.target);
+  });
 
   for (const input of document.querySelectorAll('.cal-options input[type="radio"]')) {
     input.checked = settings[input.name] === input.value;

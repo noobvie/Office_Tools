@@ -1,0 +1,108 @@
+/* The steps in which a photo was edited, for undo and redo. Global peHistory, module.exports in node: there is
+   no page and there are no pixels in here. pe-undo.js decides what a step is and brings states back.
+
+   A history is { states, at }: what the photo was like at first and after each step, oldest first. `at` is
+   the state it is in now; what comes after it can be redone. A state is
+     data      peState.stateOf() the photo
+     look      peState.fingerprint() of the photo
+     label     what the step that led here is called, for the user
+     tiles     for a brush: the pixels that the step changed, see pe-tiles.js. Without them, a step that
+               changed pixels has data.edited or data.prepared on both sides
+     kind, gesture, time      what was changed, during which press of the pointer (0 = none), and when: one
+               movement of a slider makes many changes, and is one step */
+const peHistory = (() => {
+  'use strict';
+
+  const MAX_STEPS = 100;
+  const MERGE_MS = 1000;           // for arrow keys, where there is no gesture
+
+  const samePixels = (a, b) => a.data.edits === b.data.edits && a.data.prepared === b.data.prepared;
+  const isSame = (a, b) => samePixels(a, b) && a.look === b.look;
+
+  const create = state => ({ states: [{ label: '', kind: '', tiles: null, ...state }], at: 0 });
+
+  /* ── what a step is called ── */
+
+  const SLIDERS = {
+    brightness: 'Brightness', contrast: 'Contrast', saturate: 'Saturation', hue: 'Hue', temp: 'Temperature',
+    blur: 'Blur', sharpen: 'Sharpen',
+  };
+
+  function describeOverlays(before, after) {
+    const [more, less] = after.length > before.length ? [after, before] : [before, after];
+    const odd = more.find(o => !less.includes(o));
+    const what = odd && odd.type === 'text' ? 'text' : 'shape';
+    return (after.length > before.length ? 'Add ' : after.length < before.length ? 'Remove ' : 'Change ') + what;
+  }
+
+  /** What differs between two states, other than pixels -> { kind, label }. Only a step with a kind can go
+      on in the next change. */
+  function describe({ data: a }, { data: b }) {
+    const auto = JSON.stringify(a.auto) !== JSON.stringify(b.auto);
+    const sliders = Object.keys(SLIDERS).filter(key => a.adj[key] !== b.adj[key]);
+    const overlays = a.overlays.length !== b.overlays.length || a.overlays.some((o, i) => o !== b.overlays[i]);
+    if (auto + (sliders.length > 0) + overlays !== 1) return { kind: '', label: 'Edit' };
+    if (auto) return { kind: 'auto', label: 'Auto Enhance' };
+    if (overlays) return { kind: '', label: describeOverlays(a.overlays, b.overlays) };
+    return sliders.length === 1 ? { kind: sliders[0], label: SLIDERS[sliders[0]] } : { kind: '', label: 'Sliders' };
+  }
+
+  /* ── adding and leaving out ── */
+
+  const goesOn = (last, next) => !!next.kind && last.kind === next.kind &&
+    ((next.gesture > 0 && last.gesture === next.gesture) || next.time - last.time < MERGE_MS);
+
+  /** Adds the state after a step; what could be redone is gone. -> false when it only went on with the last step */
+  function add(history, state) {
+    const { states, at } = history;
+    states.length = at + 1;
+    if (at > 0 && goesOn(states[at], state)) {
+      // A slider moved back to where it was: nothing happened.
+      if (isSame(states[at - 1], state)) {
+        states.pop();
+        history.at--;
+      } else {
+        states[at] = { ...state, tiles: null };
+      }
+      return false;
+    }
+    states.push({ tiles: null, ...state });
+    history.at++;
+    if (history.at > MAX_STEPS) drop(history);
+    return true;
+  }
+
+  /** Forgets the oldest step, or the last one that could be redone. -> false when there is none */
+  function drop(history) {
+    const { states } = history;
+    if (states.length === 1) return false;
+    if (history.at > 0) {
+      states.shift();
+      history.at--;
+      Object.assign(states[0], { label: '', kind: '', tiles: null });
+    } else {
+      states.pop();
+    }
+    return true;
+  }
+
+  /** What the steps keep in memory, or the browser on disk, apart from the photo as it is now. */
+  function bytes({ states, at }) {
+    const now = states[at].data, blobs = new Set();
+    for (const { data } of states) for (const source of [data.edited, data.prepared]) if (source) blobs.add(source.blob);
+    for (const source of [now.edited, now.prepared]) if (source) blobs.delete(source.blob);
+    let sum = 0;
+    for (const { size } of blobs) sum += size;
+    for (const { tiles } of states) if (tiles) sum += tiles.bytes;
+    return sum;
+  }
+
+  const api = Object.freeze({
+    create, add, drop, bytes, describe, isSame, samePixels, MAX_STEPS, MERGE_MS,
+    /** The names of the steps that can be taken back and done again, or ''. */
+    undoLabel: ({ states, at }) => (at > 0 ? states[at].label : ''),
+    redoLabel: ({ states, at }) => (at + 1 < states.length ? states[at + 1].label : ''),
+  });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  return api;
+})();

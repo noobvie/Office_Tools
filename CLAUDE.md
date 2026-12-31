@@ -98,6 +98,9 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
   - Remove Background: `photo-cutout.js` + its worker, which checks runtime and model against a SHA-256. Do not go back to
     `@imgly/background-removal`: it is AGPL.
   - Only one photo is worked on at a time (the editor also holds the one on screen); the rest are Blobs and data.
+  - Undo in the editor: changes of settings, texts and shapes become steps by themselves, if `auto`, `adj` and each overlay
+    are replaced, never changed in place. Whatever changes pixels goes through `peUndo.around()` or `startStroke()`/`endStroke()`;
+    otherwise the photo's history starts anew.
   - Tests: `backend/test/photo-*.test.js` (no pixels: check drawing and encoding in a real browser).
 
 - `../../js/signature-ink.js` — shared by signature-extractor and pdf-sign (Upload tab); the file is also its own worker.

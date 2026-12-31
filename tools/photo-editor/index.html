@@ -32,7 +32,7 @@
     [data-theme=matrix] { --ink-ok: var(--success); --ink-err: var(--danger); --ink-warn: var(--warning); --ink-muted: var(--text-muted); --ink-accent: var(--primary); }
 
     /* ── Layout ── */
-    .editor-wrap { --tall: max(180px, min(60vh, 100vh - 430px)); display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .editor-wrap { --tall: max(180px, min(60vh, 100vh - 470px)); display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; align-items: start; }
     .pe-tools { padding: .6rem; }
     .pe-tools h2 { font-size: .72rem; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 .4rem; padding: 0 .25rem; }
     .panel-list { display: flex; flex-direction: column; gap: .3rem; }
@@ -51,16 +51,18 @@
     .panel-content > h2 { font-size: .88rem; margin: 0 0 .65rem; }
 
     /* ── Photo ── */
-    /* It stays in view while its panel scrolls, and leaves room for the first sliders in a low window. */
+    /* It stays in view with Undo and Redo while its panel scrolls, and leaves room for the first sliders in a
+       low window. */
+    .pe-view { position: sticky; top: var(--header); z-index: 20; padding-bottom: .4rem; background: var(--bg); }
     .canvas-wrap {
-      position: sticky; top: var(--header); z-index: 20; scroll-margin-top: calc(var(--header) + .5rem);
-      display: flex; align-items: center; justify-content: center; min-height: min(300px, var(--tall));
+      scroll-margin-top: calc(var(--header) + .5rem); display: flex; align-items: center; justify-content: center; min-height: min(300px, var(--tall));
       background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
     }
-    @media (max-height: 330px) { .canvas-wrap { position: relative; top: 0; } }
+    @media (max-height: 370px) { .pe-view { position: relative; top: 0; } }
     /* What the keyboard moves to is not behind the photo or the message at the bottom. */
-    .pe-main .panel-content :is(button, input, select), .panel-btn { scroll-margin: calc(var(--header) + var(--tall) + 1rem) 0 5rem; }
-    .pe-dims { margin-top: .3rem; font-size: .75rem; color: var(--ink-muted); }
+    .pe-main .panel-content :is(button, input, select), .panel-btn { scroll-margin: calc(var(--header) + var(--tall) + 4rem) 0 5rem; }
+    .pe-under { display: flex; align-items: center; gap: .4rem; margin-top: .4rem; }
+    .pe-dims { flex: 1; font-size: .75rem; color: var(--ink-muted); }
     /* Both canvases fill the same box, whatever number of pixels they have. The script sets --w and --h
        to the size of the photo, which is never shown enlarged. */
     .pe-stage {
@@ -82,7 +84,7 @@
     .pe-original { position: absolute; top: .5rem; left: .5rem; padding: .15rem .6rem; border-radius: 50px; font-size: .8rem; font-weight: 700; background: var(--bg-card); color: var(--text); }
     @media (max-width: 700px) {
       /* Photo, a row of tools that scrolls sideways, then the panel. */
-      .editor-wrap { --tall: max(140px, 38vh); display: flex; flex-direction: column; align-items: stretch; gap: .6rem; }
+      .editor-wrap { --tall: max(140px, 34vh); display: flex; flex-direction: column; align-items: stretch; gap: .6rem; }
       .pe-main { display: contents; }
       .pe-tools { order: 1; padding: .4rem; }
       .pe-tools h2 { display: none; }
@@ -90,7 +92,6 @@
       .panel-list { flex-direction: row; overflow-x: auto; scrollbar-width: thin; padding-bottom: .4rem; }
       .panel-btn { width: auto; flex: none; white-space: nowrap; }
       .canvas-wrap { min-height: 0; }
-      .pe-dims { margin: -.3rem 0 0; }
     }
 
     /* ── Strip of photos ── */
@@ -312,15 +313,20 @@
 
       <!-- ── Right: canvas + active panel ── -->
       <div class="pe-main">
-        <!-- Canvas -->
-        <div class="canvas-wrap" id="canvasWrap">
-          <div class="pe-stage" id="peStage">
-            <canvas id="mainCanvas"></canvas>
-            <canvas id="previewCanvas" aria-hidden="true"></canvas>
-            <span class="pe-original" id="peOriginal" hidden>Original</span>
+        <div class="pe-view">
+          <div class="canvas-wrap" id="canvasWrap">
+            <div class="pe-stage" id="peStage">
+              <canvas id="mainCanvas"></canvas>
+              <canvas id="previewCanvas" aria-hidden="true"></canvas>
+              <span class="pe-original" id="peOriginal" hidden>Original</span>
+            </div>
+          </div>
+          <div class="pe-under">
+            <div class="pe-dims" id="canvasDims"></div>
+            <button class="btn btn-secondary btn-sm" id="stepBackBtn" type="button" data-pe-lock disabled>↩ Undo</button>
+            <button class="btn btn-secondary btn-sm" id="stepForwardBtn" type="button" data-pe-lock disabled>↪ Redo</button>
           </div>
         </div>
-        <div class="pe-dims" id="canvasDims"></div>
         <!-- Comes with the first stroke of the eraser: above the photo it would move the photo under the pointer. -->
         <p class="pe-note" id="exportNote" hidden>This photo has transparent parts, so it is saved as PNG.</p>
 
@@ -395,7 +401,7 @@
             </div>
             <p class="pe-note">💡 Click on the photo where the text should start, or place it in the middle.</p>
             <button class="btn btn-primary btn-sm mt-1" id="placeTextBtn" type="button">Place in the middle</button>
-            <button class="btn btn-secondary btn-sm mt-1" id="undoTextBtn" type="button" disabled>↩ Undo last text</button>
+            <button class="btn btn-secondary btn-sm mt-1" id="undoTextBtn" type="button" disabled>Remove last text</button>
           </div>
         </div>
 
@@ -434,7 +440,7 @@
               <div class="adj-row pe-sized"><label class="adj-label" for="brushSize">Brush size</label><input type="range" id="brushSize" min="1" max="25" step="0.5" value="5"><output class="adj-val" id="brushSizeVal" for="brushSize"></output></div>
             </div>
             <p class="pe-note">💡 <span id="shapeHint">Click and drag on the image to draw a shape.</span></p>
-            <button class="btn btn-secondary btn-sm mt-1" id="undoShapeBtn" type="button" disabled>↩ Undo last shape</button>
+            <button class="btn btn-secondary btn-sm mt-1" id="undoShapeBtn" type="button" disabled>Remove last shape</button>
             <div class="status-bar" id="shapeStatus" role="status" aria-live="polite"></div>
           </div>
         </div>
@@ -507,25 +513,27 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="../../js/photo-cr3.js?v=20270102"></script>
-<script src="../../js/photo-enhance.js?v=20270102"></script>
-<script src="../../js/photo-raw.js?v=20270102"></script>
-<script src="../../js/photo-worker.js?v=20270102"></script>
-<script src="../../js/photo-tasks.js?v=20270102"></script>
-<script src="../../js/photo-formats.js?v=20270102"></script>
-<script src="../../js/photo-batch.js?v=20270102"></script>
-<script src="../../js/photo-ui.js?v=20270102"></script>
-<script src="../../js/photo-cutout.js?v=20270102"></script>
-<script src="pe-state.js?v=20270102"></script>
-<script src="pe-overlays.js?v=20270102"></script>
-<script src="pe-render.js?v=20270102"></script>
-<script src="pe-undo.js?v=20270102"></script>
-<script src="pe-pdf.js?v=20270102"></script>
-<script src="pe-batch.js?v=20270102"></script>
-<script src="pe-strip.js?v=20270102"></script>
-<script src="pe-adjust.js?v=20270102"></script>
-<script src="pe-tools.js?v=20270102"></script>
-<script src="pe-export.js?v=20270102"></script>
-<script src="pe-main.js?v=20270102"></script>
+<script src="../../js/photo-cr3.js?v=20270103"></script>
+<script src="../../js/photo-enhance.js?v=20270103"></script>
+<script src="../../js/photo-raw.js?v=20270103"></script>
+<script src="../../js/photo-worker.js?v=20270103"></script>
+<script src="../../js/photo-tasks.js?v=20270103"></script>
+<script src="../../js/photo-formats.js?v=20270103"></script>
+<script src="../../js/photo-batch.js?v=20270103"></script>
+<script src="../../js/photo-ui.js?v=20270103"></script>
+<script src="../../js/photo-cutout.js?v=20270103"></script>
+<script src="pe-state.js?v=20270103"></script>
+<script src="pe-overlays.js?v=20270103"></script>
+<script src="pe-tiles.js?v=20270103"></script>
+<script src="pe-render.js?v=20270103"></script>
+<script src="pe-history.js?v=20270103"></script>
+<script src="pe-undo.js?v=20270103"></script>
+<script src="pe-pdf.js?v=20270103"></script>
+<script src="pe-batch.js?v=20270103"></script>
+<script src="pe-strip.js?v=20270103"></script>
+<script src="pe-adjust.js?v=20270103"></script>
+<script src="pe-tools.js?v=20270103"></script>
+<script src="pe-export.js?v=20270103"></script>
+<script src="pe-main.js?v=20270103"></script>
 </body>
 </html>

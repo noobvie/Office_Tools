@@ -33,6 +33,7 @@ const peRender = (() => {
   let timer = 0, running = null;                     // running: { version, promise } of the last full render
   let draft = null;                                  // a shape while it is being drawn
   let comparing = false, resting = false;
+  let kept = null;                                   // the parts of base that a brush changed, see pe-tiles.js
 
   /** A band has to be much taller than the rows it needs from its neighbours, or most of the work is
       done twice. That matters for a wide blur. */
@@ -193,6 +194,7 @@ const peRender = (() => {
 
   /** Goes on with other pixels. The caller starts the full render. */
   function setBase(ctx) {
+    kept = null;
     if (base) release(base.canvas);
     base = ctx;
     const { width, height } = ctx.canvas;
@@ -240,7 +242,7 @@ const peRender = (() => {
     clearTimeout(timer);
     done = ++version;                                // stops a render at its next band
     release(base && base.canvas, main);
-    base = draft = null;
+    base = draft = kept = null;
     comparing = false;
     dropCopies();
     peState.select(null);
@@ -282,23 +284,38 @@ const peRender = (() => {
     const { photo } = peState, { value, note } = await decode(prepared), { auto, adj } = photo;
     const overlays = peOverlays.scaled(photo.overlays, value.canvas.width / main.width);
     peState.resetEdits(photo);
-    Object.assign(photo, { prepared, overlays, auto, adj });
+    Object.assign(photo, { prepared, overlays, auto, adj, saved: '' });       // the fingerprint does not know the file
     setBase(value);
     await finish();
     return note;
   }
 
-  /** Puts a photo back. before = peState.stateOf(photo) from then. The photo may be off the screen by now;
-      then its data is all there is to put back. */
-  async function restore(photo, before) {
+  /** Brings a photo to another state. state = peState.stateOf(photo) from then, tiles = the pixels in which the
+      two differ, if they were kept; else its file is read. The photo may be off the screen; then its data is
+      all there is to change. */
+  async function restore(photo, state, tiles = null) {
     const visible = photo === peState.photo;
-    const other = before.edits !== photo.edits || before.prepared !== photo.prepared;
-    const pixels = visible && other ? await decode(before.edited || before.prepared) : null;
-    Object.assign(photo, before);
-    if (pixels) setBase(pixels.value);
-    else version++;
+    const other = visible && (state.edits !== photo.edits || state.prepared !== photo.prepared);
+    const pixels = other && !tiles ? await decode(state.edited || state.prepared) : null;
+    Object.assign(photo, state, state.prepared !== photo.prepared && { saved: '' });
+    if (pixels) {
+      setBase(pixels.value);                         // tells the panels
+      await finish();
+      return;
+    }
+    if (other) {
+      peTiles.swap(tiles, base);
+      dropCopies();
+    }
+    if (visible) update();
     peState.changed();
-    if (visible) await finish();
+    if (visible) finishSoon();
+  }
+
+  /** From now on edit() keeps the pixels that it is about to change -> where. Until dropTiles(). */
+  function keepTiles() {
+    kept = peTiles.create(main);
+    return kept;
   }
 
   /** Makes the adjustments part of the pixels and sets their controls back, because an edit of base has
@@ -330,6 +347,7 @@ const peRender = (() => {
   /** Edits base inside a rectangle of whole pixels and shows it. After applySettings() only, and with
       endEdit() after the last one. change(context) must stay inside the rectangle. */
   function edit({ x, y, width, height }, change) {
+    if (kept) peTiles.save(kept, base, { x, y, width, height });
     change(base);
     markEdited();
     mainCtx.save();
@@ -450,7 +468,7 @@ const peRender = (() => {
 
   return {
     get size() { return { width: main.width, height: main.height }; },
-    open, store, clear, reset, reread, restore, applySettings, edit, endEdit, editPixels, cutOut, replace, resize,
+    open, store, clear, reset, reread, restore, keepTiles, dropTiles() { kept = null; }, applySettings, edit, endEdit, editPixels, cutOut, replace, resize,
     update, finishSoon, measure, copy, showDraft, addOverlay, removeLastOverlay, colourAt, toFile,
     /** Shows the photo without its adjustments while `on`. */
     compare(on) { comparing = on; paint(); },

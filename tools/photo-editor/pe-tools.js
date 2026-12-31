@@ -66,8 +66,8 @@ const peTools = (() => {
     }));
   }
 
-  const resize = (w, h) => run('resizeStatus', async () => {
-    await peRender.resize(w, h);
+  const resize = (w, h) => run('resizeStatus', async photo => {
+    await peUndo.around(photo, 'Resize', () => peRender.resize(w, h));
     report('resizeStatus', `✅ Resized to ${w} × ${h} px`, 'ok');
   });
 
@@ -184,13 +184,23 @@ const peTools = (() => {
       dab(g.mode, g.last || point, point, g.radius);
       g.last = point;
     }
-    if (g.ended) peRender.endEdit();
+    if (!g.ended) return;
+    peRender.endEdit();
+    peUndo.endStroke();
   }
 
-  const startBrush = g => run('shapeStatus', async () => {
-    if (await peRender.applySettings()) report('shapeStatus', APPLIED);
-    g.ready = true;
-    paintPoints(g);
+  const BRUSH_STEPS = { erase: 'Erase', 'blur-brush': 'Blur brush', 'sharpen-brush': 'Sharpen brush' };
+
+  const startBrush = g => run('shapeStatus', async photo => {
+    try {
+      await peUndo.startStroke(photo, BRUSH_STEPS[g.mode]);
+      if (await peRender.applySettings()) report('shapeStatus', APPLIED);
+      g.ready = true;
+      paintPoints(g);
+    } catch (e) {
+      peUndo.endStroke();
+      throw e;
+    }
   });
 
   stage.addEventListener('pointerdown', e => {
@@ -216,7 +226,11 @@ const peTools = (() => {
   function endGesture(finish) {
     const g = gesture;
     gesture = null;
-    if (!g || g.photo !== peState.photo) return;     // the keyboard can change the photo meanwhile
+    if (!g) return;
+    if (g.photo !== peState.photo) {                 // the keyboard can change the photo meanwhile
+      if (g.brush) peUndo.endStroke();
+      return;
+    }
     if (g.brush) {
       g.ended = true;
       paintPoints(g);
@@ -267,8 +281,11 @@ const peTools = (() => {
   $('applyReplaceBtn').addEventListener('click', () => run('replaceStatus', async photo => {
     const tolerance = number('replaceTol');
     const to = [1, 3, 5].map(i => parseInt($('replaceColor').value.slice(i, i + 2), 16));
-    const applied = await peRender.applySettings();
-    await peRender.editPixels(rgba => replaceColour(rgba, photo.sampled, to, tolerance));
+    let applied = false;
+    await peUndo.around(photo, 'Replace color', async () => {
+      applied = await peRender.applySettings();
+      await peRender.editPixels(rgba => replaceColour(rgba, photo.sampled, to, tolerance));
+    });
     photo.sampled = null;
     report('replaceStatus', '✅ Color replaced.' + (applied ? ' ' + APPLIED : ''), 'ok');
     peState.changed();
@@ -302,9 +319,9 @@ const peTools = (() => {
     OTPhotoUi.passFocus($('removeBgBtn'), $('bgCancel'));
     try {
       let applied = false;
-      await peUndo.around(photo, `The background of ${photo.name} was removed.`, async () => {
+      await peUndo.around(photo, 'Remove background', async () => {
         applied = await peRender.cutOut(canvas => OTCutout.findSubject(canvas, { signal, onProgress: showCutStage }));
-      });
+      }, `The background of ${photo.name} was removed.`);
       report('bgStatus', '✅ Background removed. The photo will be saved as PNG.' + (applied ? ' ' + APPLIED : ''), 'ok');
     } catch (e) {
       if (!signal.aborted) throw e;

@@ -39,7 +39,7 @@
   async function reset(photo) {
     const edited = peState.isEdited(photo);
     try {
-      const undoable = edited && await peUndo.around(photo, `All edits of ${photo.name} were reset.`, peRender.reset);
+      const undoable = edited && await peUndo.around(photo, 'Reset', peRender.reset, `All edits of ${photo.name} were reset.`);
       if (!undoable) peState.say('↺ All edits reset.');
     } catch (e) {
       peState.say('The original photo could not be read again: ' + e.message, 'err');
