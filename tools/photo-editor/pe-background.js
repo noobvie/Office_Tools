@@ -27,45 +27,24 @@ const peBackground = (() => {
 
   /* ── finding the subject ── */
 
-  const progress = OTPhotoUi.progressControl({
+  const finder = peSubject.finder({
     box: $('bgProgress'), bar: $('bgProgressBar'), text: $('bgProgressText'), cancel: $('bgCancel'),
   });
 
-  /** done, total: of the download, in bytes. which: 'Photo 2 of 5: ' */
-  const showStage = which => ({ stage: step, done, total }) => {
-    if (step === 'download') {
-      progress.update({ done, total });
-      $('bgProgressText').textContent = which + 'Loading the AI model…';
-    } else {
-      $('bgProgressBar').removeAttribute('value');             // how long it will take is not known
-      $('bgProgressText').textContent = which + (step === 'start' ? 'Starting the AI model…' : 'Finding the subject…');
-    }
-  };
-
-  /** The mask for a photo. picture: a copy of its pixels, large enough for the network */
-  async function find(picture, size, options) {
-    const found = await OTCutout.findSubject(picture, options);
-    try {
-      return peBackdrop.maskFrom(found, size);
-    } finally {
-      found.close();
-    }
-  }
-
   /** Looks for the subject of the photo on screen and puts `back` behind it. */
   const cutOut = (back, from) => peState.onPhoto(async photo => {
-    const signal = progress.start();
+    const signal = finder.start();
     report('');
     OTPhotoUi.passFocus(from, $('bgCancel'));
     try {
-      const mask = await find(peRender.smallCopy(), peRender.size, { signal, onProgress: showStage('') });
+      const mask = await finder.find(peRender.smallCopy(), peRender.size, signal);
       peRender.setCut({ mask, back, shadow: 0 });
       peState.notice.say('');
       report(back.kind === 'none' ? '✅ Background removed. Choose another one, or save the photo as PNG.' : '✅ The background is new.', 'ok');
     } catch (e) {
       report(signal.aborted ? 'Cancelled. The photo was not changed.' : e.message, signal.aborted ? '' : 'err');
     } finally {
-      progress.finish('');
+      finder.finish();
     }
   });
 
@@ -134,16 +113,15 @@ const peBackground = (() => {
   /** Finds the subject of every photo that has none yet. A photo without one stays as it is, and so do those that
       are left when the user cancels. -> { masks: Map photo -> mask, missed, cancelled } */
   async function findAll(photos) {
-    const signal = progress.start(), masks = new Map(), missed = [];
+    const signal = finder.start(), masks = new Map(), missed = [];
     $('bgCancel').focus({ preventScroll: true });
     try {
       await peRender.store();                        // so that the photo on screen is data like the others
       for (const [i, photo] of photos.entries()) {
-        const onProgress = showStage(`Photo ${i + 1} of ${photos.length}: `);
         try {
           const picture = await OTPhotoBatch.proxy(peState.pixelsOf(photo).blob, 1600, { signal });
           try {
-            masks.set(photo, await find(picture, picture, { signal, onProgress }));
+            masks.set(photo, await finder.find(picture, picture, signal, `Photo ${i + 1} of ${photos.length}: `));
           } finally {
             OTPhotoRender.release(picture);
           }
@@ -153,7 +131,7 @@ const peBackground = (() => {
         }
       }
     } finally {
-      progress.finish('');
+      finder.finish();
     }
     return { masks, missed, cancelled: signal.aborted };
   }

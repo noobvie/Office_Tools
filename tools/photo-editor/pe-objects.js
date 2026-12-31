@@ -8,7 +8,7 @@ const peObjects = (() => {
   const stage = $('peStage');
   const CLICK_PX = 4;
 
-  let panel = 'adjust';
+  let panel = 'goals';
 
   /* ── properties and their controls ── */
 
@@ -113,6 +113,7 @@ const peObjects = (() => {
   /* ── on the photo ── */
 
   let press = null;                        // of the pointer where there was no text or shape
+  let asksForText = false;                 // the last press found no text to put there
 
   stage.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !e.isPrimary || !peState.photo) return;
@@ -138,7 +139,15 @@ const peObjects = (() => {
     press = null;
     if (p.photo !== peState.photo) return;           // the keyboard can change the photo meanwhile
     if (p.draws && p.moved) peSelect.add(shapeBetween(p.start, e));
-    else if (p.places && !p.moved) placeText({ x: Math.round(p.start.x), y: Math.round(p.start.y) });
+    else if (p.places && !p.moved) {
+      asksForText = !input.value.trim();
+      placeText({ x: Math.round(p.start.x), y: Math.round(p.start.y) });
+    }
+  });
+  // After a touch the browser makes a mouse press of it, and that gives the photo the focus.
+  stage.addEventListener('click', () => {
+    if (asksForText) input.focus();
+    asksForText = false;
   });
   // The browser took the movement over, for example to scroll.
   stage.addEventListener('pointercancel', () => {

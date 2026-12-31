@@ -108,6 +108,8 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
     (panel; an open crop is applied by `peCrop.finish()` before anything else happens). `pe-handles` draws both frames.
   - Background: `photo.cut` = `{ mask, back, shadow }` is data like the texts; the pixels stay whole. `pe-backdrop` draws it (on screen and
     for files), `pe-background` is the panel, `pe-brush` the gestures of all brushes. Everything that draws a photo has to know `cut`.
+  - Quick edits: `pe-goals` (panel) decides by `pe-measure` (numbers only: subject, head, frame, tilt, border; rules of thumb, so check
+    changes on real photos too). `pe-subject` runs the AI for every panel that needs a subject.
   - On screen: `pe-view` (zoom, pan, fingers; the stage really gets larger, so measure `#peStage`) and `pe-compare` (before/after line).
     "Before" is the opened file laid by `photo.frame`, so whatever moves pixels has to go through `peRender.reframe()` with a matrix.
   - Tests: `backend/test/photo-*.test.js` (no pixels: check drawing and encoding in a real browser).

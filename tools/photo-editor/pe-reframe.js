@@ -1,7 +1,7 @@
 /* Cropping, straightening, turning, mirroring and resizing the photo. Global peReframe.
 
    They work on the photo's own pixels, and texts and shapes go along as data. Adjustments stay adjustable,
-   except for resize(), after which a blur of so many pixels would be another one. Call these inside
+   except for a blur when the size changes, because it is in pixels, and for all of them after resize(). Call these inside
    peUndo.around(). The numbers come from pe-geometry.js. */
 const peReframe = (() => {
   'use strict';
@@ -60,5 +60,18 @@ const peReframe = (() => {
     return { applied, cut: !same };
   }
 
-  return { crop, turn, mirror, resize };
+  /** What is in the frame, at exactly this size. The frame is upright, has the shape of the size, and may reach
+      beyond the photo, which is transparent there. */
+  async function toFrame({ x, y, w, h }, wanted) {
+    OTPhotoFormats.checkPixels(wanted.width, wanted.height);
+    const { photo } = peState, { size } = peRender, scale = wanted.width / w, left = x - w / 2, top = y - h / 2;
+    if (photo.adj.blur) await peRender.applySettings();               // it is in pixels
+    await peRender.reframe(wanted, [scale, 0, 0, wanted.height / h, -left * scale, -top * wanted.height / h], along({ from: { x, y }, to: middleOf(wanted), scale }, wanted));
+    if (Math.min(left, top, size.width - left - w, size.height - top - h) < -0.5) {
+      photo.hasTransparency = true;                  // shows without a new background
+      peState.changed();
+    }
+  }
+
+  return { crop, turn, mirror, resize, toFrame };
 })();

@@ -7,7 +7,7 @@ const peTools = (() => {
   const number = id => Number($(id).value);
   const stage = $('peStage');
 
-  let panel = 'adjust';
+  let panel = 'goals';
 
   function report(id, message, kind = '') {
     $(id).textContent = message;

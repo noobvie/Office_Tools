@@ -80,6 +80,7 @@
     peTools.use(panel);
     peBackground.use(panel);
     peObjects.use(panel);
+    peGoals.show(panel === 'goals');
     peLooks.show(panel === 'looks');
     peCompare.use(panel);
   });
