@@ -66,7 +66,7 @@ const peBatch = (() => {
     return [NOTES[source] || methodHint(file, prepared), warning].filter(Boolean).join(' ');
   }
 
-  /** Adds files behind the photos that are there. The first photo of all is shown at once. */
+  /** Adds files behind the photos that are there. The first photo of all is shown at once. -> the new photos */
   function add(files) {
     const added = files.map(file => peState.create(file));
     complaint = '';                                  // about earlier files
@@ -74,6 +74,7 @@ const peBatch = (() => {
     photos.push(...added);
     wanted = wanted || added[0];
     readWaiting();
+    return added;
   }
 
   function readWaiting() {

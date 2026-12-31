@@ -73,8 +73,8 @@ const peObjects = (() => {
 
   /** Without a pointer, or without a place in mind. A third of the letters' size lies below the middle. */
   function placeTextInMiddle() {
-    const { width, height } = peRender.size;
-    placeText({ x: width / 2, y: Math.round(height / 2 + peRender.toPixels(number('textSize')) / 3), centred: true });
+    const { x, y } = peView.middle();
+    placeText({ x, y: Math.round(y + peRender.toPixels(number('textSize')) / 3), centred: true });
   }
 
   /** The selected text is finished; what is typed now is another one. */
@@ -175,6 +175,7 @@ const peObjects = (() => {
     if (!id) return;
     peSelect.select(Number(id));
     peSelect.openPanel(peSelect.current);
+    peView.reveal(peOverlays.frameOf(peSelect.current));
   }));
 
   /* ── what the panels show ── */

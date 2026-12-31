@@ -137,8 +137,12 @@
 
   /* ---- title, legend, selected day ---- */
 
+  let titleShown = '';
   function drawTitle() {
-    const y = nav.getFullYear(), m = nav.getMonth();
+    const y = nav.getFullYear(), m = nav.getMonth(), key = [y, m, settings.with, settings.zh, settings.islam].join();
+    // screen readers announce the title whenever it is written, so not again for each day of the same month
+    if (key === titleShown) return;
+    titleShown = key;
     $('monthLabel').textContent = T.MONTHS[m] + ' ' + y;
     $('monthSelect').value = String(m);
     if (+$('yearInput').value !== y) $('yearInput').value = y;
@@ -184,7 +188,7 @@
         sub(c.leap && `This is an extra month. It repeats the number of month ${c.month}. Without it the calendar would drift away from the seasons.`),
         sub(T.nextYearNote(selected)),
         sub(`${T.moon(c.day).icon} Moon: ${T.moon(c.day).name} (approximate)`),
-        sub(!c.official && `Estimated. Official dates cover ${OTLunar.FROM_YEAR} to ${OTLunar.TO_YEAR}.`)),
+        sub(!c.official && `Estimated by your browser: it can be a day off, in some years a whole month. Official dates cover ${OTLunar.FROM_YEAR} to ${OTLunar.TO_YEAR}.`)),
       box('cal-detail-is', settings.islam === 'civil' ? '☪️ Islamic (civil rule)' : '☪️ Islamic (Umm al-Qura)', `${i.date} ${i.name} ${i.year}`,
         ...events('islamic'), sub(i.ramadan && i.day > 1 && 'Ramadan is the month of fasting from dawn to sunset.'),
         sub(SIGHTING),
@@ -273,11 +277,12 @@
 
   /** Goes to a date from the converter. The card stays where it is on the screen while the calendar above changes height. */
   function convertTo(date, note) {
-    if (!inRange(date.getFullYear())) return drawConverter(RANGE_NOTE);
+    if (!inRange(date.getFullYear())) { drawConverter(RANGE_NOTE); return false; }
     const top = $('convertCard').getBoundingClientRect().top;
     select(date);
     if (note) drawConverter(note);
     scrollBy({ top: $('convertCard').getBoundingClientRect().top - top, behavior: 'instant' });
+    return true;
   }
 
   // The lunar date asked for, kept while only the year changes. Someone born on day 30 who steps through
@@ -288,7 +293,7 @@
     const fields = { month: +month, leap: extra !== undefined, day: +$('lunarDay').value };
     const keep = e.target === $('lunarYear') && asked || fields;
     const wanted = { ...keep, year: +$('lunarYear').value }, used = OTLunar.closest(wanted);
-    convertTo(OTLunar.toDate(used), T.closestNote(wanted, used));
+    if (!convertTo(OTLunar.toDate(used), T.closestNote(wanted, used))) return;
     asked = keep;       // after convertTo, because selecting any other day forgets it
     drawBirthday();
   }
@@ -350,6 +355,9 @@
   $('upcomingSave').addEventListener('click', () => saveIcs('festivals', upcoming.list.map(x => festivalFile(x.event, x.date))));
 
   $('birthday').addEventListener('toggle', drawBirthday);
+  const openBirthday = () => { $('birthday').open = true; };
+  $('birthdayLink').addEventListener('click', openBirthday);
+  if (location.hash === '#birthday') openBirthday();
   $('birthdaySave').addEventListener('click', () => {
     const l = lunarDate(), title = $('birthdayTitle').value.trim() || 'Lunar birthday';
     saveIcs('lunar-birthday', birthdays().map(({ date, used }) => ({

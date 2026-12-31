@@ -20,6 +20,8 @@
      overlays           texts and shapes, oldest first; see pe-overlays.js
      sampled            the color picked for Replace Color as [r, g, b], or null
      hasTransparency    something was cut out here, and only PNG keeps that
+     frame              where the opened photo is in the photo of now, after cropping, turning and resizing: see
+                        peGeometry.relative(); null = nothing was moved
      edits              0 = the pixels are those of `prepared`; else a number that changes with every edit of
                         the pixels, and that no other edit ever had
      edited             { blob, width, height }: the changed pixels, stored when the photo left the screen.
@@ -38,7 +40,7 @@ const peState = (() => {
 
   const noEdits = () => ({
     stats: null, ...neutralSettings(), overlays: [], sampled: null, hasTransparency: false,
-    edits: 0, edited: null,
+    frame: null, edits: 0, edited: null,
   });
 
   const create = file => ({

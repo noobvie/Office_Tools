@@ -138,7 +138,7 @@
     .cal-below { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .5rem 1rem; }
     .cal-below > .btn { margin-top: .85rem; padding: .4rem .9rem; font-size: .85rem; }
     .cal-detail-actions, .cal-upcoming-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-    .cal-upcoming-actions .btn { white-space: normal; }
+    .cal-detail-actions .btn, .cal-upcoming-actions .btn { white-space: normal; }
     .cal-print-note { display: none; }
     [data-with="chinese"] .cal-print-is, [data-with="islamic"] .cal-print-zh { display: none; }
     [data-with="both"] .cal-print-zh::after { content: ', '; }
@@ -164,7 +164,7 @@
 
     /* ── Converter ── */
     .tool-header a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
-    .cal-convert { scroll-margin-top: 5rem; }
+    .cal-convert, .cal-birthday { scroll-margin-top: 5rem; }
     .cal-convert h2 { font-size: 1.1rem; font-weight: 700; margin: 0 0 .3rem; color: var(--text); }
     .cal-convert p { font-size: .87rem; line-height: 1.55; margin: 0; color: var(--cal-muted); }
     .cal-convert-grid { display: grid; grid-template-columns: 2fr 3fr; gap: 1rem 2rem; margin: 1rem 0; }
@@ -263,7 +263,7 @@
 
   <div class="tool-header">
     <h1>🗓️ World Calendar</h1>
-    <p>See the <strong>Chinese lunar</strong> and <strong>Islamic Hijri</strong> date under every day of the Western calendar. Select a day to see it in full, look at the <a href="#upcomingCard">upcoming festivals</a>, or <a href="#convertCard">convert a date</a>.</p>
+    <p>See the <strong>Chinese lunar</strong> and <strong>Islamic Hijri</strong> date under every day of the Western calendar. Select a day to see it in full. Further down: <a href="#upcomingCard">upcoming festivals</a>, a <a href="#convertCard">date converter</a> and <a href="#birthday" id="birthdayLink">lunar birthdays</a>.</p>
   </div>
 
   <div class="cal-app" id="calApp" data-with="chinese">
@@ -317,9 +317,9 @@
       <div class="cal-detail-head">
         <h2 id="dateInfoTitle"></h2>
         <div class="cal-detail-actions">
-          <button type="button" class="btn btn-secondary" id="icsBtn" hidden>Save festival to calendar</button>
+          <button type="button" class="btn btn-secondary" id="icsBtn" hidden>Save festival as a calendar file</button>
           <button type="button" class="btn btn-secondary" id="linkBtn">Copy link</button>
-          <button type="button" class="btn btn-secondary" id="copyBtn">Copy</button>
+          <button type="button" class="btn btn-secondary" id="copyBtn">Copy text</button>
         </div>
       </div>
       <div class="cal-detail-grid" id="dateInfoGrid"></div>
@@ -405,7 +405,7 @@
 <section class="tool-about">
   <h2>About World Calendar</h2>
   <p>This <strong>World Calendar</strong> puts the <strong>Chinese lunar calendar</strong> (農曆) and the <strong>Islamic Hijri calendar</strong> next to the <strong>Western (Gregorian) calendar</strong>, lists the main festivals, converts Chinese dates to Western dates and back, and finds the Western dates of a lunar birthday. Use it to find the date of Chinese New Year, to see which lunar day a family event falls on, or to plan with colleagues who follow another calendar.</p>
-  <p>Chinese dates from 1901 to 2100 follow the tables of the <strong>Hong Kong Observatory</strong>. Dates outside those years are estimates and marked as such. Islamic dates follow the <strong>Umm al-Qura</strong> calendar of Saudi Arabia or, if you choose it, the civil (tabular) calendar. Everything is worked out in your browser, and the dates and names you enter are not sent anywhere. A copied link contains the day you selected.</p>
+  <p>Chinese dates from 1901 to 2100 follow the tables of the <strong>Hong Kong Observatory</strong>. Dates outside those years are marked as estimated: your browser calculates them, and they can be a day off, in some years a whole month. Islamic dates follow the <strong>Umm al-Qura</strong> calendar of Saudi Arabia or, if you choose it, the civil (tabular) calendar. Everything is worked out in your browser, and the dates and names you enter are not sent anywhere. A copied link contains the day you selected.</p>
 </section>
 
 <div class="page-tags">
@@ -418,10 +418,10 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="cal-lunar.js?v=20270104"></script>
-<script src="cal-text.js?v=20270104"></script>
-<script src="cal-events.js?v=20270104"></script>
-<script src="cal-ics.js?v=20270104"></script>
-<script src="calendar.js?v=20270104"></script>
+<script src="cal-lunar.js?v=20270105"></script>
+<script src="cal-text.js?v=20270105"></script>
+<script src="cal-events.js?v=20270105"></script>
+<script src="cal-ics.js?v=20270105"></script>
+<script src="calendar.js?v=20270105"></script>
 </body>
 </html>

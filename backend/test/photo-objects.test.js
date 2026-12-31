@@ -172,6 +172,41 @@ describe('a photo that is turned, mirrored or scaled', () => {
   });
 });
 
+describe('where the opened photo is', () => {
+  const at = ([a, b, c, d, e, f], x, y) => ({ x: a * x + c * y + e, y: b * x + d * y + f });
+  const from = { width: 400, height: 300 }, turned = { width: 300, height: 400 };
+  test('parts of the photo instead of pixels', () => {
+    const m = G.relative([0, 1, -1, 0, 300, 0], from, turned);             // a quarter to the right
+    near(at(m, 0, 0), { x: 1, y: 0 }, 1e-9);
+    near(at(m, 1, 1), { x: 0, y: 1 }, 1e-9);
+    near(at(m, 0.25, 0.5), { x: 0.5, y: 0.25 }, 1e-9);
+  });
+  test('one after the other', () => {
+    const quarter = G.relative([0, 1, -1, 0, 300, 0], from, turned), cut = G.relative([1, 0, 0, 1, -100, -40], turned, { width: 150, height: 200 });
+    const both = G.compose(cut, quarter), p = at(quarter, 0.3, 0.2);
+    near(at(both, 0.3, 0.2), at(cut, p.x, p.y), 1e-9);
+    assert.deepEqual(G.compose(quarter, G.SAME), quarter);
+    assert.deepEqual(G.compose(G.SAME, quarter), quarter);
+  });
+});
+
+describe('zooming', () => {
+  const view = { width: 500, height: 300 }, fit = { width: 200, height: 300 };
+  test('the photo fills the frame, or is in its middle', () => {
+    near(G.keptCentre({ x: 0, y: 0 }, 1, view, fit), { x: 0.5, y: 0.5 }, 1e-9);
+    near(G.keptCentre({ x: 0, y: 0 }, 2, view, fit), { x: 0.5, y: 0.25 }, 1e-9);
+    near(G.keptCentre({ x: 1, y: 1 }, 5, view, fit), { x: 0.75, y: 0.9 }, 1e-9);
+  });
+  test('a spot stays under the pointer', () => {
+    const point = { x: 330, y: 40 }, spot = G.spotAt(point, { x: 0.6, y: 0.4 }, 5, view, fit);
+    near(G.spotAt(point, G.centreFor(spot, point, 8, view, fit), 8, view, fit), spot, 1e-9);
+  });
+  test('the corner of the photo', () => {
+    near(G.stageOffset({ x: 0.5, y: 0.5 }, 1, fit), { x: 0, y: 0 }, 1e-9);
+    near(G.stageOffset({ x: 0.5, y: 0.25 }, 2, fit), { x: -100, y: 0 }, 1e-9);
+  });
+});
+
 describe('texts and shapes', () => {
   test('each has an id of its own', () => assert.notEqual(text().id, text().id));
   test('the frame of each kind', () => {

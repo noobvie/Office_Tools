@@ -18,6 +18,9 @@
     if (document.activeElement === from || document.activeElement === document.body) to.focus({ preventScroll: true });
   }
 
+  /** Is this a field for typing? It has an undo, a paste and keys of its own. */
+  const isTyping = el => el.isContentEditable || el.matches('textarea, input:not([type=range], [type=checkbox], [type=color], [type=file])');
+
   /** Calls onFiles(File[]) for files dropped on `target`. The innermost target takes them. */
   function bindDrop(target, onFiles) {
     target.addEventListener('dragover', e => {
@@ -305,7 +308,7 @@
   }
 
   const api = Object.freeze({
-    passFocus, bindDrop, bindDropZone, holdToCompare, strengthControl, developControl, choice, noticeBar, removeWithUndo, progressControl,
+    passFocus, isTyping, bindDrop, bindDropZone, holdToCompare, strengthControl, developControl, choice, noticeBar, removeWithUndo, progressControl,
     STATES, describeRun, describeCount, describeRecipe,
   });
   root.OTPhotoUi = api;

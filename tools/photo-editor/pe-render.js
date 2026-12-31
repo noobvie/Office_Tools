@@ -200,8 +200,8 @@ const peRender = (() => {
   }
 
   function showSize({ width, height }) {
-    stage.style.setProperty('--w', width);
-    stage.style.setProperty('--h', height);
+    stage.parentElement.style.setProperty('--w', width);
+    stage.parentElement.style.setProperty('--h', height);
   }
 
   /** Goes on with other pixels. The caller starts the full render. */
@@ -421,13 +421,19 @@ const peRender = (() => {
   }
 
   /** Goes on with pixels of another size or order. Adjustments stay.
-      @param {function} drawPixels  (context, { base, main }): from the pixels without anything, or from all on screen
-      @param {function} move  text or shape -> the same one in its new place, or null when it is gone */
-  async function reframe({ width, height }, drawPixels, move) {
-    const ctx = canvasContext(width, height), { photo } = peState, { stats } = photo;
-    drawPixels(ctx, { base: base.canvas, main });
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    photo.overlays = photo.overlays.map(move).filter(Boolean);
+      @param {number[]} matrix  where they go, as for a canvas; of whole numbers = exactly the same pixels
+      @param {function} [move]  text or shape -> the same one in its new place, or null when it is gone. Without it
+        they become part of the pixels, with the adjustments */
+  async function reframe({ width, height }, matrix, move) {
+    const ctx = canvasContext(width, height), { photo } = peState, { stats, frame } = photo;
+    ctx.imageSmoothingEnabled = !matrix.every(Number.isInteger);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.setTransform(...matrix);
+    ctx.drawImage(move ? base.canvas : main, 0, 0);
+    ctx.resetTransform();
+    ctx.imageSmoothingEnabled = true;
+    photo.frame = peGeometry.compose(peGeometry.relative(matrix, main, ctx.canvas), frame || peGeometry.SAME);
+    photo.overlays = move ? photo.overlays.map(move).filter(Boolean) : [];
     markEdited();
     photo.stats = stats;                             // or Auto Enhance would change the colors of a cropped photo
     setBase(ctx);
@@ -487,6 +493,8 @@ const peRender = (() => {
     get size() { return { width: main.width, height: main.height }; },
     open, store, clear, reset, reread, restore, keepTiles, dropTiles() { kept = null; }, applySettings, edit, endEdit, editPixels, cutOut, reframe,
     update, finishSoon, measure, sample, copy, showDraft, setOverlays, colourAt, pointAt, toPixels, toFile,
+    /** Draws the photo without adjustments, texts and shapes over all of a canvas. */
+    drawBase(ctx) { ctx.drawImage(base.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height); },
     /** Shows the photo without its adjustments while `on`. */
     compare(on) { comparing = on; paint(); },
     /** Keeps main off the screen while `on`: without a GPU, each frame that redraws it slows all other work. */

@@ -63,7 +63,7 @@ test('before New Year the old animal year still runs, and the note says until wh
   assert.equal(T.chineseLong(T.chinese(day(2027, 2, 6))), 'Day 1 of Month 1, Year of the Goat');
   assert.equal(T.chineseLong(T.chinese(day(2025, 7, 25))), 'Day 1 of extra month 6, Year of the Snake');
   assert.equal(T.chinese(day(2027, 1, 15)).year, 'Year of the Horse');
-  assert.equal(T.nextYearNote(day(2027, 1, 15)), 'The Year of the Goat starts on February 6');
+  assert.equal(T.nextYearNote(day(2027, 1, 15)), 'The Year of the Goat starts on February 6.');
   assert.equal(T.nextYearNote(day(2027, 2, 6)), '');
   assert.equal(T.nextYearNote(day(2026, 12, 30)), '');
 });

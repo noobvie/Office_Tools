@@ -12,6 +12,21 @@
     if (photos.length) peBatch.add(photos);
   }
 
+  /** A picture that another program copied has no name of its own. */
+  let pasted = 0;
+  const named = file => (/^image\.\w+$/i.test(file.name) ? new File([file], file.name.replace(/^image/i, `pasted-${++pasted}`), { type: file.type }) : file);
+
+  // One that is pasted is what the user wants to work on now, so it is shown.
+  document.addEventListener('paste', e => {
+    const files = [...e.clipboardData.files];
+    if (!files.length || OTPhotoUi.isTyping(e.target)) return;       // text goes where the cursor is
+    e.preventDefault();
+    const photos = peLooks.take(files.map(named));
+    if (!photos.length) return;
+    peCrop.finish();
+    peBatch.show(peBatch.add(photos)[0]);
+  });
+
   $('openFileInput').accept = OTPhotoFormats.accept + ',' + pePdf.accept;
   $('openFormats').textContent = [...OTPhotoFormats.FORMATS, pePdf].map(f => f.label).join(' · ');
   $('openLimits').textContent = OTPhotoFormats.limitsText;
@@ -65,6 +80,7 @@
     peTools.use(panel);
     peObjects.use(panel);
     peLooks.show(panel === 'looks');
+    peCompare.use(panel);
   });
 
   // The photo stays in view below the site's header, whose height depends on theme and width.

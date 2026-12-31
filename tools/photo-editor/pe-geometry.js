@@ -157,9 +157,43 @@ const peGeometry = (() => {
     return f.x + half.x > 0 && f.y + half.y > 0 && f.x - half.x < width && f.y - half.y < height;
   }
 
+  /* ── where a photo went: [a, b, c, d, e, f] as for a canvas ── */
+
+  const SAME = Object.freeze([1, 0, 0, 1, 0, 0]);
+
+  /** First `inner`, then `outer`. */
+  function compose([a, b, c, d, e, f], [A, B, C, D, E, F]) {
+    return [a * A + c * B, b * A + d * B, a * C + c * D, b * C + d * D, a * E + c * F + e, b * E + d * F + f];
+  }
+
+  /** The same for photos of any size: each side of both, from and to, counts as 1. */
+  function relative([a, b, c, d, e, f], from, to) {
+    return [a * from.width / to.width, b * from.width / to.height, c * from.height / to.width, d * from.height / to.height, e / to.width, f / to.height];
+  }
+
+  /* ── zooming: `frame` is what the user looks through, `fit` the size of the whole photo in it. The centre and
+        a spot are parts of the photo, 0 to 1. A point is in pixels of the frame ── */
+
+  const eachAxis = of => ({ x: of('x', 'width'), y: of('y', 'height') });
+
+  /** The centre moved so that the photo fills the frame; in the middle where it is smaller. */
+  const keptCentre = (centre, zoom, frame, fit) => eachAxis((axis, side) => {
+    const half = frame[side] / 2 / (fit[side] * zoom);
+    return half >= 0.5 ? 0.5 : clamp(centre[axis], half, 1 - half);
+  });
+
+  const spotAt = (point, centre, zoom, frame, fit) => eachAxis((axis, side) => centre[axis] + (point[axis] - frame[side] / 2) / (fit[side] * zoom));
+
+  /** The centre that brings a spot of the photo to a point. */
+  const centreFor = (spot, point, zoom, frame, fit) => eachAxis((axis, side) => spot[axis] + (frame[side] / 2 - point[axis]) / (fit[side] * zoom));
+
+  /** How far the corner of the enlarged photo is from where it is without zoom. */
+  const stageOffset = (centre, zoom, fit) => eachAxis((axis, side) => fit[side] * (0.5 - centre[axis] * zoom));
+
   const api = Object.freeze({
     toFrame, toPhoto, cornerOf, normal, contains, resized, rotated, snapAngle, straight, square, kept, snapped,
     largest, inside, resizedInside, coverFactor, mapPoint, mapFrame, touches,
+    SAME, compose, relative, keptCentre, spotAt, centreFor, stageOffset,
   });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;

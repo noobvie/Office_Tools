@@ -25,35 +25,21 @@ const peReframe = (() => {
       width: Math.max(1, Math.floor(Math.round(frame.w) / factor)), height: Math.max(1, Math.floor(Math.round(frame.h) / factor)),
     };
     const to = { x: (from.x - left) / factor, y: (from.y - top) / factor };
-    await peRender.reframe(cut, (ctx, { base }) => {
-      ctx.imageSmoothingEnabled = angle !== 0;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.translate(to.x, to.y);
-      ctx.rotate(angle * Math.PI / 180);
-      ctx.drawImage(base, -from.x, -from.y);
-    }, along({ from, to, angle }, cut));
+    const a = angle * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    const matrix = [cos, sin, -sin, cos, to.x - cos * from.x + sin * from.y, to.y - sin * from.x - cos * from.y];
+    await peRender.reframe(cut, matrix, along({ from, to, angle }, cut));
   }
 
   /** The photo by a quarter to the right (1) or to the left (-1). */
   async function turn(by) {
     const { size } = peRender, { width, height } = size, turned = { width: height, height: width };
-    await peRender.reframe(turned, (ctx, { base }) => {
-      ctx.imageSmoothingEnabled = false;
-      if (by > 0) ctx.setTransform(0, 1, -1, 0, height, 0);
-      else ctx.setTransform(0, -1, 1, 0, 0, width);
-      ctx.drawImage(base, 0, 0);
-    }, along({ from: middleOf(size), to: middleOf(turned), angle: 90 * by }, turned));
+    await peRender.reframe(turned, by > 0 ? [0, 1, -1, 0, height, 0] : [0, -1, 1, 0, 0, width], along({ from: middleOf(size), to: middleOf(turned), angle: 90 * by }, turned));
   }
 
   /** Left and right ('x') or top and bottom ('y') change places. Texts move but stay readable. */
   async function mirror(axis) {
     const { size } = peRender, { width, height } = size, middle = middleOf(size);
-    await peRender.reframe(size, (ctx, { base }) => {
-      ctx.imageSmoothingEnabled = false;
-      if (axis === 'x') ctx.setTransform(-1, 0, 0, 1, width, 0);
-      else ctx.setTransform(1, 0, 0, -1, 0, height);
-      ctx.drawImage(base, 0, 0);
-    }, along({ from: middle, to: middle, mirror: axis }, size));
+    await peRender.reframe(size, axis === 'x' ? [-1, 0, 0, 1, width, 0] : [1, 0, 0, -1, 0, height], along({ from: middle, to: middle, mirror: axis }, size));
   }
 
   /**
@@ -66,17 +52,11 @@ const peReframe = (() => {
     const { size } = peRender, same = Math.abs(width * size.height - height * size.width) <= Math.max(size.width, size.height);
     const applied = await peRender.applySettings(), wanted = { width, height };
     if (stretch && !same) {
-      await peRender.reframe(wanted, (ctx, { main }) => {
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(main, 0, 0, width, height);
-      }, () => null);
+      await peRender.reframe(wanted, [width / size.width, 0, 0, height / size.height, 0, 0]);
       return { applied, cut: false };
     }
     const part = G.largest(size, width / height), scale = width / part.w;
-    await peRender.reframe(wanted, (ctx, { base }) => {
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(base, part.x - part.w / 2, part.y - part.h / 2, part.w, part.h, 0, 0, width, height);
-    }, along({ from: part, to: middleOf(wanted), scale }, wanted));
+    await peRender.reframe(wanted, [scale, 0, 0, height / part.h, scale * (part.w / 2 - part.x), height / part.h * (part.h / 2 - part.y)], along({ from: part, to: middleOf(wanted), scale }, wanted));
     return { applied, cut: !same };
   }
 

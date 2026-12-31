@@ -104,6 +104,10 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
     otherwise the photo's history starts anew.
   - Texts and shapes: `pe-geometry` (numbers only) → `pe-overlays` (draw, frames) → `pe-select` (handles, keys) → `pe-objects`
     (panels). Each has an `id` that stays; change the list with `peRender.setOverlays()`, and show a movement with `showDraft()`.
+  - Whole photo: `pe-reframe` (crop, turn, mirror, resize; texts and shapes go along through `peOverlays.mapped`) ← `pe-crop`
+    (panel; an open crop is applied by `peCrop.finish()` before anything else happens). `pe-handles` draws both frames.
+  - On screen: `pe-view` (zoom, pan, fingers; the stage really gets larger, so measure `#peStage`) and `pe-compare` (before/after line).
+    "Before" is the opened file laid by `photo.frame`, so whatever moves pixels has to go through `peRender.reframe()` with a matrix.
   - Tests: `backend/test/photo-*.test.js` (no pixels: check drawing and encoding in a real browser).
 
 - `../../js/signature-ink.js` — shared by signature-extractor and pdf-sign (Upload tab); the file is also its own worker.

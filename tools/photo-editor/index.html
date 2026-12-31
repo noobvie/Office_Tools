@@ -17,7 +17,7 @@
   <meta name="twitter:title" content="Quick Photo Editor: Auto Enhance, Resize and Edit Many Photos at Once">
   <meta name="twitter:description" content="Edit one photo or many at once in your browser: Auto Enhance, colors, resizing, text, shapes and background removal, then download all as a ZIP. Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF. No uploads.">
   <link rel="canonical" href="https://tools.grin.money/tools/photo-editor/">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Quick Photo Editor","description":"Edit one photo or many at once in your browser: Auto Enhance, colors, resizing, text, shapes and background removal, then download all as a ZIP. Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF. No uploads.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/photo-editor/","featureList":["Several photos at once, each with its own edits, and one ZIP download","Auto Enhance for exposure, contrast and color, with adjustable strength, for one photo or all","Remove the background with an AI model that runs in the browser","Crop with fixed shapes, straighten, rotate and flip","Resize with social media presets (Facebook, LinkedIn, YouTube, Instagram, Passport), without stretching","Color adjustments: brightness, contrast, saturation, hue, temperature","15 looks (filters) with adjustable strength, shown on your own photo, and your own LUTs (.cube)","Add text and shapes, then move, resize and turn them on the photo","Replace a color everywhere in the photo","Blur and sharpen","No file upload — 100% client-side","Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF (page 1)"]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Quick Photo Editor","description":"Edit one photo or many at once in your browser: Auto Enhance, colors, resizing, text, shapes and background removal, then download all as a ZIP. Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF. No uploads.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/photo-editor/","featureList":["Several photos at once, each with its own edits, and one ZIP download","Auto Enhance for exposure, contrast and color, with adjustable strength, for one photo or all","Remove the background with an AI model that runs in the browser","Crop with fixed shapes, straighten, rotate and flip","Zoom in for exact work, and a before/after line on the photo","Paste a screenshot or copied picture with Ctrl+V","Resize with social media presets (Facebook, LinkedIn, YouTube, Instagram, Passport), without stretching","Color adjustments: brightness, contrast, saturation, hue, temperature","15 looks (filters) with adjustable strength, shown on your own photo, and your own LUTs (.cube)","Add text and shapes, then move, resize and turn them on the photo","Replace a color everywhere in the photo","Blur and sharpen","No file upload — 100% client-side","Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF (page 1)"]}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does this tool upload my photos?","acceptedAnswer":{"@type":"Answer","text":"No. All editing happens entirely in your browser using the Canvas API and WebAssembly. Your images never leave your device."}},{"@type":"Question","name":"What file formats are supported?","acceptedAnswer":{"@type":"Answer","text":"You can open JPG, PNG, WebP, HEIC (iPhone), Canon CR3, TIFF (first page), SVG, GIF (first frame) and BMP files. PDF files are opened as an image of page 1. For a CR3 file the editor uses the full-size JPEG the camera stored in it. You can also have it developed from the RAW data and set the exposure, which brings back detail in photos that are too bright or too dark. Photos are saved as JPG, PNG or WebP."}},{"@type":"Question","name":"Can I edit several photos at once?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open or drop several files and switch between them in the strip above the photo. Each photo keeps its own edits. Auto Enhance, its strength and the color sliders can be applied to all photos in one step, and Download all saves every photo in one ZIP file."}},{"@type":"Question","name":"What does Auto Enhance do?","acceptedAnswer":{"@type":"Answer","text":"It measures the brightness, contrast and color cast of each photo, corrects them and sharpens lightly. Photos that are already well exposed are left almost alone. You set the strength, and can hold Compare to see the original. It cannot bring back parts that are completely white or black, or make a badly blurred photo sharp."}},{"@type":"Question","name":"Can I use filters or my own LUTs?","acceptedAnswer":{"@type":"Answer","text":"Yes. Under Looks you see your own photo in 15 ready-made styles, from a clear, bright one to film, cinema and black and white. Click one, set its strength and use it for all photos if you like. You can also add LUT files in the .cube format, 1D or 3D up to 65 steps. They are read on your device and stay until you close the page."}},{"@type":"Question","name":"How large can a photo be?","acceptedAnswer":{"@type":"Answer","text":"Up to 100 MB (TIFF: 200 MB) and 60 megapixels. The photo is edited and saved at full size. On a device with little memory a very large photo is scaled down to 16 megapixels, and the editor tells you so."}},{"@type":"Question","name":"How does background removal work?","acceptedAnswer":{"@type":"Answer","text":"An AI model finds the person, animal or object in front and makes everything else transparent. It runs in your browser, on the graphics card where possible, so your photo never leaves your device. The first time, about 50 MB are downloaded and kept for later. It works best with one clear subject; fine hair, glass and busy scenes can come out imperfect."}}]}</script>
   <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
   <link rel="stylesheet" href="../../css/style.css">
@@ -56,8 +56,10 @@
     .pe-view { position: sticky; top: var(--header); z-index: 20; padding-bottom: .4rem; background: var(--bg); }
     .canvas-wrap {
       scroll-margin-top: calc(var(--header) + .5rem); display: flex; align-items: center; justify-content: center; min-height: min(300px, var(--tall));
-      background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+      background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius);
+      position: relative; overflow: hidden; overflow: clip;          /* clip: moving the focus must not scroll it */
     }
+    .canvas-wrap:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
     @media (max-height: 370px) { .pe-view { position: relative; top: 0; } }
     /* What the keyboard moves to is not behind the photo or the message at the bottom. */
     .pe-main .panel-content :is(button, input, select), .panel-btn { scroll-margin: calc(var(--header) + var(--tall) + 4rem) 0 5rem; }
@@ -65,19 +67,45 @@
     .pe-dims { flex: 1; font-size: .75rem; color: var(--ink-muted); }
     /* Both canvases fill the same box, whatever number of pixels they have. The script sets --w and --h
        to the size of the photo, which is never shown enlarged. */
-    .pe-stage {
+    .pe-fit {
       --w: 1; --h: 1;
       position: relative;
       width: min(100%, var(--w) * 1px, var(--tall) * var(--w) / var(--h));
       aspect-ratio: var(--w) / var(--h);
+    }
+    /* As large as its place, or larger: see pe-view.js. */
+    .pe-stage {
+      --zoom: 1;
+      position: absolute; top: 0; left: 0; width: calc(100% * var(--zoom)); height: calc(100% * var(--zoom));
       background: repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 0 / 16px 16px;
     }
+    .pe-zoomed .pe-stage { touch-action: none; cursor: grab; }
+    .pe-hand .pe-stage, .pe-hand .pe-stage * { cursor: grab !important; }
+    .pe-moving .pe-stage, .pe-moving .pe-stage * { cursor: grabbing !important; }
+
+    /* ── Before and after ── */
+    #beforeCanvas { visibility: hidden; pointer-events: none; clip-path: inset(0 calc(100% - var(--split, 0%)) 0 0); }
+    .pe-before #beforeCanvas { visibility: visible; }
+    .pe-before #pePicture { clip-path: inset(0 0 0 var(--split, 0%)); }
+    .pe-comparing .pe-stage { pointer-events: none; }
+    .pe-comparing .pe-selection, .pe-comparing #peOriginal { visibility: hidden; }
+    .pe-comparing:not(.pe-zoomed) { cursor: ew-resize; touch-action: pan-y; }
+    .pe-comparing.pe-zoomed { cursor: grab; touch-action: none; }
+    .pe-divider { position: absolute; top: 0; bottom: 0; width: 40px; transform: translateX(-50%); cursor: ew-resize; touch-action: none; }
+    .pe-divider[hidden] { display: none; }
+    .pe-divider::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: white; box-shadow: 0 0 3px black; }
+    .pe-divider::after {
+      content: "⇆"; position: absolute; top: calc(50% - 17px); left: 3px; width: 34px; border-radius: 50%;
+      background: white; color: black; box-shadow: 0 0 4px black; font: bold 18px/34px sans-serif; text-align: center;
+    }
+    .pe-divider:focus-visible { outline: none; }
+    .pe-divider:focus-visible::after { outline: 3px solid var(--primary); }
     /* Both layers end at the border of the photo: a photo that is being straightened, and the shade around the crop. */
     .pe-picture { position: absolute; inset: 0; overflow: hidden; }
     #pePicture { position: absolute; inset: 0; }
     .pe-crop-box {
       position: absolute; transform: translate(-50%, -50%); cursor: move; touch-action: none; border: 1px solid white;
-      box-shadow: 0 0 0 200vmax color-mix(in srgb, black 55%, transparent);
+      box-shadow: 0 0 0 calc(200vmax * var(--zoom)) color-mix(in srgb, black 55%, transparent);
       /* thirds */
       background:
         linear-gradient(to right, transparent calc(100% - 1px), color-mix(in srgb, white 55%, transparent) 0) 0 0 / 33.33% 100%,
@@ -113,6 +141,13 @@
     #peGuideY { left: 0; right: 0; height: 1px; }
     .pe-object-tools { display: flex; gap: .3rem; }
     .pe-object-tools[hidden] { display: none; }
+    .pe-zoom { display: flex; }
+    .pe-zoom .btn { border-radius: 0; margin-left: -1px; padding-inline: .55rem; justify-content: center; }
+    .pe-zoom .btn:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+    .pe-zoom .btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+    #zoomBtn { min-width: 3.6rem; font-variant-numeric: tabular-nums; }
+    #compareBtn[aria-pressed=true] { border-color: var(--primary); background: var(--primary-dim); color: var(--ink-accent); }
+    .pe-object-tools:not([hidden]) ~ .btn .pe-word { display: none; }        /* no room for words beside them */
     .pe-object-tools .btn { width: 34px; padding-inline: 0; justify-content: center; }
     .pe-objects { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .65rem; }
     .pe-objects[hidden] { display: none; }
@@ -121,7 +156,8 @@
     :is(.pe-objects, .crop-shapes) .btn[aria-pressed=true] { border-color: var(--primary); background: var(--primary-dim); color: var(--ink-accent); }
     /* The thumbnail stands in until the photo itself is there. */
     .pe-stage.pe-loading { background: var(--thumb, none) center / 100% 100%; }
-    .pe-original { position: absolute; top: .5rem; left: .5rem; padding: .15rem .6rem; border-radius: 50px; font-size: .8rem; font-weight: 700; background: var(--bg-card); color: var(--text); }
+    #peAfter { left: auto; right: .5rem; }
+    .pe-original { pointer-events: none; position: absolute; top: .5rem; left: .5rem; padding: .15rem .6rem; border-radius: 50px; font-size: .8rem; font-weight: 700; background: var(--bg-card); color: var(--text); }
     @media (max-width: 700px) {
       /* Photo, a row of tools that scrolls sideways, then the panel. */
       .editor-wrap { --tall: max(140px, 34vh); display: flex; flex-direction: column; align-items: stretch; gap: .6rem; }
@@ -132,6 +168,9 @@
       .panel-list { flex-direction: row; overflow-x: auto; scrollbar-width: thin; padding-bottom: .4rem; }
       .panel-btn { width: auto; flex: none; white-space: nowrap; }
       .canvas-wrap { min-height: 0; }
+      /* two fingers zoom, and the number switches between the whole photo and its actual size */
+      .pe-zoom-step, .pe-under .pe-word { display: none; }
+      .pe-zoom .btn { border-radius: var(--radius) !important; }
     }
 
     /* ── Strip of photos ── */
@@ -266,9 +305,12 @@
     .export-row input[type=range], .toolbar input[type=range] { width: 80px; }
     .pe-save { margin-left: auto; }
     #clearBtn { margin-left: auto; }
-    @media (max-width: 580px) {
+    @media (max-width: 900px) {
       .pe-dims.pe-aside { display: none; }       /* its place is for the buttons of the selected text or shape */
       .pe-object-tools { flex: 1; }
+    }
+    @media (max-width: 580px) {
+      .pe-object-tools:not([hidden]) ~ #compareBtn { display: none; }
       .pe-save { width: 100%; }
       .pe-save .btn { flex: 1 1 auto; }
       #autoAllBtn { order: 1; flex: 1 1 100%; }
@@ -308,7 +350,7 @@
 
 <section class="tool-about">
   <h2>About Quick Photo Editor</h2>
-  <p>Need to make quick adjustments to a photo without installing anything or uploading to a cloud editor? This <strong>browser-based photo editor</strong> covers the most common edits: <strong>Auto Enhance</strong> for dark or washed-out photos, sliders for <strong>brightness, contrast, saturation, and sharpness</strong>, 15 ready-made <strong>looks</strong> such as Film, Cinema or Black &amp; white, your own LUT files, cropping, straightening, rotating, resizing, text, shapes and replacing a color. It also opens iPhone HEIC, TIFF and <strong>Canon CR3</strong> files; for CR3 it uses the full-size JPEG the camera stored, or develops the RAW data with the exposure you choose. Open <strong>several photos at once</strong>, switch between them, apply Auto Enhance, a look or your slider settings to all of them, and download them together as a ZIP. All image processing happens locally &mdash; your photos never leave your device.</p>
+  <p>Need to make quick adjustments to a photo without installing anything or uploading to a cloud editor? This <strong>browser-based photo editor</strong> covers the most common edits: <strong>Auto Enhance</strong> for dark or washed-out photos, sliders for <strong>brightness, contrast, saturation, and sharpness</strong>, 15 ready-made <strong>looks</strong> such as Film, Cinema or Black &amp; white, your own LUT files, cropping, straightening, rotating, resizing, text, shapes and replacing a color. It also opens iPhone HEIC, TIFF and <strong>Canon CR3</strong> files; for CR3 it uses the full-size JPEG the camera stored, or develops the RAW data with the exposure you choose. Open <strong>several photos at once</strong>, switch between them, apply Auto Enhance, a look or your slider settings to all of them, and download them together as a ZIP. <strong>Zoom in</strong> for exact work, and drag the <strong>before/after</strong> line across the photo to see what changed. Screenshots can be pasted with Ctrl+V. All image processing happens locally &mdash; your photos never leave your device.</p>
   <p>Perfect for <strong>quick touch-ups before sending a photo</strong>, preparing images for a blog post or presentation, or making simple corrections without the steep learning curve of Photoshop. No watermarks, no account, no cloud storage required.</p>
 </section>
 
@@ -316,7 +358,7 @@
   <div class="card" style="margin-bottom:.75rem">
     <div class="drop-zone" id="openDrop" data-ot-noauto>
       <span style="font-size:1.5rem">📁</span>
-      <strong> Open photos</strong> — drag &amp; drop or click to browse. One or several.
+      <strong> Open photos</strong> — drag &amp; drop, paste or click to browse. One or several.
       <div style="font-size:.76rem;margin-top:.25rem"><span id="openFormats"></span><br>Up to <span id="openLimits"></span></div>
     </div>
     <input type="file" id="openFileInput" multiple hidden>
@@ -384,13 +426,14 @@
       <!-- ── Right: canvas + active panel ── -->
       <div class="pe-main">
         <div class="pe-view">
-          <div class="canvas-wrap" id="canvasWrap">
-            <div class="pe-stage" id="peStage">
+          <div class="canvas-wrap" id="canvasWrap" tabindex="0" role="group" aria-label="Photo" aria-describedby="peViewKeys">
+            <div class="pe-fit" id="peFit"><div class="pe-stage" id="peStage">
               <div class="pe-picture">
                 <div id="pePicture">
                   <canvas id="mainCanvas"></canvas>
                   <canvas id="previewCanvas" aria-hidden="true"></canvas>
                 </div>
+                <canvas id="beforeCanvas" aria-hidden="true"></canvas>
               </div>
               <div class="pe-picture" id="peCrop" hidden>
                 <div class="pe-crop-box" id="peCropBox" tabindex="0" role="group" aria-label="Part of the photo that is kept" aria-describedby="peCropKeys"></div>
@@ -404,9 +447,13 @@
                 <div class="pe-guide" id="peGuideX" hidden></div>
                 <div class="pe-guide" id="peGuideY" hidden></div>
               </div>
-              <span class="pe-original" id="peOriginal" hidden>Original</span>
               <span id="peBoxKeys" hidden>Arrow keys move it, plus and minus change its size, Control D duplicates it, Delete removes it, Escape ends the selection.</span>
-            </div>
+            </div></div>
+            <span class="pe-original" id="peOriginal" hidden>Original</span>
+            <span class="pe-original" id="peBefore" hidden>Before</span>
+            <span class="pe-original" id="peAfter" hidden>After</span>
+            <div class="pe-divider" id="peDivider" role="slider" tabindex="0" aria-label="Line between before and after" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden></div>
+            <span id="peViewKeys" hidden>Plus and minus zoom, 0 shows the whole photo, arrow keys move it when it is larger.</span>
           </div>
           <div class="pe-under">
             <div class="pe-dims" id="canvasDims"></div>
@@ -416,8 +463,14 @@
               <button class="btn btn-secondary btn-sm" id="objectDownBtn" type="button" title="Send backward" aria-label="Send backward">▼</button>
               <button class="btn btn-secondary btn-sm" id="objectDeleteBtn" type="button" title="Delete (Del)" aria-label="Delete">🗑️</button>
             </div>
-            <button class="btn btn-secondary btn-sm" id="stepBackBtn" type="button" data-pe-lock disabled>↩ Undo</button>
-            <button class="btn btn-secondary btn-sm" id="stepForwardBtn" type="button" data-pe-lock disabled>↪ Redo</button>
+            <button class="btn btn-secondary btn-sm" id="compareBtn" type="button" aria-pressed="false" aria-label="Before and after" title="Compare with the photo as it was opened">◧<span class="pe-word"> Before/after</span></button>
+            <div class="pe-zoom" role="group" aria-label="Zoom">
+              <button class="btn btn-secondary btn-sm pe-zoom-step" id="zoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out (Ctrl + mouse wheel)" disabled>−</button>
+              <button class="btn btn-secondary btn-sm" id="zoomBtn" type="button">100%</button>
+              <button class="btn btn-secondary btn-sm pe-zoom-step" id="zoomInBtn" type="button" aria-label="Zoom in" title="Zoom in (Ctrl + mouse wheel)">+</button>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="stepBackBtn" type="button" aria-label="Undo" data-pe-lock disabled>↩<span class="pe-word"> Undo</span></button>
+            <button class="btn btn-secondary btn-sm" id="stepForwardBtn" type="button" aria-label="Redo" data-pe-lock disabled>↪<span class="pe-word"> Redo</span></button>
           </div>
         </div>
         <!-- Comes with the first stroke of the eraser: above the photo it would move the photo under the pointer. -->
@@ -651,36 +704,38 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="../../js/photo-cr3.js?v=20270106"></script>
-<script src="../../js/photo-lut.js?v=20270106"></script>
-<script src="../../js/photo-looks.js?v=20270106"></script>
-<script src="../../js/photo-enhance.js?v=20270106"></script>
-<script src="../../js/photo-raw.js?v=20270106"></script>
-<script src="../../js/photo-worker.js?v=20270106"></script>
-<script src="../../js/photo-tasks.js?v=20270106"></script>
-<script src="../../js/photo-formats.js?v=20270106"></script>
-<script src="../../js/photo-batch.js?v=20270106"></script>
-<script src="../../js/photo-ui.js?v=20270106"></script>
-<script src="../../js/photo-cutout.js?v=20270106"></script>
-<script src="pe-state.js?v=20270106"></script>
-<script src="pe-geometry.js?v=20270106"></script>
-<script src="pe-overlays.js?v=20270106"></script>
-<script src="pe-handles.js?v=20270106"></script>
-<script src="pe-tiles.js?v=20270106"></script>
-<script src="pe-render.js?v=20270106"></script>
-<script src="pe-history.js?v=20270106"></script>
-<script src="pe-undo.js?v=20270106"></script>
-<script src="pe-pdf.js?v=20270106"></script>
-<script src="pe-batch.js?v=20270106"></script>
-<script src="pe-strip.js?v=20270106"></script>
-<script src="pe-adjust.js?v=20270106"></script>
-<script src="pe-looks.js?v=20270106"></script>
-<script src="pe-reframe.js?v=20270106"></script>
-<script src="pe-crop.js?v=20270106"></script>
-<script src="pe-tools.js?v=20270106"></script>
-<script src="pe-select.js?v=20270106"></script>
-<script src="pe-objects.js?v=20270106"></script>
-<script src="pe-export.js?v=20270106"></script>
-<script src="pe-main.js?v=20270106"></script>
+<script src="../../js/photo-cr3.js?v=20270107"></script>
+<script src="../../js/photo-lut.js?v=20270107"></script>
+<script src="../../js/photo-looks.js?v=20270107"></script>
+<script src="../../js/photo-enhance.js?v=20270107"></script>
+<script src="../../js/photo-raw.js?v=20270107"></script>
+<script src="../../js/photo-worker.js?v=20270107"></script>
+<script src="../../js/photo-tasks.js?v=20270107"></script>
+<script src="../../js/photo-formats.js?v=20270107"></script>
+<script src="../../js/photo-batch.js?v=20270107"></script>
+<script src="../../js/photo-ui.js?v=20270107"></script>
+<script src="../../js/photo-cutout.js?v=20270107"></script>
+<script src="pe-state.js?v=20270107"></script>
+<script src="pe-geometry.js?v=20270107"></script>
+<script src="pe-overlays.js?v=20270107"></script>
+<script src="pe-handles.js?v=20270107"></script>
+<script src="pe-tiles.js?v=20270107"></script>
+<script src="pe-render.js?v=20270107"></script>
+<script src="pe-history.js?v=20270107"></script>
+<script src="pe-undo.js?v=20270107"></script>
+<script src="pe-pdf.js?v=20270107"></script>
+<script src="pe-batch.js?v=20270107"></script>
+<script src="pe-strip.js?v=20270107"></script>
+<script src="pe-adjust.js?v=20270107"></script>
+<script src="pe-looks.js?v=20270107"></script>
+<script src="pe-reframe.js?v=20270107"></script>
+<script src="pe-crop.js?v=20270107"></script>
+<script src="pe-tools.js?v=20270107"></script>
+<script src="pe-select.js?v=20270107"></script>
+<script src="pe-objects.js?v=20270107"></script>
+<script src="pe-view.js?v=20270107"></script>
+<script src="pe-compare.js?v=20270107"></script>
+<script src="pe-export.js?v=20270107"></script>
+<script src="pe-main.js?v=20270107"></script>
 </body>
 </html>

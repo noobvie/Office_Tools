@@ -218,11 +218,8 @@ const peUndo = (() => {
     });
   }
 
-  // Fields for typing have an undo of their own.
-  const isTyping = el => el.isContentEditable || el.matches('textarea, input:not([type=range], [type=checkbox], [type=color])');
-
   document.addEventListener('keydown', e => {
-    if (!(isMac ? e.metaKey : e.ctrlKey) || e.altKey || !peState.photo || isTyping(e.target)) return;
+    if (!(isMac ? e.metaKey : e.ctrlKey) || e.altKey || !peState.photo || OTPhotoUi.isTyping(e.target)) return;
     const key = e.key.toLowerCase(), redo = key === 'y' || (key === 'z' && e.shiftKey);
     if (!redo && key !== 'z') return;
     e.preventDefault();

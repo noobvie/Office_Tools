@@ -3,7 +3,7 @@
 
    chinese(date) and islamic(date, rule) answer in the same shape, so the page draws both the same way:
 
-     { key, first, name, short, year, date, spoken, newYear, official }
+     { key, first, name, short, year, date, spoken, official }
 
    key      changes when the month changes
    first    true on the first day of the month
@@ -28,7 +28,7 @@
       name: Lunar.monthEn(l), short: (l.leap ? 'Extra ' : 'Month ') + l.month, year: Lunar.yearEn(l),
       date: l.month + (l.leap ? '+' : '') + '/' + l.day,
       spoken: `Chinese ${Lunar.monthEn(l).toLowerCase()} day ${l.day}`,
-      newYear: Lunar.isNewYear(l), official: l.official, leap: l.leap, day: l.day,
+      official: l.official, leap: l.leap, day: l.day,
       yearZh: Lunar.yearName(l.year).zh + '年', monthZh: Lunar.monthZh(l), dayZh: Lunar.dayZh(l), pinyin: Lunar.pinyin(l),
       month: l.month, lunarYear: l.year,
     };
@@ -52,7 +52,7 @@
       key: p.year + ',' + month, first: p.day === '1',
       name: p.month, short: ISLAMIC_SHORT[month - 1], year: p.year + ' AH',
       date: p.day, spoken: `Islamic ${p.day} ${p.month}`,
-      newYear: month === 1 && p.day === '1', ramadan: month === 9, month, day: +p.day,
+      ramadan: month === 9, month, day: +p.day,
       official: rule === 'civil' || (year >= UMALQURA_FROM && year <= UMALQURA_TO),
     };
   }
@@ -93,7 +93,7 @@
     const year = date.getFullYear(), c = chinese(date);
     if (c.lunarYear >= year) return '';
     const start = Lunar.newYearDay(year);
-    return `${Lunar.yearEn({ year })} starts on ${MONTHS[start.getMonth()]} ${start.getDate()}`.replace('Year', 'The Year');
+    return `${Lunar.yearEn({ year })} starts on ${MONTHS[start.getMonth()]} ${start.getDate()}.`.replace('Year', 'The Year');
   }
 
   /** The moon on a day of the lunar month. Approximate: the real full moon falls on day 14 to 17. */

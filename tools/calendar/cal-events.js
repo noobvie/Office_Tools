@@ -22,7 +22,7 @@
     { id: 'new-year', calendar: 'chinese', on: [1, 1], name: 'Chinese New Year', short: 'Chinese New Year', zh: '春節', month: true,
       text: 'The first day of the lunar year, also called the Spring Festival.' },
     { id: 'lantern', calendar: 'chinese', on: [1, 15], name: 'Lantern Festival', short: 'Lantern Festival', zh: '元宵節',
-      text: 'Lanterns are lit at the first full moon of the year. It ends the New Year celebrations.' },
+      text: 'Lanterns are lit at the first full moon of the lunar year. It ends the New Year celebrations.' },
     { id: 'qingming', calendar: 'chinese', name: 'Qingming (Tomb-Sweeping Day)', short: 'Qingming', zh: '清明節',
       text: 'Families clean the graves of their ancestors. It follows the sun, so it is always between April 4 and 6.' },
     { id: 'dragon-boat', calendar: 'chinese', on: [5, 5], name: 'Dragon Boat Festival', short: 'Dragon Boat', zh: '端午節',

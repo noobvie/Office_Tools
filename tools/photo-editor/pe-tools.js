@@ -166,26 +166,35 @@ const peTools = (() => {
     }
   });
 
+  /** Brush strokes of a finger begin when it moves or leaves: a second finger may follow, to zoom. */
+  const TOUCH_PX = 6;
+
   stage.addEventListener('pointerdown', e => {
     if (panel !== 'shapes' || !isBrush() || e.button !== 0 || !e.isPrimary) return;
     stage.setPointerCapture(e.pointerId);             // the movement may leave the photo
     gesture = {
       photo: peState.photo, mode: $('shapeMode').value, radius: Math.max(1, peRender.toPixels(number('brushSize')) / 2),
       points: [photoPoint(e)], last: null, ready: false, ended: false,
+      waits: e.pointerType === 'touch', x: e.clientX, y: e.clientY,
     };
-    startBrush(gesture);
+    if (!gesture.waits) startBrush(gesture);
   });
 
   stage.addEventListener('pointermove', e => {
     if (!gesture || gesture.photo !== peState.photo || !e.isPrimary) return;
     gesture.points.push(photoPoint(e));
+    if (gesture.waits && Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) >= TOUCH_PX) {
+      gesture.waits = false;
+      startBrush(gesture);
+    }
     paintPoints(gesture);
   });
 
-  function endGesture() {
+  function endGesture({ type }) {
     const g = gesture;
     gesture = null;
-    if (!g) return;
+    if (!g || (g.waits && (type === 'pointercancel' || g.photo !== peState.photo))) return;
+    if (g.waits) startBrush(g);
     if (g.photo !== peState.photo) {                 // the keyboard can change the photo meanwhile
       peUndo.endStroke();
       return;
@@ -194,7 +203,7 @@ const peTools = (() => {
     paintPoints(g);
   }
 
-  stage.addEventListener('pointerup', e => { if (e.isPrimary) endGesture(); });
+  stage.addEventListener('pointerup', e => { if (e.isPrimary) endGesture(e); });
   // The browser took the movement over, for example for a system gesture.
   stage.addEventListener('pointercancel', endGesture);
 
