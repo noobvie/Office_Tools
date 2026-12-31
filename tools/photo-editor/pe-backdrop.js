@@ -8,7 +8,7 @@
        back     { kind: 'none' }, { kind: 'color', color }, { kind: 'gradient', from, to }, from top to bottom,
                 { kind: 'blur', strength } in percent, or { kind: 'photo', image }, image as from picture()
        shadow   strength in percent, 0 = none
-   Each of them is replaced and never changed in place. The editor and "Download all" draw with dress(). */
+   Each of them is replaced and never changed in place. The editor and "Download all" draw with dressAll(). */
 const peBackdrop = (() => {
   'use strict';
 
@@ -63,6 +63,13 @@ const peBackdrop = (() => {
 
   /* ── drawing ── */
 
+  /** Enlarging a soft picture smoothly takes several times as long and looks the same. */
+  function drawOver(ctx, picture, from = { x: 0, y: 0, w: picture.width, h: picture.height }, down = 0) {
+    const { width, height } = ctx.canvas;
+    ctx.imageSmoothingQuality = from.w > width ? 'high' : 'low';
+    ctx.drawImage(picture, from.x, from.y, from.w, from.h, 0, down, width, height);
+  }
+
   /** The part of a picture that fills a photo of another shape. */
   function cover(picture, { width, height }) {
     const scale = Math.min(picture.width / width, picture.height / height), w = width * scale, h = height * scale;
@@ -72,10 +79,20 @@ const peBackdrop = (() => {
   /** How far the background is blurred, in parts of the photo's shorter side. */
   const reachOf = strength => 0.004 + 0.096 * strength / 100;
 
+  /** The alpha of an image, blurred, as the alpha of other data. OTEnhance.blur() itself leaves alpha alone. */
+  function softened({ data, width, height }, radius) {
+    const soft = new Uint8ClampedArray(data.length);
+    for (let i = 0; i < soft.length; i += 4) { soft[i] = data[i + 3]; soft[i + 3] = 255; }
+    OTEnhance.blur(soft, width, height, radius);
+    for (let i = 0; i < soft.length; i += 4) { soft[i + 3] = soft[i]; soft[i] = 0; }
+    return soft;
+  }
+
   /** The photo without its subject, blurred. Small, because nobody sees that; the subject's place is filled from
-      around it, so that it leaves no glow. */
-  function blurred(photo, mask, strength) {
-    const reach = reachOf(strength), short = Math.min(photo.width, photo.height);
+      around it, so that it leaves no glow.
+      withTrust: its alpha says how much background there is within reach, for cleanEdge() */
+  function blurred(photo, mask, reach, withTrust = false) {
+    const short = Math.min(photo.width, photo.height);
     const scale = Math.min(1, Math.max(300, Math.min(1200, 12 / reach)) / short);
     const ctx = canvasOf({ width: photo.width * scale, height: photo.height * scale }), { width, height } = ctx.canvas;
     ctx.imageSmoothingQuality = 'high';
@@ -84,10 +101,54 @@ const peBackdrop = (() => {
     for (let i = 0; i < 3; i++) ctx.drawImage(mask, 0, 0, width, height);        // three times: also where it is faint
     const image = ctx.getImageData(0, 0, width, height), { data } = image;
     for (let i = 3; i < data.length; i += 4) data[i] = data[i] || 1;             // blur() leaves out what cannot be seen
+    const near = withTrust && softened(image, reach * short * scale);
     OTEnhance.blur(data, width, height, reach * short * scale);
-    for (let i = 3; i < data.length; i += 4) data[i] = 255;
+    for (let i = 3; i < data.length; i += 4) data[i] = near ? near[i] : 255;
     ctx.putImageData(image, 0, 0);
     return ctx.canvas;
+  }
+
+  const AROUND = 0.02;                     // how far around the edge the old background is looked at
+  const TILE = 256;
+  const BAND_PIXELS = 1e6;
+
+  /** The mask of a square of the photo has an edge in it. */
+  function hasEdge({ width, height, alpha }, { x, y, w, h }, photo) {
+    const left = Math.max(0, Math.floor(x * width / photo.width) - 1), right = Math.min(width, Math.ceil((x + w) * width / photo.width) + 1);
+    const top = Math.max(0, Math.floor(y * height / photo.height) - 1), bottom = Math.min(height, Math.ceil((y + h) * height / photo.height) + 1);
+    const first = alpha[top * width + left];
+    for (let row = top; row < bottom; row++) {
+      for (let i = row * width + left; i < row * width + right; i++) if (alpha[i] !== first || (first > 0 && first < 255)) return true;
+    }
+    return false;
+  }
+
+  /** Takes the old background out of the pixels at the edge, which are a mixture of both: on another background
+      they would be an outline in its color. Hair needs it most. Where no background is near, a pixel that lets some
+      through is part of the subject and stays, and so do most of the faintest ones, which would become streaks.
+      around = the old background there, see blurred(); area = the only part of the photo to work on */
+  function cleanEdge(ctx, mask, shape, around, area) {
+    const { width, height } = ctx.canvas, scratch = canvasOf({ width: TILE, height: TILE });
+    const read = (picture, { x, y, w, h }) => {
+      scratch.globalCompositeOperation = 'copy';
+      scratch.drawImage(picture, -x, -y, width, height);
+      return scratch.getImageData(0, 0, w, h).data;
+    };
+    for (let y = area.y; y < area.y + area.height; y += TILE) {
+      for (let x = area.x; x < area.x + area.width; x += TILE) {
+        const tile = { x, y, w: Math.min(TILE, area.x + area.width - x), h: Math.min(TILE, area.y + area.height - y) };
+        if (!mask.canvas && !hasEdge(mask, tile, ctx.canvas)) continue;
+        const alpha = read(shape, tile), old = read(around, tile), image = ctx.getImageData(x, y, tile.w, tile.h), { data } = image;
+        for (let i = 0; i < data.length; i += 4) {
+          const a = alpha[i + 3] / 255;
+          if (a === 0 || a === 1) continue;
+          const part = Math.min(1, old[i + 3] / 64) * Math.min(1, a / 0.4);
+          for (let c = i; c < i + 3; c++) data[c] += part * ((data[c] - (1 - a) * old[c]) / a - data[c]);
+        }
+        ctx.putImageData(image, x, y);
+      }
+    }
+    OTPhotoRender.release(scratch.canvas);
   }
 
   const SHADOW = { short: 240, reach: 0.05, down: 0.025, most: 0.75 };
@@ -98,11 +159,8 @@ const peBackdrop = (() => {
     const ctx = canvasOf({ width: mask.width * scale, height: mask.height * scale }), { width, height } = ctx.canvas;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(mask, 0, 0, width, height);
-    const image = ctx.getImageData(0, 0, width, height), { data } = image;
-    for (let i = 0; i < data.length; i += 4) { data[i] = data[i + 3]; data[i + 3] = 255; }       // blur() leaves alpha alone
-    OTEnhance.blur(data, width, height, SHADOW.reach * SHADOW.short);
-    for (let i = 0; i < data.length; i += 4) { data[i + 3] = data[i]; data[i] = data[i + 1] = data[i + 2] = 0; }
-    ctx.putImageData(image, 0, 0);
+    const soft = softened(ctx.getImageData(0, 0, width, height), SHADOW.reach * SHADOW.short);
+    ctx.putImageData(new ImageData(soft, width, height), 0, 0);
     return ctx.canvas;
   }
 
@@ -124,46 +182,74 @@ const peBackdrop = (() => {
   }
 
   /**
-   * Puts the background behind the subject of the photo that fills this canvas.
-   * @param {{mask, back, shadow}} cut  mask.canvas = a mask that is being painted; shadow and blur wait then
-   * @param {object} [parts]  keeps what was made for the photo on screen, for the next call; see empty()
-   * @param {string} [key]  another one when the photo has other pixels. Without it they do not matter now
+   * Puts the background behind the subject of the photo that fills this canvas, or a part of it.
+   * @param {{mask, back, shadow}} cut  mask.canvas = a mask that is being painted; what is made from it waits then
+   * @param {object} options
+   *   parts    keeps what was made for this photo, for the next call; see empty()
+   *   key      another one when the photo has other pixels. Without it they do not matter now
+   *   area     { x, y, width, height } when only this part is new
+   *   isPreview  is drawn often, from the same photo
    */
-  function dress(ctx, { mask, back, shadow }, parts = null, key = '') {
-    const { canvas } = ctx, { width, height } = canvas, mine = parts || {};
-    const keyFor = (name, wanted) => (mine[name] && (mask.canvas || !key) && parts ? mine[name].key : wanted);
-    const shape = mask.canvas || part(mine, 'mask', mask.id, () => openMask(mask).canvas);
-    const soft = shadow > 0 && part(mine, 'shadow', keyFor('shadow', mask.id), () => shadowOf(shape));
+  function dress(ctx, { mask, back, shadow }, { parts, key = '', area = null, isPreview = false }) {
+    const { canvas } = ctx, { width, height } = canvas, isPart = !!mask.canvas || !key;
+    const own = (name, wanted, make) => part(parts, name, isPart && parts[name] ? parts[name].key : wanted, make);
+    const shape = mask.canvas || part(parts, 'mask', mask.id, () => openMask(mask).canvas);
+    const soft = shadow > 0 && own('shadow', mask.id, () => shadowOf(shape));
     const picture = back.kind === 'photo' ? back.image.canvas
-      : back.kind === 'blur' ? part(mine, 'blur', keyFor('blur', [mask.id, back.strength, key].join()), () => blurred(canvas, shape, back.strength)) : null;
+      : back.kind === 'blur' ? own('blur', [mask.id, back.strength, key].join(), () => blurred(canvas, shape, reachOf(back.strength))) : null;
+    const around = own('around', mask.id + key, () => blurred(canvas, shape, AROUND, true));
+    if (isPreview) {
+      const clean = own('clean', mask.id + key, () => {
+        const copy = canvasOf(canvas);
+        copy.drawImage(canvas, 0, 0);
+        cleanEdge(copy, mask, shape, around, { x: 0, y: 0, width, height });
+        return copy.canvas;
+      });
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(clean, 0, 0, width, height);
+    } else {
+      cleanEdge(ctx, mask, shape, around, area || { x: 0, y: 0, width, height });
+    }
     ctx.save();
+    if (area) {
+      ctx.beginPath();
+      ctx.rect(area.x, area.y, area.width, area.height);
+      ctx.clip();
+    }
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
     ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(shape, 0, 0, width, height);
+    drawOver(ctx, shape);
     ctx.globalCompositeOperation = 'destination-over';               // from here on, each goes under what is there
     if (soft) {
       ctx.globalAlpha = SHADOW.most * shadow / 100;
-      ctx.drawImage(soft, 0, SHADOW.down * Math.min(width, height), width, height);
+      drawOver(ctx, soft, undefined, SHADOW.down * Math.min(width, height));
       ctx.globalAlpha = 1;
     }
     if (picture) {
-      const { x, y, w, h } = cover(picture, canvas);
-      ctx.drawImage(picture, x, y, w, h, 0, 0, width, height);
+      drawOver(ctx, picture, cover(picture, canvas));
     } else if (back.kind !== 'none') {
       ctx.fillStyle = back.color || ctx.createLinearGradient(0, 0, 0, height);
       if (!back.color) [back.from, back.to].forEach((color, i) => ctx.fillStyle.addColorStop(i, color));
       ctx.fillRect(0, 0, width, height);
     }
     ctx.restore();
-    if (!parts) empty(mine);
+  }
+
+  /** dress() for a photo of any size, in bands, so that the page can react meanwhile.
+      -> false when it was cancelled, and the canvas is half done */
+  async function dressAll(ctx, cut, { parts = {}, key = 'once', isCancelled = () => false } = {}) {
+    const { width, height } = ctx.canvas;
+    for (const { y, rows } of OTEnhance.bandPlan(height, BAND_PIXELS / width, 0)) {
+      if (isCancelled()) return false;
+      dress(ctx, cut, { parts, key, area: { x: 0, y, width, height: rows } });
+      await OTPhotoRender.nextTask();
+    }
+    return true;
   }
 
   const api = Object.freeze({
-    maskFrom, movedMask, openMask, cover, reachOf, dress, empty,
+    maskFrom, movedMask, openMask, cover, reachOf, dress, dressAll, empty,
     readMask,
-    /** Does more than the edge change with the mask? */
-    followsMask: ({ back, shadow }) => back.kind === 'blur' || shadow > 0,
     /** What peState.fingerprint() needs of it. */
     printOf: cut => cut && [cut.mask.id, cut.shadow, { ...cut.back, image: cut.back.image && cut.back.image.id }],
     /** A picture for the background from the file of a photo -> { id, canvas, bytes } */
@@ -173,11 +259,16 @@ const peBackdrop = (() => {
       OTPhotoRender.release(bitmap);
       return { id: ++lastId, canvas: ctx.canvas, bytes: ctx.canvas.width * ctx.canvas.height * 4 };
     },
-    /** Draws everything that lies on a photo's own pixels, as it is now: paint(context), or null for nothing. */
+    /** Draws everything that lies on a photo's own pixels, as it is now: async paint(context), or null for nothing. */
     painterOf({ cut, overlays, size }) {
       const list = [...overlays];
-      return cut || list.length ? ctx => {
-        if (cut) dress(ctx, cut);
+      return cut || list.length ? async ctx => {
+        const parts = {};
+        try {
+          if (cut) await dressAll(ctx, cut, { parts });
+        } finally {
+          empty(parts);
+        }
         peOverlays.drawAll(ctx, list, size);
       } : null;
     },

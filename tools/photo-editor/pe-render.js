@@ -83,11 +83,8 @@ const peRender = (() => {
     }
   }
 
-  /** Puts the background behind the subject, on a canvas with all of the photo. again: only parts of it changed */
-  function dress(ctx, again = false) {
-    const { photo } = peState, cut = draftCut || photo.cut;
-    if (cut) peBackdrop.dress(ctx, cut, behind, again ? '' : photo.id + peState.fingerprint({ ...photo, overlays: [], cut: null }));
-  }
+  /** Changes with everything that the background of the photo is made from, other than photo.cut. */
+  const lookKey = photo => photo.id + peState.fingerprint({ ...photo, overlays: [], cut: null });
 
   function settings() {
     if (peState.photo.auto.on) measure();
@@ -134,8 +131,9 @@ const peRender = (() => {
     if (preview.width !== width || preview.height !== height) Object.assign(preview, { width, height });
     previewCtx.clearRect(0, 0, width, height);
     previewCtx.drawImage((comparing ? small : toned).canvas, 0, 0);
-    if (!comparing) dress(previewCtx);
-    const { overlays } = peState.photo, known = draft && overlays.some(o => o.id === draft.id);
+    const { photo } = peState, { overlays } = photo, cut = draftCut || photo.cut;
+    if (cut && !comparing) peBackdrop.dress(previewCtx, cut, { parts: behind, key: lookKey(photo), isPreview: true });
+    const known = draft && overlays.some(o => o.id === draft.id);
     drawAll(previewCtx, known ? overlays.map(o => (o.id === draft.id ? draft : o)) : draft ? [...overlays, draft] : overlays, main);
   }
 
@@ -173,13 +171,14 @@ const peRender = (() => {
   /* ── full size ── */
 
   async function renderFull(mine) {
-    const { width, height } = main, wanted = settings();
+    const { width, height } = main, { photo } = peState, wanted = settings(), isCancelled = () => mine !== version;
     const complete = await OTEnhance.renderBands(base.canvas, mainCtx, width, height, wanted, {
-      bandRows: rowsPerBand(width, wanted), onYield: nextTask, isCancelled: () => mine !== version,
+      bandRows: rowsPerBand(width, wanted), onYield: nextTask, isCancelled,
     });
-    if (!complete || mine !== version) return;
-    dress(mainCtx);
-    drawAll(mainCtx, peState.photo.overlays);
+    if (!complete || isCancelled()) return;
+    if (photo.cut && !await peBackdrop.dressAll(mainCtx, photo.cut, { parts: behind, key: lookKey(photo), isCancelled })) return;
+    if (isCancelled()) return;
+    drawAll(mainCtx, photo.overlays);
     done = mine;
     paint();
   }
@@ -357,13 +356,18 @@ const peRender = (() => {
       base.clearRect(0, 0, main.width, main.height);
       base.drawImage(main, 0, 0);
       markEdited();
-      dress(mainCtx);
-      drawAll(mainCtx, photo.overlays);
+      if (!photo.cut) drawAll(mainCtx, photo.overlays);
     }
     // Even when it changes nothing now, Auto Enhance would judge the edited photo anew.
     peState.resetSettings(photo);
-    done = ++version;
-    paint();
+    version++;
+    if (needed && photo.cut) {
+      paint();
+      await finish();                                // the background is made anew
+    } else {
+      done = version;
+      paint();
+    }
     if (needed) peState.changed();
     return needed;
   }
@@ -385,8 +389,9 @@ const peRender = (() => {
     mainCtx.clip();
     mainCtx.clearRect(x, y, width, height);
     mainCtx.drawImage(base.canvas, x, y, width, height, x, y, width, height);
-    dress(mainCtx, true);
-    drawAll(mainCtx, peState.photo.overlays);
+    const { photo } = peState, cut = draftCut || photo.cut;
+    if (cut) peBackdrop.dress(mainCtx, cut, { parts: behind, area: { x, y, width, height } });
+    drawAll(mainCtx, photo.overlays);
     mainCtx.restore();
   }
 
@@ -395,7 +400,7 @@ const peRender = (() => {
   function endEdit() {
     const { overlays, cut } = peState.photo;
     peState.changed();
-    if (cut) update();                               // a blurred background has changed as well
+    if (cut) update();                               // what was made from the old pixels has changed as well
     if (cut || !overlays.length || done !== version) return;
     mainCtx.clearRect(0, 0, main.width, main.height);
     mainCtx.drawImage(base.canvas, 0, 0);
@@ -431,7 +436,7 @@ const peRender = (() => {
     const way = peGeometry.relative(matrix, main, ctx.canvas);
     photo.frame = peGeometry.compose(way, frame || peGeometry.SAME);
     if (!move) photo.hasTransparency = peState.isTransparent(photo);
-    photo.cut = move && photo.cut && { ...photo.cut, mask: peBackdrop.movedMask(photo.cut.mask, way, ctx.canvas) };
+    photo.cut = move && photo.cut ? { ...photo.cut, mask: peBackdrop.movedMask(photo.cut.mask, way, ctx.canvas) } : null;
     photo.overlays = move ? photo.overlays.map(move).filter(Boolean) : [];
     markEdited();
     photo.stats = stats;                             // or Auto Enhance would change the colors of a cropped photo
@@ -478,12 +483,11 @@ const peRender = (() => {
     if (width > 0 && height > 0) redraw({ x, y, width, height });
   }
 
-  /** Gives the photo another cut, or none. After showCut() with the same mask. */
+  /** Gives the photo another cut, or none. */
   function setCut(next) {
-    const isShown = !!draftCut && isExact && !!next && next !== peState.photo.cut && !peBackdrop.followsMask(next);
     draftCut = null;
     peState.photo.cut = next;
-    if (!isShown) update();
+    update();                                        // also after showCut(), which leaves out what lies around the edge
     peState.changed();
   }
 

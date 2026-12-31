@@ -187,7 +187,7 @@
         if (!done) throw new DOMException('Cancelled', 'AbortError');
         release(bitmap);
         bitmap = null;
-        if (options.paint) options.paint(ctx);
+        if (options.paint) await options.paint(ctx);
         return await toFile(ctx, type, quality);
       } finally {
         release(bitmap, ctx && ctx.canvas);

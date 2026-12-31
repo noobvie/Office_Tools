@@ -106,6 +106,8 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
     (panels). Each has an `id` that stays; change the list with `peRender.setOverlays()`, and show a movement with `showDraft()`.
   - Whole photo: `pe-reframe` (crop, turn, mirror, resize; texts and shapes go along through `peOverlays.mapped`) ← `pe-crop`
     (panel; an open crop is applied by `peCrop.finish()` before anything else happens). `pe-handles` draws both frames.
+  - Background: `photo.cut` = `{ mask, back, shadow }` is data like the texts; the pixels stay whole. `pe-backdrop` draws it (on screen and
+    for files), `pe-background` is the panel, `pe-brush` the gestures of all brushes. Everything that draws a photo has to know `cut`.
   - On screen: `pe-view` (zoom, pan, fingers; the stage really gets larger, so measure `#peStage`) and `pe-compare` (before/after line).
     "Before" is the opened file laid by `photo.frame`, so whatever moves pixels has to go through `peRender.reframe()` with a matrix.
   - Tests: `backend/test/photo-*.test.js` (no pixels: check drawing and encoding in a real browser).
