@@ -11,7 +11,8 @@ const T = require('../../tools/photo-editor/pe-tiles.js');
 
 const NEUTRAL = { brightness: 100, contrast: 100, saturate: 100, hue: 0, temp: 0, blur: 0, sharpen: 0 };
 const file = { blob: { size: 1000 } };
-const label = { type: 'text', text: 'Hi' }, box = { type: 'shape', shape: 'rect' };
+const label = { id: 1, type: 'text', text: 'Hi', x: 5, y: 5, size: 9, angle: 0, color: 'red' };
+const box = { id: 2, type: 'shape', shape: 'rect', x1: 0, y1: 0, x2: 9, y2: 9, angle: 0, fill: 'red' };
 
 /** A state as pe-undo.js makes it. */
 function state({ adj, auto = { on: false, strength: 100 }, look = null, overlays = [], edits = 0, edited = null, prepared = file, ...step } = {}) {
@@ -39,7 +40,21 @@ describe('what a step is', () => {
     assert.equal(name({}, { overlays: [label] }).label, 'Add text');
     assert.equal(name({ overlays: [label] }, { overlays: [label, box] }).label, 'Add shape');
     assert.equal(name({ overlays: [label, box] }, { overlays: [box] }).label, 'Remove text');
-    assert.equal(name({ overlays: [box] }, { overlays: [{ ...box }] }).label, 'Change shape');
+    assert.equal(name({ overlays: [label, box] }, { overlays: [box, label] }).label, 'Change order');
+    assert.equal(name({ overlays: [label, box] }, { overlays: [{ ...label, x: 9 }, { ...box, x1: 1 }] }).label, 'Edit');
+  });
+  test('what was done to one of them, which can go on', () => {
+    const step = (o, changes) => name({ overlays: [box, label] }, { overlays: [box, label].map(p => (p === o ? { ...o, ...changes } : p)) });
+    assert.equal(step(label, { x: 9, y: 7 }).label, 'Move text');
+    assert.equal(step(label, { x: 9, size: 12 }).label, 'Resize text');
+    assert.equal(step(label, { text: 'Hi you', x: 6 }).label, 'Edit text');
+    assert.equal(step(label, { angle: 9, x: 6 }).label, 'Turn text');
+    assert.equal(step(label, { color: 'blue' }).label, 'Change text');
+    assert.equal(step(box, { x1: 3, x2: 12 }).label, 'Move shape');
+    assert.equal(step(box, { x2: 12 }).label, 'Resize shape');
+    assert.equal(step(box, { fill: 'blue' }).label, 'Change shape');
+    assert.notEqual(step(label, { x: 9 }).kind, step({ ...label, id: 3 }, {}).kind);
+    assert.ok(step(label, { x: 9 }).kind);
   });
   test('several things at once have no name of their own', () => {
     assert.deepEqual(name({}, { adj: { temp: 5 }, overlays: [label] }), { kind: '', label: 'Edit' });
@@ -59,12 +74,12 @@ describe('steps', () => {
   });
   test('two movements are two steps, quick arrow keys are one', () => {
     slide(110, { gesture: 1, time: 0 });
-    slide(120, { gesture: 2, time: 5000 });
+    slide(120, { gesture: 2, time: 200 });
     assert.equal(history.at, 2);
-    slide(121, { time: 5100 });
-    slide(122, { time: 5200 });
+    slide(121, { time: 300 });
+    slide(122, { time: 400 });
     assert.equal(history.at, 2);
-    slide(123, { time: 5200 + H.MERGE_MS });
+    slide(123, { time: 400 + H.MERGE_MS });
     assert.equal(history.at, 3);
   });
   test('keys long after a movement do not go on with it', () => {

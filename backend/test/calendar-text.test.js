@@ -80,7 +80,7 @@ test('the facts in the guide hold for every year of the table', () => {
 
 test('the copied text', () => {
   assert.match(T.copyText(day(2027, 2, 6)),
-    /^Saturday, February 6, 2027\nChinese: Day 1 of Month 1, Year of the Goat \(丁未年正月初一\)\nIslamic: 28 Sha.ban 1448 AH$/);
+    /^Saturday, February 6, 2027\nChinese: Day 1 of Month 1, Year of the Goat \(丁未年正月初一\)\nIslamic: 29 Sha.ban 1448 AH$/);
   assert.match(T.copyText(day(2150, 6, 1)), /, estimated\n/);
 });
 
@@ -107,4 +107,23 @@ test('a lunar date that had to be changed is explained', () => {
   assert.equal(note({ year: 2025, month: 6, leap: true, day: 1 }), '');
   assert.equal(note({ year: 2026, month: 6, leap: true, day: 1 }), 'Lunar year 2026 has no extra month 6, so the normal month 6 is used.');
   assert.equal(note({ year: 2026, month: 12, leap: false, day: 30 }), 'Month 12 has only 29 days in lunar year 2026, so day 29 is used.');
+});
+
+test('the two Islamic calendars differ, and Umm al-Qura says where it is an estimate', () => {
+  assert.deepEqual([T.islamic(day(2027, 3, 9)).date, T.islamic(day(2027, 3, 9)).name], ['1', 'Shawwal']);
+  assert.deepEqual([T.islamic(day(2027, 3, 9), 'civil').date, T.islamic(day(2027, 3, 9), 'civil').name], ['30', 'Ramadan']);
+  assert.equal(T.islamic(day(2027, 3, 9)).official, true);
+  assert.equal(T.islamic(day(1937, 3, 13)).official, false);
+  assert.equal(T.islamic(day(1937, 3, 14)).official, true);
+  assert.equal(T.islamic(day(2077, 11, 17)).official, false);
+  assert.equal(T.islamic(day(2077, 11, 17), 'civil').official, true);
+});
+
+test('the copied text names a festival', () => {
+  assert.match(T.copyText(day(2026, 9, 25), 'umalqura', [{ name: 'Mid-Autumn Festival' }]), /\nFestival: Mid-Autumn Festival$/);
+  assert.doesNotMatch(T.copyText(day(2026, 9, 26), 'umalqura', []), /Festival/);
+});
+
+test('days left', () => {
+  assert.deepEqual([0, 1, 2, 36].map(T.daysLeft), ['today', 'tomorrow', 'in 2 days', 'in 36 days']);
 });

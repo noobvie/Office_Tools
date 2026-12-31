@@ -31,7 +31,7 @@ const peRender = (() => {
   let tonedFor = '';                                 // the settings that `toned` was rendered with
   let version = 0, done = 0;
   let timer = 0, running = null;                     // running: { version, promise } of the last full render
-  let draft = null;                                  // a shape while it is being drawn
+  let draft = null;                                  // a text or shape while it is drawn, moved or turned
   let comparing = false, resting = false;
   let kept = null;                                   // the parts of base that a brush changed, see pe-tiles.js
 
@@ -126,7 +126,8 @@ const peRender = (() => {
     if (preview.width !== width || preview.height !== height) Object.assign(preview, { width, height });
     previewCtx.clearRect(0, 0, width, height);
     previewCtx.drawImage((comparing ? small : toned).canvas, 0, 0);
-    drawAll(previewCtx, [...peState.photo.overlays, ...(draft ? [draft] : [])], main);
+    const { overlays } = peState.photo, known = draft && overlays.some(o => o.id === draft.id);
+    drawAll(previewCtx, known ? overlays.map(o => (o.id === draft.id ? draft : o)) : draft ? [...overlays, draft] : overlays, main);
   }
 
   const needsPreview = () => !!base && (comparing || resting || !!draft || done !== version);
@@ -439,29 +440,38 @@ const peRender = (() => {
 
   /* ── texts and shapes on the photo ── */
 
+  /** Shows a text or shape that is not part of the photo yet, or another state of one that is; null ends it. */
   function showDraft(overlay) {
     draft = overlay;
     paint();
   }
 
-  function addOverlay(overlay) {
+  /** Gives the photo other texts and shapes. */
+  function setOverlays(overlays) {
+    const { photo } = peState, before = photo.overlays;
+    const onTop = overlays.length === before.length + 1 && before.every((o, i) => o === overlays[i]);
     draft = null;
-    peState.photo.overlays.push(overlay);
-    if (done === version) draw(mainCtx, overlay);        // on top of all others: nothing else to render
-    paint();
-    peState.changed();
-  }
-
-  function removeLastOverlay(type) {
-    const { overlays } = peState.photo;
-    const last = overlays.findLastIndex(o => o.type === type);
-    if (last < 0) return;
-    overlays.splice(last, 1);
-    update();
+    photo.overlays = overlays;
+    if (onTop && done === version) {
+      draw(mainCtx, overlays.at(-1));                // on top of all others: nothing else to render
+      paint();
+    } else {
+      update();
+    }
     peState.changed();
   }
 
   /* ── reading ── */
+
+  /** The point of the photo under the pointer. */
+  function pointAt({ clientX, clientY }) {
+    const box = stage.getBoundingClientRect();
+    return { x: (clientX - box.left) * main.width / box.width, y: (clientY - box.top) * main.height / box.height };
+  }
+
+  /** Sizes of texts, lines and brushes are chosen in percent of the photo's shorter side: 36 pixels are a
+      headline on a small picture and a speck on one from a camera. */
+  const toPixels = percent => Math.round(Math.min(main.width, main.height) * percent / 100);
 
   /** The visible colour of one pixel -> [r, g, b] */
   async function colourAt({ x, y }) {
@@ -480,7 +490,7 @@ const peRender = (() => {
   return {
     get size() { return { width: main.width, height: main.height }; },
     open, store, clear, reset, reread, restore, keepTiles, dropTiles() { kept = null; }, applySettings, edit, endEdit, editPixels, cutOut, replace, resize,
-    update, finishSoon, measure, sample, copy, showDraft, addOverlay, removeLastOverlay, colourAt, toFile,
+    update, finishSoon, measure, sample, copy, showDraft, setOverlays, colourAt, pointAt, toPixels, toFile,
     /** Shows the photo without its adjustments while `on`. */
     compare(on) { comparing = on; paint(); },
     /** Keeps main off the screen while `on`: without a GPU, each frame that redraws it slows all other work. */

@@ -28,11 +28,30 @@ const peHistory = (() => {
     blur: 'Blur', sharpen: 'Sharpen',
   };
 
+  const PLACES = ['x', 'y', 'x1', 'y1', 'x2', 'y2'];
+
+  /** What was done to one text or shape. */
+  function describeChange(before, after) {
+    const keys = Object.keys(after).filter(key => before[key] !== after[key]);
+    if (keys.includes('text')) return 'Edit';
+    if (keys.includes('angle')) return 'Turn';
+    if (keys.includes('size')) return 'Resize';
+    if (!keys.every(key => PLACES.includes(key))) return 'Change';
+    const way = (from, to) => after[to] - before[to] - (after[from] - before[from]);
+    return 'x' in after || Math.abs(way('x1', 'x2')) + Math.abs(way('y1', 'y2')) < 0.5 ? 'Move' : 'Resize';
+  }
+
   function describeOverlays(before, after) {
-    const [more, less] = after.length > before.length ? [after, before] : [before, after];
-    const odd = more.find(o => !less.includes(o));
-    const what = odd && odd.type === 'text' ? 'text' : 'shape';
-    return (after.length > before.length ? 'Add ' : after.length < before.length ? 'Remove ' : 'Change ') + what;
+    const missing = (list, other) => list.filter(o => !other.some(p => p.id === o.id));
+    const added = missing(after, before), gone = missing(before, after), what = o => (o.type === 'text' ? 'text' : 'shape');
+    if (added.length + gone.length > 1) return { kind: '', label: 'Edit' };
+    if (added.length) return { kind: '', label: 'Add ' + what(added[0]) };
+    if (gone.length) return { kind: '', label: 'Remove ' + what(gone[0]) };
+    const changed = after.filter(o => !before.includes(o));
+    if (!changed.length) return { kind: '', label: 'Change order' };
+    if (changed.length > 1) return { kind: '', label: 'Edit' };
+    const [o] = changed, label = `${describeChange(before.find(p => p.id === o.id), o)} ${what(o)}`;
+    return { kind: label + o.id, label };
   }
 
   /** What differs between two states, other than pixels -> { kind, label }. Only a step with a kind can go
@@ -46,14 +65,15 @@ const peHistory = (() => {
     if (auto) return { kind: 'auto', label: 'Auto Enhance' };
     // Trying one look after the other is a step each time.
     if (look) return a.look && b.look && a.look.id === b.look.id ? { kind: 'look', label: 'Look strength' } : { kind: '', label: 'Look' };
-    if (overlays) return { kind: '', label: describeOverlays(a.overlays, b.overlays) };
+    if (overlays) return describeOverlays(a.overlays, b.overlays);
     return sliders.length === 1 ? { kind: sliders[0], label: SLIDERS[sliders[0]] } : { kind: '', label: 'Sliders' };
   }
 
   /* ── adding and leaving out ── */
 
+  // Two presses of the pointer are two steps, however quick. Keys go on for as long as they follow each other.
   const goesOn = (last, next) => !!next.kind && last.kind === next.kind &&
-    ((next.gesture > 0 && last.gesture === next.gesture) || next.time - last.time < MERGE_MS);
+    (next.gesture && last.gesture ? next.gesture === last.gesture : next.time - last.time < MERGE_MS);
 
   /** Adds the state after a step; what could be redone is gone. -> false when it only went on with the last step */
   function add(history, state) {

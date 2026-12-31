@@ -124,3 +124,9 @@ test('closest keeps a date that exists and repairs one that does not', () => {
   assert.equal(near(2026, 12, false, 30), '2026-12-29');
   assert.equal(near(2027, 1, false, 30), '2027-1-30');
 });
+
+test('Qingming is a day in April taken from the table', () => {
+  assert.deepEqual([2025, 2026, 2027, 2028, 2029, 2030, 1902].map(L.qingming), [4, 5, 5, 4, 4, 5, 6]);
+  assert.equal(L.qingming(1900), null);
+  assert.equal(L.qingming(2101), null);
+});

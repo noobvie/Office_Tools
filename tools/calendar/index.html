@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <title>World Calendar: Chinese Lunar &amp; Islamic Dates — Office Tools</title>
-  <meta name="description" content="Free calendar that shows the Chinese lunar date and the Islamic Hijri date under every day of the Western calendar, in plain English. Converts Chinese dates both ways. Official dates for 1901 to 2100.">
-  <meta name="keywords" content="world calendar, chinese lunar calendar, chinese calendar in english, islamic hijri calendar, gregorian calendar, lunar date today, lunar to gregorian converter, chinese lunar birthday, lunar calendar 2027, chinese new year 2027 date, 農曆, 农历">
+  <meta name="description" content="Free calendar with the Chinese lunar and Islamic Hijri date under every Western date, in plain English. Upcoming festivals, a two-way converter, and official Chinese dates for 1901 to 2100.">
+  <meta name="keywords" content="world calendar, chinese lunar calendar, chinese calendar in english, islamic hijri calendar, gregorian calendar, lunar date today, lunar to gregorian converter, chinese lunar birthday, chinese festivals 2027, mid-autumn festival date, ramadan 2027, eid 2027, lunar calendar 2027, chinese new year 2027 date, 農曆, 农历">
   <meta name="robots" content="index, follow">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Office Tools">
@@ -17,7 +17,7 @@
   <meta name="twitter:title" content="World Calendar: Chinese Lunar &amp; Islamic Dates">
   <meta name="twitter:description" content="See the Chinese lunar and Islamic Hijri date under every day of the Western calendar, in plain English. Free, no login.">
   <link rel="canonical" href="https://tools.grin.money/tools/calendar/">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"World Calendar","description":"Free calendar that shows the Chinese lunar date and the Islamic Hijri date under every day of the Western calendar, in plain English. Converts Chinese dates both ways. Official dates for 1901 to 2100.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/calendar/"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"World Calendar","description":"Free calendar with the Chinese lunar and Islamic Hijri date under every Western date, in plain English. Upcoming festivals, a two-way converter, and official Chinese dates for 1901 to 2100.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/calendar/"}</script>
   <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
   <link rel="stylesheet" href="../../css/style.css">
   <style>
@@ -109,7 +109,8 @@
     .cal-is { color: var(--cal-is); }
     .cal-name { font-size: .75rem; line-height: 1.25; font-weight: 700; overflow-wrap: break-word; max-width: 100%; }
     .cal-event { text-decoration: underline; text-underline-offset: 2px; }
-    .cal-narrow { display: none; }
+    .cal-narrow, .cal-marks, .cal-legend .cal-legend-mark { display: none; }
+    .cal-marks span, .cal-diamond { display: inline-block; width: .5rem; height: .5rem; transform: rotate(45deg); background: currentColor; }
 
     /* ── Legend: the selected day, explained ── */
     .cal-legend { display: flex; gap: 1rem; align-items: flex-start; margin-top: .85rem; font-size: .85rem; }
@@ -132,6 +133,25 @@
     .cal-detail p { margin: 0; }
     .cal-detail-main { font-size: 1.1rem; font-weight: 700; color: var(--text); line-height: 1.4; }
     .cal-detail .cal-detail-sub { font-size: .87rem; color: var(--cal-muted); margin-top: .3rem; line-height: 1.5; }
+
+    /* ── Upcoming festivals ── */
+    .cal-upcoming h2 { font-size: 1.1rem; font-weight: 700; margin: 0 0 1rem; color: var(--text); }
+    .cal-upcoming, .cal-nav { scroll-margin-top: 5rem; }
+    .cal-upcoming ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .6rem 1rem; }
+    .cal-coming {
+      width: 100%; height: 100%; padding: .6rem .85rem; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+      display: grid; grid-template-columns: 1fr auto; gap: .1rem .75rem; align-content: start;
+      background: transparent; border: 1px solid var(--cal-lines); border-left: 4px solid var(--cal-zh); border-radius: var(--radius);
+    }
+    .cal-coming.islamic { border-left-color: var(--cal-is); }
+    .cal-coming:hover { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+    .cal-coming:focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; }
+    .cal-coming-name { font-size: .93rem; font-weight: 700; }
+    .cal-coming-days { font-size: .87rem; font-weight: 600; color: var(--cal-zh); white-space: nowrap; }
+    .cal-coming.islamic .cal-coming-days { color: var(--cal-is); }
+    .cal-coming-date { font-size: .84rem; color: var(--cal-muted); grid-column: 1 / -1; }
+    .cal-upcoming .btn { margin-top: .9rem; padding: .4rem .9rem; font-size: .85rem; }
+    .cal-upcoming p { margin: .8rem 0 0; font-size: .84rem; line-height: 1.5; color: var(--cal-muted); }
 
     /* ── Converter ── */
     .tool-header a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
@@ -160,7 +180,8 @@
 
     /* ── Phones: everything stays visible, long names use their short form ── */
     @media (max-width: 640px) {
-      .cal-detail-grid, .cal-guide-grid, .cal-convert-grid { grid-template-columns: 1fr; }
+      .cal-detail-grid, .cal-guide-grid, .cal-convert-grid, .cal-upcoming ol { grid-template-columns: 1fr; }
+      .cal-choice { flex-wrap: wrap; }
       .cal-segments span { padding: .5rem .75rem; }
       .cal-nav { gap: .4rem .25rem; flex-wrap: wrap; }
       #monthSelect, #yearInput { font-size: 1rem; padding: .5rem .2rem .5rem .35rem; }
@@ -176,6 +197,8 @@
       .cal-name { font-size: .69rem; }
       .cal-wide { display: none; }
       .cal-narrow { display: inline; }
+      .cal-marks { display: flex; flex-direction: column; gap: .35rem; position: absolute; top: .4rem; right: .35rem; }
+      .cal-legend .cal-legend-mark { display: list-item; }
       .cal-legend-day { width: 3.6rem; }
     }
   </style>
@@ -194,7 +217,7 @@
 
   <div class="tool-header">
     <h1>🗓️ World Calendar</h1>
-    <p>See the <strong>Chinese lunar</strong> and <strong>Islamic Hijri</strong> date under every day of the Western calendar. Select a day to see it in full, or <a href="#convertCard">convert a date</a>.</p>
+    <p>See the <strong>Chinese lunar</strong> and <strong>Islamic Hijri</strong> date under every day of the Western calendar. Select a day to see it in full, look at the <a href="#upcomingCard">upcoming festivals</a>, or <a href="#convertCard">convert a date</a>.</p>
   </div>
 
   <div class="cal-app" id="calApp" data-with="chinese">
@@ -213,6 +236,13 @@
         <div class="cal-segments">
           <label><input type="radio" name="week" value="0" checked><span>Sun</span></label>
           <label><input type="radio" name="week" value="1"><span>Mon</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="cal-choice" role="radiogroup" aria-labelledby="islamLabel" id="islamOption" hidden>
+        <span class="cal-choice-label" id="islamLabel">Islamic calendar</span>
+        <div class="cal-segments">
+          <label><input type="radio" name="islam" value="umalqura" checked><span>Umm al-Qura</span></label>
+          <label><input type="radio" name="islam" value="civil"><span>Civil</span></label>
         </div>
       </fieldset>
       <label class="cal-check" id="zhOption"><input type="checkbox" id="zhCheck"> Show Chinese characters</label>
@@ -239,6 +269,13 @@
         <button type="button" class="btn btn-secondary" id="copyBtn">Copy</button>
       </div>
       <div class="cal-detail-grid" id="dateInfoGrid"></div>
+    </div>
+
+    <div class="card mt-2 cal-upcoming" id="upcomingCard">
+      <h2>Upcoming festivals</h2>
+      <ol id="upcomingList"></ol>
+      <button type="button" class="btn btn-secondary" id="upcomingMore" aria-controls="upcomingList"></button>
+      <p id="upcomingNote">Islamic dates are calculated. Local moon sighting can differ by a day or two. The Islamic day begins at sunset on the evening before.</p>
     </div>
 
     <div class="card mt-2 cal-convert" id="convertCard">
@@ -293,15 +330,15 @@
       </div>
       <div>
         <h3>How exact are the Islamic dates?</h3>
-        <p>They are calculated. Where the new moon is watched for, a month can start a day or two earlier or later. The Islamic day begins at sunset on the evening before.</p>
+        <p>They are calculated. "Umm al-Qura" is the official calendar of Saudi Arabia, "Civil" is a simple fixed rule. Where the new moon is watched for, a month can start a day or two earlier or later. The Islamic day begins at sunset on the evening before.</p>
       </div>
     </div>
   </section>
 
 <section class="tool-about">
   <h2>About World Calendar</h2>
-  <p>This <strong>World Calendar</strong> puts the <strong>Chinese lunar calendar</strong> (農曆) and the <strong>Islamic Hijri calendar</strong> next to the <strong>Western (Gregorian) calendar</strong>, and converts Chinese dates to Western dates and back. Use it to find the date of Chinese New Year, to see which lunar day a family event falls on, or to plan with colleagues who follow another calendar.</p>
-  <p>Chinese dates from 1901 to 2100 follow the tables of the <strong>Hong Kong Observatory</strong>. Dates outside those years are estimates and marked as such. Islamic dates use the civil (tabular) calendar. Everything is worked out in your browser, and the dates you look at are not sent anywhere.</p>
+  <p>This <strong>World Calendar</strong> puts the <strong>Chinese lunar calendar</strong> (農曆) and the <strong>Islamic Hijri calendar</strong> next to the <strong>Western (Gregorian) calendar</strong>, lists the main festivals, and converts Chinese dates to Western dates and back. Use it to find the date of Chinese New Year, to see which lunar day a family event falls on, or to plan with colleagues who follow another calendar.</p>
+  <p>Chinese dates from 1901 to 2100 follow the tables of the <strong>Hong Kong Observatory</strong>. Dates outside those years are estimates and marked as such. Islamic dates follow the <strong>Umm al-Qura</strong> calendar of Saudi Arabia or, if you choose it, the civil (tabular) calendar. Everything is worked out in your browser, and the dates you look at are not sent anywhere.</p>
 </section>
 
 <div class="page-tags">
@@ -314,8 +351,9 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="cal-lunar.js?v=20270102"></script>
-<script src="cal-text.js?v=20270102"></script>
-<script src="calendar.js?v=20270102"></script>
+<script src="cal-lunar.js?v=20270103"></script>
+<script src="cal-text.js?v=20270103"></script>
+<script src="cal-events.js?v=20270103"></script>
+<script src="calendar.js?v=20270103"></script>
 </body>
 </html>

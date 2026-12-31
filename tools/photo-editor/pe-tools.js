@@ -1,5 +1,5 @@
-/* The tool panels that work on the photo: resize, text, shapes, brushes, replace colour and remove
-   background. Global peTools. */
+/* The tool panels that change the photo's pixels: resize, brushes, replace colour and remove background.
+   Global peTools. */
 const peTools = (() => {
   'use strict';
 
@@ -29,18 +29,8 @@ const peTools = (() => {
 
   /** The pixel of the photo under the pointer. */
   function photoPoint(e) {
-    const box = stage.getBoundingClientRect(), { width, height } = peRender.size;
-    return {
-      x: Math.round((e.clientX - box.left) * width / box.width),
-      y: Math.round((e.clientY - box.top) * height / box.height),
-    };
-  }
-
-  /* Sizes of texts, lines and brushes are chosen in percent of the photo's shorter side: 36 pixels are a
-     headline on a small picture and a speck on one from a camera. */
-  function pixels(id) {
-    const { width, height } = peRender.size;
-    return Math.round(Math.min(width, height) * number(id) / 100);
+    const { x, y } = peRender.pointAt(e);
+    return { x: Math.round(x), y: Math.round(y) };
   }
 
   /* ── resize ── */
@@ -86,40 +76,10 @@ const peTools = (() => {
     else report('resizeStatus', 'Enter valid width and height.', 'err');
   });
 
-  /* ── text ── */
-
-  function placeText(position) {
-    const text = $('textInput').value.trim();
-    if (!text) {
-      $('textInput').focus();
-      peState.notice.say('Type your text first.');
-      return;
-    }
-    peRender.addOverlay({
-      type: 'text', text, ...position,
-      font: $('textFont').value, size: Math.max(1, pixels('textSize')), color: $('textColor').value,
-      bold: $('textBold').checked, italic: $('textItalic').checked, opacity: number('textOpacity') / 100,
-    });
-  }
-
-  /** Without a pointer, or without a place in mind. A third of the letters' size lies below the middle. */
-  function placeTextInMiddle() {
-    const { width, height } = peRender.size;
-    placeText({ x: width / 2, y: Math.round(height / 2 + pixels('textSize') / 3), centred: true });
-  }
-  $('placeTextBtn').addEventListener('click', placeTextInMiddle);
-  $('textInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) placeTextInMiddle(); });
-
-  /* ── shapes and brushes ── */
+  /* ── brushes ── */
 
   const BRUSHES = ['erase', 'blur-brush', 'sharpen-brush'];
   const isBrush = () => BRUSHES.includes($('shapeMode').value);
-
-  const shapeBetween = (from, to) => ({
-    type: 'shape', shape: $('shapeMode').value, x1: from.x, y1: from.y, x2: to.x, y2: to.y,
-    fill: $('shapeFill').value, fillOpacity: number('shapeFillOpacity') / 100,
-    stroke: $('shapeStroke').value, strokeW: pixels('shapeStrokeW'),
-  });
 
   /** The part of the photo between two corners, `inset` pixels away from its borders; null if none. */
   function area(left, top, right, bottom, inset = 0) {
@@ -174,8 +134,8 @@ const peTools = (() => {
     else filterAround(to, r, 1, (rgba, w, h) => OTEnhance.sharpenManual(rgba, w, h, SHARPEN_AMOUNT));
   }
 
-  /* A movement on the photo from pressing to releasing. Points of a brush wait in `points` until the
-     adjustments are applied, which takes a moment on a large photo. */
+  /* A stroke from pressing to releasing. Its points wait in `points` until the adjustments are applied, which
+     takes a moment on a large photo. */
   let gesture = null;
 
   function paintPoints(g) {
@@ -204,58 +164,36 @@ const peTools = (() => {
   });
 
   stage.addEventListener('pointerdown', e => {
-    if (panel !== 'shapes' || e.button !== 0 || !e.isPrimary) return;
+    if (panel !== 'shapes' || !isBrush() || e.button !== 0 || !e.isPrimary) return;
     stage.setPointerCapture(e.pointerId);             // the movement may leave the photo
-    const point = photoPoint(e);
-    gesture = { photo: peState.photo, start: point, brush: isBrush(), mode: $('shapeMode').value };
-    if (!gesture.brush) return;
-    Object.assign(gesture, { radius: Math.max(1, pixels('brushSize') / 2), points: [point], last: null, ready: false, ended: false });
+    gesture = {
+      photo: peState.photo, mode: $('shapeMode').value, radius: Math.max(1, peRender.toPixels(number('brushSize')) / 2),
+      points: [photoPoint(e)], last: null, ready: false, ended: false,
+    };
     startBrush(gesture);
   });
 
   stage.addEventListener('pointermove', e => {
     if (!gesture || gesture.photo !== peState.photo || !e.isPrimary) return;
-    if (gesture.brush) {
-      gesture.points.push(photoPoint(e));
-      paintPoints(gesture);
-    } else {
-      peRender.showDraft(shapeBetween(gesture.start, photoPoint(e)));
-    }
+    gesture.points.push(photoPoint(e));
+    paintPoints(gesture);
   });
 
-  function endGesture(finish) {
+  function endGesture() {
     const g = gesture;
     gesture = null;
     if (!g) return;
     if (g.photo !== peState.photo) {                 // the keyboard can change the photo meanwhile
-      if (g.brush) peUndo.endStroke();
+      peUndo.endStroke();
       return;
     }
-    if (g.brush) {
-      g.ended = true;
-      paintPoints(g);
-    } else {
-      finish(g);
-    }
+    g.ended = true;
+    paintPoints(g);
   }
 
-  stage.addEventListener('pointerup', e => {
-    if (e.isPrimary) endGesture(({ start }) => peRender.addOverlay(shapeBetween(start, photoPoint(e))));
-  });
+  stage.addEventListener('pointerup', e => { if (e.isPrimary) endGesture(); });
   // The browser took the movement over, for example for a system gesture.
-  stage.addEventListener('pointercancel', () => endGesture(() => peRender.showDraft(null)));
-
-  $('shapeMode').addEventListener('change', () => {
-    $('shapeOpts').hidden = isBrush();
-    $('brushOpts').hidden = !isBrush();
-    $('shapeHint').textContent = isBrush()
-      ? 'Click and drag to paint over the area.'
-      : 'Click and drag on the image to draw a shape.';
-  });
-
-  for (const [button, type] of [['undoTextBtn', 'text'], ['undoShapeBtn', 'shape']]) {
-    $(button).addEventListener('click', () => peRender.removeLastOverlay(type));
-  }
+  stage.addEventListener('pointercancel', endGesture);
 
   /* ── replace colour ── */
 
@@ -334,8 +272,7 @@ const peTools = (() => {
   /* ── the photo and the panels ── */
 
   stage.addEventListener('click', e => {
-    if (panel === 'text') placeText(photoPoint(e));
-    else if (panel === 'replace') sample(photoPoint(e));
+    if (panel === 'replace') sample(photoPoint(e));
   });
 
   /** Shows the value of a control next to it. */
@@ -344,22 +281,16 @@ const peTools = (() => {
     $(id).addEventListener('input', show);
     show();
   }
-  const SIZES = [['textSize', 'textSizeVal'], ['shapeStrokeW', 'shapeStrokeWVal'], ['brushSize', 'brushSizeVal']];
-  const showSizes = () => SIZES.forEach(([id, output]) => { $(output).textContent = `${$(id).value}% · ${pixels(id)} px`; });
-  for (const [id] of SIZES) $(id).addEventListener('input', showSizes);
+  const showSize = () => { $('brushSizeVal').textContent = `${$('brushSize').value}% · ${peRender.toPixels(number('brushSize'))} px`; };
+  $('brushSize').addEventListener('input', showSize);
 
-  showValue('textOpacity', 'textOpacityVal', '%');
-  showValue('shapeFillOpacity', 'shapeFillOpacityVal', '%');
   showValue('replaceTol', 'vTol', '');
   showValue('replaceColor', 'replaceHex', '');
 
   let shown = null;
 
   peState.onChange(photo => {
-    const has = type => photo.overlays.some(o => o.type === type);
-    showSizes();
-    $('undoTextBtn').disabled = !has('text');
-    $('undoShapeBtn').disabled = !has('shape');
+    showSize();
 
     const hex = photo.sampled && '#' + photo.sampled.map(v => v.toString(16).padStart(2, '0')).join('');
     $('sampledSwatch').style.background = hex || '';
@@ -372,6 +303,8 @@ const peTools = (() => {
   });
 
   return {
+    /** Does the chosen mode of the Shapes panel paint instead of drawing shapes? */
+    isBrush,
     /** The panel that clicks and movements on the photo belong to now. */
     use(name) {
       panel = name;

@@ -1,5 +1,5 @@
-/* World Calendar page: draws the month grid, the legend, the selected day and the converter.
-   What a date is called comes from cal-text.js. */
+/* World Calendar page: draws the month grid, the legend, the selected day, the upcoming
+   festivals and the converter. What a date is called comes from cal-text.js, festivals from cal-events.js. */
 (function () {
   'use strict';
 
@@ -7,8 +7,8 @@
 
   /* ---- settings ---- */
 
-  const CHOICES = { with: ['chinese', 'islamic', 'both'], week: ['0', '1'], zh: [false, true] };
-  const settings = { with: 'chinese', week: '0', zh: false };
+  const CHOICES = { with: ['chinese', 'islamic', 'both'], week: ['0', '1'], zh: [false, true], islam: ['umalqura', 'civil'] };
+  const settings = { with: 'chinese', week: '0', zh: false, islam: 'umalqura' };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE)) || {};
     for (const k in CHOICES) if (CHOICES[k].includes(saved[k])) settings[k] = saved[k];
@@ -50,34 +50,46 @@
 
   const showsChinese = () => settings.with !== 'islamic';
   const showsIslamic = () => settings.with !== 'chinese';
+  const islamic = date => T.islamic(date, settings.islam);
+  const colourOf = event => event.calendar === 'chinese' ? 'cal-zh' : 'cal-is';
+  const festivals = (date, calendar) => OTCalEvents.on(date, settings.islam)
+    .filter(e => calendar ? e.calendar === calendar : e.calendar === 'chinese' ? showsChinese() : showsIslamic());
+
+  /** The names below the numbers of a day: the month that starts and the festivals. On phones a festival is a mark. */
+  function dayNames(date, info, calendar, monthZh) {
+    const events = festivals(date, calendar), names = [];
+    if (info.first && !events.some(e => e.month)) names.push(h('span', { class: 'cal-name ' + colourOf({ calendar }) }, ...fit(info.name, info.short), monthZh));
+    for (const e of events) names.push(h('span', { class: 'cal-name cal-event ' + colourOf(e) + (e.month ? '' : ' cal-wide') },
+      ...(e.month ? fit(e.short, e.short.replace(/^(Chinese|Islamic) | starts$/, '')) : [e.short])));
+    return names;
+  }
 
   function dayContent(date) {
     const out = [h('span', { class: 'cal-west' }, String(date.getDate()))];
-    const names = [];
+    const names = [], marks = festivals(date).filter(e => !e.month);
+    if (marks.length) out.push(h('span', { class: 'cal-marks' }, ...marks.map(e => h('span', { class: colourOf(e) }))));
     if (showsChinese()) {
       const c = T.chinese(date);
       out.push(h('span', { class: 'cal-line cal-zh' }, c.date + (settings.zh ? ' ' + c.dayZh : '')));
-      if (c.newYear) names.push(h('span', { class: 'cal-name cal-event cal-zh' }, ...fit('Chinese New Year', 'New Year')));
-      else if (c.first) names.push(h('span', { class: 'cal-name cal-zh' }, ...fit(c.name, c.short), settings.zh ? ' ' + c.monthZh : ''));
+      names.push(...dayNames(date, c, 'chinese', settings.zh ? ' ' + c.monthZh : ''));
     }
     if (showsIslamic()) {
-      const i = T.islamic(date);
+      const i = islamic(date);
       out.push(h('span', { class: 'cal-line cal-is' }, '☾' + i.date));
-      if (i.newYear) names.push(h('span', { class: 'cal-name cal-event cal-is' }, ...fit('Islamic New Year', 'New Year')));
-      else if (i.first) names.push(h('span', { class: 'cal-name cal-is' }, ...fit(i.name, i.short)));
+      names.push(...dayNames(date, i, 'islamic', ''));
     }
     return [...out, ...names];
   }
 
   function spokenLabel(date) {
     const parts = [T.western(date)];
-    if (showsChinese()) { const c = T.chinese(date); parts.push(c.spoken); if (c.newYear) parts.push('Chinese New Year'); }
-    if (showsIslamic()) { const i = T.islamic(date); parts.push(i.spoken); if (i.newYear) parts.push('Islamic New Year'); }
-    return parts.join(', ');
+    if (showsChinese()) parts.push(T.chinese(date).spoken);
+    if (showsIslamic()) parts.push(islamic(date).spoken);
+    return [...parts, ...festivals(date).map(e => e.name)].join(', ');
   }
 
   /** The calendar whose months are tinted. */
-  const bandOf = date => (showsChinese() ? T.chinese : T.islamic)(date);
+  const bandOf = date => (showsChinese() ? T.chinese : islamic)(date);
 
   function drawGrid() {
     const grid = $('calGrid'), week = +settings.week, hadFocus = grid.contains(document.activeElement);
@@ -106,7 +118,7 @@
         }, ...dayContent(date));
         button.addEventListener('click', () => {
           select(date, { preventScroll: true });
-          $('dateInfoCard').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+          scrollToView($('dateInfoCard'), 'nearest');
         });
         row.append(h('div', { role: 'gridcell', 'aria-selected': String(same(date, selected)) }, button));
       }
@@ -116,6 +128,8 @@
     if (hadFocus) focusDay({ preventScroll: true });
   }
 
+  const scrollToView = (el, block) => el.scrollIntoView({
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block });
   function focusDay(options) { $('calGrid').querySelector('.cal-day[tabindex="0"]').focus(options); }
 
   /* ---- title, legend, selected day ---- */
@@ -130,12 +144,12 @@
     const lines = [];
     if (showsChinese()) lines.push(h('div', { class: 'cal-span cal-zh' }, h('strong', {}, 'Chinese: '), T.spanText(y, m, T.chinese),
       settings.zh ? h('div', { lang: 'zh-Hant' }, T.spanZh(y, m)) : null));
-    if (showsIslamic()) lines.push(h('div', { class: 'cal-span cal-is' }, h('strong', {}, 'Islamic: '), T.spanText(y, m, T.islamic)));
+    if (showsIslamic()) lines.push(h('div', { class: 'cal-span cal-is' }, h('strong', {}, 'Islamic: '), T.spanText(y, m, islamic)));
     $('spanLabels').replaceChildren(...lines);
   }
 
   function drawLegend() {
-    const c = T.chinese(selected), i = T.islamic(selected);
+    const c = T.chinese(selected), i = islamic(selected);
     const line = (cls, mark, text) => h('li', {}, h('b', { class: cls }, mark), ' ' + text);
     const list = [line('cal-key-west', String(selected.getDate()), 'Western day')];
     if (showsChinese()) {
@@ -144,26 +158,56 @@
     }
     if (showsIslamic()) list.push(line('cal-is', '☾' + i.date, `Islamic ${i.date} ${i.name}`));
     list.push(h('li', {}, h('span', { class: 'cal-swatch' }), ` a new ${showsChinese() ? 'Chinese' : 'Islamic'} month starts`));
+    list.push(h('li', { class: 'cal-legend-mark' }, h('span', { class: 'cal-diamond' }), ' a festival'));
     $('calLegend').replaceChildren(
       h('div', { class: 'cal-legend-day', 'aria-hidden': 'true' }, h('div', { class: 'cal-day' }, ...dayContent(selected))),
       h('ul', { 'aria-label': 'How to read a day' }, ...list));
   }
 
   function drawDay() {
-    const c = T.chinese(selected), i = T.islamic(selected);
+    const c = T.chinese(selected), i = islamic(selected);
     const sub = (text, attrs) => text ? h('p', { class: 'cal-detail-sub', ...attrs }, text) : null;
     const box = (cls, label, main, ...subs) => h('section', { class: 'cal-detail ' + cls },
       h('h3', {}, label), h('p', { class: 'cal-detail-main' }, main), ...subs);
+    const events = calendar => festivals(selected, calendar).map(e => h('p', { class: 'cal-detail-sub cal-detail-event' },
+      h('strong', {}, e.name), e.zh ? h('span', { lang: 'zh-Hant' }, ' ' + e.zh) : '', '. ' + e.text));
     $('dateInfoTitle').textContent = T.western(selected) + (same(selected, today) ? ' (today)' : '');
     $('dateInfoGrid').replaceChildren(
       box('cal-detail-zh', '🐉 Chinese', T.chineseLong(c),
         h('p', { class: 'cal-detail-sub' }, h('span', { lang: 'zh-Hant' }, `${c.yearZh} ${c.monthZh}${c.dayZh}`), ' · ', h('span', { lang: 'zh-Latn-pinyin' }, c.pinyin)),
-        sub(c.newYear && '🎊 Chinese New Year'),
+        ...events('chinese'),
         sub(c.leap && `This is an extra month. It repeats the number of month ${c.month}. Without it the calendar would drift away from the seasons.`),
         sub(T.nextYearNote(selected)),
         sub(!c.official && `Estimated. Official dates cover ${OTLunar.FROM_YEAR} to ${OTLunar.TO_YEAR}.`)),
-      box('cal-detail-is', '☪️ Islamic', `${i.date} ${i.name} ${i.year}`,
-        sub(i.newYear && 'Islamic New Year'), sub(i.ramadan && '🌙 Ramadan')));
+      box('cal-detail-is', settings.islam === 'civil' ? '☪️ Islamic (civil rule)' : '☪️ Islamic (Umm al-Qura)', `${i.date} ${i.name} ${i.year}`,
+        ...events('islamic'), sub(i.ramadan && i.day > 1 && 'Ramadan is the month of fasting from dawn to sunset.'),
+        sub('Calculated. Local moon sighting can differ by a day or two.'),
+        sub(!i.official && 'Estimated. The Umm al-Qura calendar is published for 1937 to 2077.')));
+  }
+
+  /* ---- upcoming festivals ---- */
+
+  const FIRST_FEW = 6;
+  let allUpcoming = false, upcoming = { key: '' };
+  function drawUpcoming() {
+    const key = [today.getTime(), settings.with, settings.islam].join();
+    if (upcoming.key !== key) upcoming = { key, list: OTCalEvents.upcoming(today, settings.with, settings.islam) };
+    const list = allUpcoming ? upcoming.list : upcoming.list.slice(0, FIRST_FEW);
+    $('upcomingList').replaceChildren(...list.map(({ event, date, days }) => {
+      const button = h('button', { type: 'button', class: 'cal-coming ' + event.calendar },
+        h('span', { class: 'cal-coming-name' }, event.name, settings.zh && event.zh ? h('span', { lang: 'zh-Hant' }, ' ' + event.zh) : ''),
+        h('span', { class: 'cal-coming-days' }, T.daysLeft(days)),
+        h('span', { class: 'cal-coming-date' }, T.western(date)));
+      button.addEventListener('click', () => {
+        select(date, { preventScroll: true });
+        scrollToView(document.querySelector('.cal-nav'), 'start');
+      });
+      return h('li', {}, button);
+    }));
+    $('upcomingMore').hidden = upcoming.list.length <= FIRST_FEW;
+    $('upcomingMore').textContent = allUpcoming ? 'Show fewer' : `Show all ${upcoming.list.length}`;
+    $('upcomingMore').setAttribute('aria-expanded', String(allUpcoming));
+    $('upcomingNote').hidden = !showsIslamic();
   }
 
   /* ---- converter: a second view of the selected day, with fields that can be changed ---- */
@@ -212,7 +256,8 @@
   function render() {
     $('calApp').dataset.with = settings.with;
     $('zhOption').hidden = !showsChinese();
-    drawTitle(); drawGrid(); drawLegend(); drawDay(); drawConverter();
+    $('islamOption').hidden = !showsIslamic();
+    drawTitle(); drawGrid(); drawLegend(); drawDay(); drawUpcoming(); drawConverter();
   }
 
   /* ---- actions ---- */
@@ -248,8 +293,10 @@
   $('yearInput').addEventListener('input', e => { if (/^\d{4}$/.test(e.target.value)) showMonth(+e.target.value, nav.getMonth()); });
   $('yearInput').addEventListener('change', e => { e.target.value = nav.getFullYear(); });
 
+  $('upcomingMore').addEventListener('click', () => { allUpcoming = !allUpcoming; drawUpcoming(); });
+
   $('copyBtn').addEventListener('click', e => {
-    if (!e.target.classList.contains('copied')) copyText(T.copyText(selected), e.target);
+    if (!e.target.classList.contains('copied')) copyText(T.copyText(selected, settings.islam, festivals(selected)), e.target);
   });
 
   // The first and last lunar year each lie partly inside the range: 1582 ends in January 1583.

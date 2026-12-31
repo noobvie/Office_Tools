@@ -102,6 +102,8 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
   - Undo in the editor: changes of settings, texts and shapes become steps by themselves, if `auto`, `look`, `adj` and each overlay
     are replaced, never changed in place. Whatever changes pixels goes through `peUndo.around()` or `startStroke()`/`endStroke()`;
     otherwise the photo's history starts anew.
+  - Texts and shapes: `pe-geometry` (numbers only) → `pe-overlays` (draw, frames) → `pe-select` (handles, keys) → `pe-objects`
+    (panels). Each has an `id` that stays; change the list with `peRender.setOverlays()`, and show a movement with `showDraft()`.
   - Tests: `backend/test/photo-*.test.js` (no pixels: check drawing and encoding in a real browser).
 
 - `../../js/signature-ink.js` — shared by signature-extractor and pdf-sign (Upload tab); the file is also its own worker.

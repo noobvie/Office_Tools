@@ -1,7 +1,7 @@
 /* ---------- What the calendar page says about a date ---------------------------------------------
    Global OTCalText, module.exports in node. No DOM. Needs cal-lunar.js.
 
-   chinese(date) and islamic(date) answer in the same shape, so the page draws both the same way:
+   chinese(date) and islamic(date, rule) answer in the same shape, so the page draws both the same way:
 
      { key, first, name, short, year, date, spoken, newYear, official }
 
@@ -34,17 +34,26 @@
     };
   }
 
-  const islamicFormat = month => new Intl.DateTimeFormat('en-u-ca-islamic-civil', { year: 'numeric', month, day: 'numeric' });
-  const islamicLong = islamicFormat('long'), islamicNumeric = islamicFormat('numeric');
+  /* 'umalqura' is the official calendar of Saudi Arabia, 'civil' a fixed arithmetic rule. Umm al-Qura
+     tables are published for 1356 to 1500 AH. Browsers go on to 1300 and 1600 with calculated months
+     and use the civil rule beyond that. */
+  const UMALQURA_FROM = 1356, UMALQURA_TO = 1500;
+  const islamicFormats = {};
+  function islamicFormat(rule) {
+    const format = month => new Intl.DateTimeFormat('en-u-ca-islamic-' + rule, { year: 'numeric', month, day: 'numeric' });
+    return islamicFormats[rule] = islamicFormats[rule] || { long: format('long'), numeric: format('numeric') };
+  }
   const partsOf = (format, date) => Object.fromEntries(format.formatToParts(date).map(p => [p.type, p.value]));
 
-  function islamic(date) {
-    const p = partsOf(islamicLong, date), month = parseInt(partsOf(islamicNumeric, date).month, 10);
+  function islamic(date, rule = 'umalqura') {
+    const format = islamicFormat(rule), p = partsOf(format.long, date), month = parseInt(partsOf(format.numeric, date).month, 10);
+    const year = parseInt(p.year, 10);
     return {
       key: p.year + ',' + month, first: p.day === '1',
       name: p.month, short: ISLAMIC_SHORT[month - 1], year: p.year + ' AH',
       date: p.day, spoken: `Islamic ${p.day} ${p.month}`,
-      newYear: month === 1 && p.day === '1', official: true, ramadan: month === 9,
+      newYear: month === 1 && p.day === '1', ramadan: month === 9, month, day: +p.day,
+      official: rule === 'civil' || (year >= UMALQURA_FROM && year <= UMALQURA_TO),
     };
   }
 
@@ -87,6 +96,9 @@
     return `${Lunar.yearEn({ year })} starts on ${MONTHS[start.getMonth()]} ${start.getDate()}`.replace('Year', 'The Year');
   }
 
+  /** 'today', 'tomorrow', 'in 36 days' */
+  const daysLeft = n => n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
+
   /** 'February 6, 2027' */
   const shortDate = date => `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 
@@ -115,13 +127,14 @@
   }
 
   /** The lines behind the Copy button. */
-  function copyText(date) {
-    const c = chinese(date), i = islamic(date);
+  function copyText(date, rule, festivals = []) {
+    const c = chinese(date), i = islamic(date, rule);
     return [western(date), `Chinese: ${chineseLong(c)} (${c.yearZh}${c.monthZh}${c.dayZh})` + (c.official ? '' : ', estimated'),
-      `Islamic: ${i.date} ${i.name} ${i.year}`].join('\n');
+      `Islamic: ${i.date} ${i.name} ${i.year}` + (i.official ? '' : ', estimated'),
+      ...festivals.length ? ['Festival: ' + festivals.map(f => f.name).join(', ')] : []].join('\n');
   }
 
-  const api = { chineseLong, nextYearNote, yearPeriod, oldYearNote, closestNote, copyText, chinese, islamic, spans, spanText, spanZh, western, MONTHS, WEEKDAYS };
+  const api = { chineseLong, nextYearNote, yearPeriod, oldYearNote, closestNote, daysLeft, copyText, chinese, islamic, spans, spanText, spanZh, western, MONTHS, WEEKDAYS };
   root.OTCalText = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -35,6 +35,10 @@
       '2006-7 2009-5 2012-4 2014-9 2017-6 2020-4 2023-2 2025-6 2028-5 2031-3 2033-11 2036-6 ' +
       '2039-5 2042-2 2044-7 2047-5 2050-3 2052-8 2055-6 2058-4 2061-3 2063-7 2066-5 2069-4 2071-8 ' +
       '2074-6 2077-4 2080-3 2082-7 2085-5 2088-4 2090-8 2093-6 2096-4 2099-2',
+    // Qingming, a solar date: the day in April, one digit per year from 1901
+    qingming:
+      '5665566556655565556555655565556555655565556555555555555555555555555555555554555455545554555455545554' +
+      '5554555445544554455445544554455445544554445444544454445444544454445444544444444444444444444444444445',
   };
   /* END TABLE */
 
@@ -170,6 +174,9 @@
     return { year, month, leap: m.leap, day: Math.min(day, m.days) };
   }
 
+  /** The day in April on which Qingming falls. It follows the sun, not the moon. null outside the table. */
+  function qingming(year) { return year >= FROM_YEAR && year <= TO_YEAR ? +TABLE.qingming[year - FROM_YEAR] : null; }
+
   /** 'Month 1'; 'Extra month 6' for the additional month that follows month 6 in some years. */
   function monthEn(l) { return (l.leap ? 'Extra month ' : 'Month ') + l.month; }
 
@@ -177,7 +184,7 @@
 
   const isNewYear = l => l.month === 1 && l.day === 1 && !l.leap;
 
-  const api = { fromDate, yearName, monthZh, dayZh, monthEn, yearEn, pinyin, isNewYear, newYearDay, monthsOf, toDate, closest, FROM_YEAR, TO_YEAR };
+  const api = { fromDate, yearName, monthZh, dayZh, monthEn, yearEn, pinyin, isNewYear, newYearDay, monthsOf, toDate, closest, qingming, FROM_YEAR, TO_YEAR };
   root.OTLunar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

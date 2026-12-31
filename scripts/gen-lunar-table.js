@@ -38,7 +38,7 @@ async function loadAll() {
   return years.map(y => texts[y]);
 }
 
-/** Every day of the source: { serial, day, month } where month is set on the first day of a month. */
+/** Every day of the source: { serial, day, month, qingming } where month is set on the first day of a month. */
 function parse(texts) {
   const days = [];
   for (const line of texts.join('\n').split(/\r?\n/)) {
@@ -47,7 +47,8 @@ function parse(texts) {
     const m = date[4].match(/^(\d+)(?:(?:st|nd|rd|th) Lunar month)?\s/i);
     if (!m) throw new Error('cannot read: ' + line);
     const first = /Lunar month/i.test(m[0]);
-    days.push({ serial: Date.UTC(+date[1], date[2] - 1, +date[3]) / DAY, day: first ? 1 : +m[1], month: first ? +m[1] : null });
+    days.push({ serial: Date.UTC(+date[1], date[2] - 1, +date[3]) / DAY, day: first ? 1 : +m[1], month: first ? +m[1] : null,
+      qingming: /Bright & Clear/.test(line) });
   }
   for (let i = 1; i < days.length; i++) {
     if (days[i].serial !== days[i - 1].serial + 1) throw new Error('a day is missing after row ' + i);
@@ -56,6 +57,16 @@ function parse(texts) {
   const want = (Date.UTC(TO, 11, 31) - Date.UTC(FROM, 0, 1)) / DAY + 1;
   if (days.length !== want) throw new Error(`${days.length} days, expected ${want}`);
   return days;
+}
+
+/** The day in April on which the solar term Qingming ("Bright & Clear") falls, one digit per year. */
+function qingmingDigits(days) {
+  const found = days.filter(d => d.qingming).map(d => new Date(d.serial * DAY));
+  found.forEach((d, i) => {
+    if (d.getUTCFullYear() !== FROM + i || d.getUTCMonth() !== 3 || d.getUTCDate() > 9) throw new Error('unexpected Qingming ' + d.toISOString());
+  });
+  if (found.length !== TO - FROM + 1) throw new Error(`Qingming found in ${found.length} years`);
+  return found.map(d => d.getUTCDate()).join('');
 }
 
 function build(days) {
@@ -87,18 +98,21 @@ function build(days) {
     `    lengths:\n${lines(hex.match(/.{1,96}/g))},`,
     `    // months that are followed by an extra month with the same number`,
     `    leaps:\n${lines(leaps.join(' ').match(/.{1,90}(?: |$)/g))},`,
+    `    // Qingming, a solar date: the day in April, one digit per year from ${FROM}`,
+    `    qingming:\n${lines(qingmingDigits(days).match(/.{1,100}/g))},`,
     `  };\n`,
   ].join('\n');
 }
 
 function check(days) {
   delete require.cache[TARGET];
-  const { fromDate } = require(TARGET);
+  const { fromDate, qingming } = require(TARGET);
   let month = null, leap = false, bad = 0;
   for (const d of days) {
     if (d.month) { leap = d.month === month; month = d.month; }
     const u = new Date(d.serial * DAY), l = fromDate(new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()));
-    if (l.day !== d.day || (month && (l.month !== month || l.leap !== leap)) || !l.official) {
+    const isQingming = u.getUTCMonth() === 3 && u.getUTCDate() === qingming(u.getUTCFullYear());
+    if (isQingming !== d.qingming || l.day !== d.day || (month && (l.month !== month || l.leap !== leap)) || !l.official) {
       if (bad++ < 10) console.error(u.toISOString().slice(0, 10), 'source', month, d.day, 'ours', JSON.stringify(l));
     }
   }

@@ -59,8 +59,10 @@
   OTPhotoUi.choice(document.querySelectorAll('.panel-btn'), button => {
     const { panel } = button.dataset;
     document.querySelectorAll('.panel-content').forEach(p => p.classList.toggle('active', p.dataset.panel === panel));
-    button.scrollIntoView({ block: 'nearest', inline: 'nearest' });    // on a phone the buttons are a row that scrolls
+    // On a phone the buttons are a row that scrolls. A column must not move the page: the click can come from the photo.
+    if (button.parentElement.scrollWidth > button.parentElement.clientWidth) button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     peTools.use(panel);
+    peObjects.use(panel);
     peLooks.show(panel === 'looks');
   });
 
