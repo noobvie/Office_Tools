@@ -54,6 +54,15 @@ const peHistory = (() => {
     return { kind: label + o.id, label };
   }
 
+  /** What was done to the background, see pe-backdrop.js. */
+  function describeCut(before, after) {
+    if (!before) return { kind: '', label: after.back.kind === 'none' ? 'Remove background' : 'New background' };
+    if (!after) return { kind: '', label: 'Put background back' };
+    if (before.mask !== after.mask) return { kind: '', label: 'Edge of the subject' };
+    if (before.back !== after.back) return { kind: 'back-' + after.back.kind, label: 'Background' };
+    return { kind: 'shadow', label: 'Shadow' };
+  }
+
   /** What differs between two states, other than pixels -> { kind, label }. Only a step with a kind can go
       on in the next change. */
   function describe({ data: a }, { data: b }) {
@@ -61,11 +70,13 @@ const peHistory = (() => {
     const auto = differs('auto'), look = differs('look');
     const sliders = Object.keys(SLIDERS).filter(key => a.adj[key] !== b.adj[key]);
     const overlays = a.overlays.length !== b.overlays.length || a.overlays.some((o, i) => o !== b.overlays[i]);
-    if (auto + look + (sliders.length > 0) + overlays !== 1) return { kind: '', label: 'Edit' };
+    const cut = a.cut !== b.cut;
+    if (auto + look + (sliders.length > 0) + overlays + cut !== 1) return { kind: '', label: 'Edit' };
     if (auto) return { kind: 'auto', label: 'Auto Enhance' };
     // Trying one look after the other is a step each time.
     if (look) return a.look && b.look && a.look.id === b.look.id ? { kind: 'look', label: 'Look strength' } : { kind: '', label: 'Look' };
     if (overlays) return describeOverlays(a.overlays, b.overlays);
+    if (cut) return describeCut(a.cut, b.cut);
     return sliders.length === 1 ? { kind: sliders[0], label: SLIDERS[sliders[0]] } : { kind: '', label: 'Sliders' };
   }
 
@@ -112,10 +123,13 @@ const peHistory = (() => {
   /** What the steps keep in memory, or the browser on disk, apart from the photo as it is now. */
   function bytes({ states, at }) {
     const now = states[at].data, blobs = new Set();
+    const kept = new Set(states.flatMap(({ data: { cut } }) => (cut ? [cut.mask, cut.back.image] : [])));
+    if (now.cut) [now.cut.mask, now.cut.back.image].forEach(own => kept.delete(own));
     for (const { data } of states) for (const source of [data.edited, data.prepared]) if (source) blobs.add(source.blob);
     for (const source of [now.edited, now.prepared]) if (source) blobs.delete(source.blob);
     let sum = 0;
     for (const { size } of blobs) sum += size;
+    for (const own of kept) if (own) sum += own.bytes;
     for (const { tiles } of states) if (tiles) sum += tiles.bytes;
     return sum;
   }

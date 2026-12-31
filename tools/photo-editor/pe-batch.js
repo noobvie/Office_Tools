@@ -32,10 +32,9 @@ const peBatch = (() => {
     },
     source: ({ thumb, size, prepared }) => thumb && { ...(size || prepared), blob: thumb.blob },
     look(photo) {
-      const overlays = [...photo.overlays];
       return {
         edits: peState.settingsOf(photo),
-        paint: overlays.length ? ctx => peOverlays.drawAll(ctx, overlays, photo.size) : null,
+        paint: peBackdrop.painterOf(photo),
         key: peState.fingerprint(photo) + !!photo.stats,               // Auto Enhance waits for the statistics
       };
     },
@@ -122,7 +121,7 @@ const peBatch = (() => {
       Object.assign(photo, { raw, note: [noteFor(photo.file, prepared), sizeNote && sizeNote + '.'].filter(Boolean).join(' ') });
     };
     // Everything else about the photo stays, so the message is only for edited pixels.
-    const lost = photo.edits ? `${photo.name} was developed anew, without brush, color and background edits.` : '';
+    const lost = photo.edits ? `${photo.name} was developed anew, without crop, brush and color edits.` : '';
     await peUndo.around(photo, 'RAW setting', apply, lost);
     await makeThumbnail(photo);
   }
@@ -233,7 +232,7 @@ const peBatch = (() => {
 
   const usable = () => photos.filter(p => p.state !== 'unusable');
 
-  /** Sets `key`, 'auto', 'look' or 'adj', of every photo to valueOf(photo). It is a step in the history of
+  /** Sets `key`, 'auto', 'look', 'adj' or 'cut', of every photo to valueOf(photo). It is a step in the history of
       each. Undoing it for all leaves photos alone that got another value since. */
   function setForAll(key, valueOf, message) {
     const changes = usable().map(photo => {

@@ -43,7 +43,7 @@
   /* END TABLE */
 
   const FROM_YEAR = 1901, TO_YEAR = 2100;     // Gregorian years the table covers in full
-  const MIN_YEAR = 1582, MAX_YEAR = 2999;     // lunar years that toDate accepts
+  const MIN_YEAR = FROM_YEAR - 1, MAX_YEAR = TO_YEAR;     // lunar years with days in the table
   const DAY = 86400000;
 
   const MONTHS_ZH = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '臘月'];

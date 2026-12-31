@@ -18,8 +18,10 @@
      look               the ready-made mood on it: { id, strength }, see photo-looks.js, or null
      adj                the seven sliders, see OTEnhance.NEUTRAL
      overlays           texts and shapes, oldest first; see pe-overlays.js
+     cut                what is shown of the pixels and what is behind them: { mask, back, shadow }, see
+                        pe-backdrop.js; null = all of the photo
      sampled            the color picked for Replace Color as [r, g, b], or null
-     hasTransparency    something was cut out here, and only PNG keeps that
+     hasTransparency    something was erased from the pixels
      frame              where the opened photo is in the photo of now, after cropping, turning and resizing: see
                         peGeometry.relative(); null = nothing was moved
      edits              0 = the pixels are those of `prepared`; else a number that changes with every edit of
@@ -28,7 +30,7 @@
                         null when there are none, or when the canvases in pe-render.js are ahead of them
      saved              fingerprint() of what was downloaded last, or ''. Undo does not change what was downloaded
      history            the steps that can be undone, see pe-history.js; null until the file was read
-   `auto`, `look`, `adj` and each text or shape are replaced and never changed in place: the history keeps them.
+   `auto`, `look`, `adj`, `cut` and each text or shape are replaced and never changed in place: the history keeps them.
    Nothing else on the page remembers anything about a photo, except the canvases of the one on screen. */
 const peState = (() => {
   'use strict';
@@ -39,7 +41,7 @@ const peState = (() => {
   const neutralSettings = () => ({ auto: { on: false, strength: 100 }, look: null, adj: { ...OTEnhance.NEUTRAL } });
 
   const noEdits = () => ({
-    stats: null, ...neutralSettings(), overlays: [], sampled: null, hasTransparency: false,
+    stats: null, ...neutralSettings(), overlays: [], cut: null, sampled: null, hasTransparency: false,
     frame: null, edits: 0, edited: null,
   });
 
@@ -64,11 +66,14 @@ const peState = (() => {
   const hasSettings = ({ auto, look, adj }) =>
     (auto.on && auto.strength > 0) || (!!look && look.strength > 0) || !OTEnhance.isNeutral({ adj });
 
-  const isEdited = target => target.edits > 0 || target.overlays.length > 0 || hasSettings(target);
+  const isEdited = target => target.edits > 0 || target.overlays.length > 0 || !!target.cut || hasSettings(target);
 
   /** The same text as long as the photo looks the same. */
-  const fingerprint = ({ edits, overlays, auto, look, adj }) =>
-    JSON.stringify([edits, overlays, auto.on ? auto.strength : 0, look && look.strength > 0 ? look : null, adj]);
+  const fingerprint = ({ edits, overlays, auto, look, adj, cut }) =>
+    JSON.stringify([edits, overlays, auto.on ? auto.strength : 0, look && look.strength > 0 ? look : null, adj, peBackdrop.printOf(cut)]);
+
+  /** Has the photo transparent parts because of an edit? Only PNG keeps them. */
+  const isTransparent = ({ cut, hasTransparency }) => (cut ? cut.back.kind === 'none' : hasTransparency);
 
   const isSaved = target => target.saved === fingerprint(target);
 
@@ -118,7 +123,7 @@ const peState = (() => {
     get photo() { return photo; },
     select(next) { photo = next; },
     onChange(show) { listeners.push(show); },
-    create, changed, settingsOf, pixelsOf, hasSettings, isEdited, isSaved, fingerprint, exclusive, onPhoto, notice, say,
+    create, changed, settingsOf, pixelsOf, hasSettings, isEdited, isSaved, isTransparent, fingerprint, exclusive, onPhoto, notice, say,
     /** The number for `edits` after the pixels were changed. */
     nextEdit: () => ++lastEdit,
     /** Everything about a photo that an edit, a reset or reading its file anew can change. peRender.restore()

@@ -32,8 +32,9 @@
   let selected = today;
   let nav = new Date(today.getFullYear(), today.getMonth(), 1);
 
-  // The Western calendar in its present form starts in 1582; far in the future estimates mean little.
-  const MIN_YEAR = 1583, MAX_YEAR = 2999;
+  // Only the years with official Chinese dates. Beyond them browsers calculate, and Firefox and Chrome
+  // can be a whole month apart.
+  const MIN_YEAR = OTLunar.FROM_YEAR, MAX_YEAR = OTLunar.TO_YEAR;
   const inRange = year => year >= MIN_YEAR && year <= MAX_YEAR;
 
   /* ---- small DOM helper: text is always set as text ---- */
@@ -187,8 +188,7 @@
         ...events('chinese'),
         sub(c.leap && `This is an extra month. It repeats the number of month ${c.month}. Without it the calendar would drift away from the seasons.`),
         sub(T.nextYearNote(selected)),
-        sub(`${T.moon(c.day).icon} Moon: ${T.moon(c.day).name} (approximate)`),
-        sub(!c.official && `Estimated by your browser: it can be a day off, in some years a whole month. Official dates cover ${OTLunar.FROM_YEAR} to ${OTLunar.TO_YEAR}.`)),
+        sub(`${T.moon(c.day).icon} Moon: ${T.moon(c.day).name} (approximate)`)),
       box('cal-detail-is', settings.islam === 'civil' ? '☪️ Islamic (civil rule)' : '☪️ Islamic (Umm al-Qura)', `${i.date} ${i.name} ${i.year}`,
         ...events('islamic'), sub(i.ramadan && i.day > 1 && 'Ramadan is the month of fasting from dawn to sunset.'),
         sub(SIGHTING),
@@ -252,7 +252,7 @@
     $('lunarMonth').value = monthValue(month);
     $('lunarDay').replaceChildren(...Array.from({ length: month.days }, (_, i) => h('option', { value: String(i + 1) }, String(i + 1))));
     $('lunarDay').value = String(c.day);
-    $('convertResult').textContent = T.western(selected) + ' = ' + T.chineseLong(c) + (c.official ? '' : ' (estimated)');
+    $('convertResult').textContent = T.western(selected) + ' = ' + T.chineseLong(c);
     $('convertNotes').replaceChildren(...[note, T.oldYearNote(selected)].filter(Boolean).map(text => h('p', { class: 'cal-convert-note' }, text)));
     drawBirthday();
   }
@@ -366,7 +366,7 @@
     })));
   });
 
-  // The first and last lunar year each lie partly inside the range: 1582 ends in January 1583.
+  // The lunar year before the first Western year also has days inside the range: 1900 ends in February 1901.
   const lunarYearOk = year => year >= MIN_YEAR - 1 && year <= MAX_YEAR;
   $('westInput').min = MIN_YEAR + '-01-01';
   $('westInput').max = MAX_YEAR + '-12-31';

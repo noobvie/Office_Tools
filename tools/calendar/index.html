@@ -30,6 +30,7 @@
       --cal-lines: color-mix(in srgb, var(--text) 16%, var(--bg-card));
       --cal-band: var(--cal-zh);
       --cal-tint: color-mix(in srgb, var(--warning) 17%, transparent);
+      --cal-accent: color-mix(in srgb, var(--primary) 90%, black);     /* white text on it reaches 4.5:1 */
       margin-top: 1.25rem;
     }
     [data-theme="dark"] .cal-app { --cal-is: color-mix(in srgb, var(--primary) 50%, var(--text)); --cal-weekend: color-mix(in srgb, var(--danger) 45%, var(--text)); }
@@ -45,7 +46,7 @@
     .cal-segments input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
     .cal-segments span { display: block; padding: .45rem .9rem; font-weight: 600; color: var(--text-muted); background: var(--bg-card); }
     .cal-segments label + label span { border-left: 1px solid var(--border); }
-    .cal-segments input:checked + span { background: var(--primary); color: var(--on-primary); }
+    .cal-segments input:checked + span { background: var(--cal-accent); color: var(--on-primary); }
     .cal-segments input:focus-visible + span { outline: 2px solid var(--text); outline-offset: -4px; }
     .cal-check { margin: 0; display: flex; align-items: center; gap: .4rem; color: var(--cal-muted); cursor: pointer; padding: .3rem 0; }
     .cal-check input { width: auto; margin: 0; accent-color: var(--primary); }
@@ -102,7 +103,7 @@
     .cal-west { font-size: 1.2rem; font-weight: 700; line-height: 1.75rem; min-width: 1.75rem; }
     .cal-day.weekend .cal-west { color: var(--cal-weekend); }
     .cal-day.outside .cal-west { color: var(--cal-muted); font-weight: 400; }
-    .cal-day.today .cal-west { background: var(--primary); color: var(--on-primary); border-radius: 999px; text-align: center; padding: 0 .3rem; font-weight: 700; }
+    .cal-day.today .cal-west { background: var(--cal-accent); color: var(--on-primary); border-radius: 999px; text-align: center; padding: 0 .3rem; font-weight: 700; }
     .cal-line { font-size: .8rem; line-height: 1.3; font-weight: 600; }
     .cal-day.outside .cal-line { font-weight: 400; }
     .cal-zh { color: var(--cal-zh); }
@@ -405,7 +406,7 @@
 <section class="tool-about">
   <h2>About World Calendar</h2>
   <p>This <strong>World Calendar</strong> puts the <strong>Chinese lunar calendar</strong> (農曆) and the <strong>Islamic Hijri calendar</strong> next to the <strong>Western (Gregorian) calendar</strong>, lists the main festivals, converts Chinese dates to Western dates and back, and finds the Western dates of a lunar birthday. Use it to find the date of Chinese New Year, to see which lunar day a family event falls on, or to plan with colleagues who follow another calendar.</p>
-  <p>Chinese dates from 1901 to 2100 follow the tables of the <strong>Hong Kong Observatory</strong>. Dates outside those years are marked as estimated: your browser calculates them, and they can be a day off, in some years a whole month. Islamic dates follow the <strong>Umm al-Qura</strong> calendar of Saudi Arabia or, if you choose it, the civil (tabular) calendar. Everything is worked out in your browser, and the dates and names you enter are not sent anywhere. A copied link contains the day you selected.</p>
+  <p>Chinese dates from 1901 to 2100 follow the tables of the <strong>Hong Kong Observatory</strong>. The calendar stops there, because later and earlier dates would only be estimates. Islamic dates follow the <strong>Umm al-Qura</strong> calendar of Saudi Arabia or, if you choose it, the civil (tabular) calendar. Everything is worked out in your browser, and the dates and names you enter are not sent anywhere. A copied link contains the day you selected.</p>
 </section>
 
 <div class="page-tags">
@@ -418,10 +419,10 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="cal-lunar.js?v=20270105"></script>
-<script src="cal-text.js?v=20270105"></script>
-<script src="cal-events.js?v=20270105"></script>
-<script src="cal-ics.js?v=20270105"></script>
-<script src="calendar.js?v=20270105"></script>
+<script src="cal-lunar.js?v=20270106"></script>
+<script src="cal-text.js?v=20270106"></script>
+<script src="cal-events.js?v=20270106"></script>
+<script src="cal-ics.js?v=20270106"></script>
+<script src="calendar.js?v=20270106"></script>
 </body>
 </html>

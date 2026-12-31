@@ -11,7 +11,7 @@ const peExport = (() => {
 
   /** Only PNG keeps transparent parts. For a file that came with some, a user with one photo may still
       choose white instead; in a batch nobody looks at each photo, so there they are kept. */
-  const formatFor = photo => (photo.hasTransparency || (photo.transparent && isBatch()) ? 'png' : chosen);
+  const formatFor = photo => (peState.isTransparent(photo) || (photo.transparent && !photo.cut && isBatch()) ? 'png' : chosen);
 
   const qualityFor = format => (OUTPUTS[format].lossy ? Number($('exportQuality').value) : 100);
 
@@ -23,7 +23,7 @@ const peExport = (() => {
     if (peBatch.photos.includes(photo)) chosen = chosen || photo.sourceFormat;      // not one on its way out
 
     const png = !!photo && formatFor(photo) === 'png' && chosen !== 'png';
-    const locked = !!photo && photo.hasTransparency && !several;
+    const locked = !!photo && peState.isTransparent(photo) && !several;
     select.value = locked ? 'png' : chosen || 'jpg';
     select.disabled = locked;
     select.title = locked ? 'Only PNG keeps the transparent parts of this photo' : '';
@@ -73,17 +73,14 @@ const peExport = (() => {
       fingerprint of what is in the file. The user can add a text or a shape meanwhile. */
   async function render(photo, { signal }) {
     const format = formatFor(photo), source = peState.pixelsOf(photo);
-    const overlays = [...photo.overlays], print = peState.fingerprint(photo);
+    const paint = peBackdrop.painterOf(photo), print = peState.fingerprint(photo);
     photo.state = 'saving';
     photo.error = '';
     peState.changed();
     try {
       if (photo.auto.on && !photo.stats) photo.stats = (await OTPhotoBatch.thumbnail(source.blob, { signal })).stats;
       const out = await OTPhotoBatch.process({ prepared: source },
-        { format, quality: qualityFor(format), ...peState.settingsOf(photo) }, {
-          signal,
-          paint: overlays.length ? ctx => peOverlays.drawAll(ctx, overlays, photo.size) : null,
-        });
+        { format, quality: qualityFor(format), ...peState.settingsOf(photo) }, { signal, paint });
       const kept = format !== chosen && 'Saved as PNG to keep the transparent parts';
       return { ...out, print, note: [out.note, kept].filter(Boolean).join('. ') };
     } catch (e) {

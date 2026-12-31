@@ -78,6 +78,7 @@
     if (button.parentElement.scrollWidth > button.parentElement.clientWidth) button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     peCrop.show(panel === 'crop');                   // first: a crop that is not applied yet is, before anything else
     peTools.use(panel);
+    peBackground.use(panel);
     peObjects.use(panel);
     peLooks.show(panel === 'looks');
     peCompare.use(panel);

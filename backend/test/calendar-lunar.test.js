@@ -95,7 +95,7 @@ test('lunar dates convert to the official Western day', () => {
 test('a lunar date that does not exist gives null', () => {
   const none = [{ year: 2026, month: 12, day: 30 }, { year: 2026, month: 6, leap: true, day: 1 }, { year: 2025, month: 5, leap: true, day: 1 },
     { year: 2027, month: 1, day: 31 }, { year: 2027, month: 1, day: 0 }, { year: 2027, month: 1, day: 1.5 }, { year: 2027, month: 13, day: 1 },
-    { year: 2027, month: 0, day: 1 }, { year: NaN, month: 1, day: 1 }, { year: 1581, month: 1, day: 1 }, { year: 3000, month: 1, day: 1 }, {}];
+    { year: 2027, month: 0, day: 1 }, { year: NaN, month: 1, day: 1 }, { year: 1899, month: 12, day: 1 }, { year: 2101, month: 1, day: 1 }, {}];
   for (const l of none) assert.equal(L.toDate(l), null, JSON.stringify(l));
 });
 
@@ -141,5 +141,5 @@ test('the next dates of a lunar birthday', () => {
   assert.deepEqual(next(12, false, 30, new Date(2028, 11, 1), 2), ['2029-02-12 2028-12-29', '2030-02-02 2029-12-30']);
   assert.deepEqual(next(6, true, 1, new Date(2025, 6, 25), 2), ['2025-07-25 2025-L6-1', '2026-07-14 2026-6-1']);
   assert.equal(next(1, false, 1, new Date(2027, 0, 1), 10).length, 10);
-  assert.equal(next(1, false, 1, new Date(2998, 0, 1), 10).length, 2);
+  assert.equal(next(1, false, 1, new Date(2099, 0, 1), 10).length, 2);
 });

@@ -1,4 +1,4 @@
-/* The tool panels that change the photo's pixels: resize, brushes, replace colour and remove background.
+/* The tool panels that change the photo's pixels: resize, brushes and replace colour.
    Global peTools. */
 const peTools = (() => {
   'use strict';
@@ -137,9 +137,7 @@ const peTools = (() => {
     else filterAround(to, r, 1, (rgba, w, h) => OTEnhance.sharpenManual(rgba, w, h, SHARPEN_AMOUNT));
   }
 
-  /* A stroke from pressing to releasing. Its points wait in `points` until the adjustments are applied, which
-     takes a moment on a large photo. */
-  let gesture = null;
+  /* The points of a stroke wait until the adjustments are applied, which takes a moment on a large photo. */
 
   function paintPoints(g) {
     if (!g.ready) return;
@@ -166,46 +164,23 @@ const peTools = (() => {
     }
   });
 
-  /** Brush strokes of a finger begin when it moves or leaves: a second finger may follow, to zoom. */
-  const TOUCH_PX = 6;
-
-  stage.addEventListener('pointerdown', e => {
-    if (panel !== 'shapes' || !isBrush() || e.button !== 0 || !e.isPrimary) return;
-    stage.setPointerCapture(e.pointerId);             // the movement may leave the photo
-    gesture = {
-      photo: peState.photo, mode: $('shapeMode').value, radius: Math.max(1, peRender.toPixels(number('brushSize')) / 2),
-      points: [photoPoint(e)], last: null, ready: false, ended: false,
-      waits: e.pointerType === 'touch', x: e.clientX, y: e.clientY,
-    };
-    if (!gesture.waits) startBrush(gesture);
+  peBrush.add({
+    isOn: () => panel === 'shapes' && isBrush(),
+    size: () => number('brushSize'),
+    start(g) {
+      Object.assign(g, { mode: $('shapeMode').value, last: null, ready: false, ended: false });
+      startBrush(g);
+    },
+    move: paintPoints,
+    end(g) {
+      if (g.photo !== peState.photo) {
+        peUndo.endStroke();
+        return;
+      }
+      g.ended = true;
+      paintPoints(g);
+    },
   });
-
-  stage.addEventListener('pointermove', e => {
-    if (!gesture || gesture.photo !== peState.photo || !e.isPrimary) return;
-    gesture.points.push(photoPoint(e));
-    if (gesture.waits && Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) >= TOUCH_PX) {
-      gesture.waits = false;
-      startBrush(gesture);
-    }
-    paintPoints(gesture);
-  });
-
-  function endGesture({ type }) {
-    const g = gesture;
-    gesture = null;
-    if (!g || (g.waits && (type === 'pointercancel' || g.photo !== peState.photo))) return;
-    if (g.waits) startBrush(g);
-    if (g.photo !== peState.photo) {                 // the keyboard can change the photo meanwhile
-      peUndo.endStroke();
-      return;
-    }
-    g.ended = true;
-    paintPoints(g);
-  }
-
-  stage.addEventListener('pointerup', e => { if (e.isPrimary) endGesture(e); });
-  // The browser took the movement over, for example for a system gesture.
-  stage.addEventListener('pointercancel', endGesture);
 
   /* ── replace colour ── */
 
@@ -247,40 +222,6 @@ const peTools = (() => {
     peState.changed();
   });
 
-  /* ── remove background ── */
-
-  const cutProgress = OTPhotoUi.progressControl({
-    box: $('bgProgress'), bar: $('bgProgressBar'), text: $('bgProgressText'), cancel: $('bgCancel'),
-  });
-
-  function showCutStage({ stage: step, done, total }) {
-    if (step === 'download') {
-      cutProgress.update({ done, total });
-      $('bgProgressText').textContent = 'Loading the AI model…';
-    } else {
-      $('bgProgressBar').removeAttribute('value');             // how long it will take is not known
-      $('bgProgressText').textContent = step === 'start' ? 'Starting the AI model…' : 'Finding the subject…';
-    }
-  }
-
-  $('removeBgBtn').addEventListener('click', () => run('bgStatus', async photo => {
-    const signal = cutProgress.start();
-    report('bgStatus', '');
-    OTPhotoUi.passFocus($('removeBgBtn'), $('bgCancel'));
-    try {
-      let applied = false;
-      await peUndo.around(photo, 'Remove background', async () => {
-        applied = await peRender.cutOut(canvas => OTCutout.findSubject(canvas, { signal, onProgress: showCutStage }));
-      }, `The background of ${photo.name} was removed.`);
-      report('bgStatus', '✅ Background removed. The photo will be saved as PNG.' + (applied ? ' ' + APPLIED : ''), 'ok');
-    } catch (e) {
-      if (!signal.aborted) throw e;
-      report('bgStatus', 'Cancelled. The photo was not changed.');
-    } finally {
-      cutProgress.finish('');
-    }
-  }));
-
   /* ── the photo and the panels ── */
 
   stage.addEventListener('click', e => {
@@ -311,7 +252,7 @@ const peTools = (() => {
 
     if (photo === shown) return;
     shown = photo;
-    for (const id of ['resizeStatus', 'shapeStatus', 'replaceStatus', 'bgStatus']) report(id, '');
+    for (const id of ['resizeStatus', 'shapeStatus', 'replaceStatus']) report(id, '');
   });
 
   return {

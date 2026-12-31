@@ -17,7 +17,7 @@
   <meta name="twitter:title" content="Quick Photo Editor: Auto Enhance, Resize and Edit Many Photos at Once">
   <meta name="twitter:description" content="Edit one photo or many at once in your browser: Auto Enhance, colors, resizing, text, shapes and background removal, then download all as a ZIP. Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF. No uploads.">
   <link rel="canonical" href="https://tools.grin.money/tools/photo-editor/">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Quick Photo Editor","description":"Edit one photo or many at once in your browser: Auto Enhance, colors, resizing, text, shapes and background removal, then download all as a ZIP. Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF. No uploads.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/photo-editor/","featureList":["Several photos at once, each with its own edits, and one ZIP download","Auto Enhance for exposure, contrast and color, with adjustable strength, for one photo or all","Remove the background with an AI model that runs in the browser","Crop with fixed shapes, straighten, rotate and flip","Zoom in for exact work, and a before/after line on the photo","Paste a screenshot or copied picture with Ctrl+V","Resize with social media presets (Facebook, LinkedIn, YouTube, Instagram, Passport), without stretching","Color adjustments: brightness, contrast, saturation, hue, temperature","15 looks (filters) with adjustable strength, shown on your own photo, and your own LUTs (.cube)","Add text and shapes, then move, resize and turn them on the photo","Replace a color everywhere in the photo","Blur and sharpen","No file upload — 100% client-side","Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF (page 1)"]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Quick Photo Editor","description":"Edit one photo or many at once in your browser: Auto Enhance, colors, resizing, text, shapes and background removal, then download all as a ZIP. Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF. No uploads.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/photo-editor/","featureList":["Several photos at once, each with its own edits, and one ZIP download","Auto Enhance for exposure, contrast and color, with adjustable strength, for one photo or all","Remove the background with an AI model that runs in the browser, or put a color, a blur or your own picture behind the subject","Soft shadow, and brushes to correct the edge of the subject","Crop with fixed shapes, straighten, rotate and flip","Zoom in for exact work, and a before/after line on the photo","Paste a screenshot or copied picture with Ctrl+V","Resize with social media presets (Facebook, LinkedIn, YouTube, Instagram, Passport), without stretching","Color adjustments: brightness, contrast, saturation, hue, temperature","15 looks (filters) with adjustable strength, shown on your own photo, and your own LUTs (.cube)","Add text and shapes, then move, resize and turn them on the photo","Replace a color everywhere in the photo","Blur and sharpen","No file upload — 100% client-side","Opens JPG, PNG, WebP, HEIC, Canon CR3, TIFF, SVG, GIF, BMP and PDF (page 1)"]}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does this tool upload my photos?","acceptedAnswer":{"@type":"Answer","text":"No. All editing happens entirely in your browser using the Canvas API and WebAssembly. Your images never leave your device."}},{"@type":"Question","name":"What file formats are supported?","acceptedAnswer":{"@type":"Answer","text":"You can open JPG, PNG, WebP, HEIC (iPhone), Canon CR3, TIFF (first page), SVG, GIF (first frame) and BMP files. PDF files are opened as an image of page 1. For a CR3 file the editor uses the full-size JPEG the camera stored in it. You can also have it developed from the RAW data and set the exposure, which brings back detail in photos that are too bright or too dark. Photos are saved as JPG, PNG or WebP."}},{"@type":"Question","name":"Can I edit several photos at once?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open or drop several files and switch between them in the strip above the photo. Each photo keeps its own edits. Auto Enhance, its strength and the color sliders can be applied to all photos in one step, and Download all saves every photo in one ZIP file."}},{"@type":"Question","name":"What does Auto Enhance do?","acceptedAnswer":{"@type":"Answer","text":"It measures the brightness, contrast and color cast of each photo, corrects them and sharpens lightly. Photos that are already well exposed are left almost alone. You set the strength, and can hold Compare to see the original. It cannot bring back parts that are completely white or black, or make a badly blurred photo sharp."}},{"@type":"Question","name":"Can I use filters or my own LUTs?","acceptedAnswer":{"@type":"Answer","text":"Yes. Under Looks you see your own photo in 15 ready-made styles, from a clear, bright one to film, cinema and black and white. Click one, set its strength and use it for all photos if you like. You can also add LUT files in the .cube format, 1D or 3D up to 65 steps. They are read on your device and stay until you close the page."}},{"@type":"Question","name":"How large can a photo be?","acceptedAnswer":{"@type":"Answer","text":"Up to 100 MB (TIFF: 200 MB) and 60 megapixels. The photo is edited and saved at full size. On a device with little memory a very large photo is scaled down to 16 megapixels, and the editor tells you so."}},{"@type":"Question","name":"How does background removal work?","acceptedAnswer":{"@type":"Answer","text":"An AI model finds the person, animal or object in front and makes everything else transparent. It runs in your browser, on the graphics card where possible, so your photo never leaves your device. The first time, about 50 MB are downloaded and kept for later. It works best with one clear subject; fine hair, glass and busy scenes can come out imperfect."}}]}</script>
   <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
   <link rel="stylesheet" href="../../css/style.css">
@@ -117,6 +117,9 @@
     .pe-stage[data-panel=text] { cursor: text; }
     .pe-stage[data-panel=shapes] { cursor: crosshair; touch-action: none; }
     .pe-stage[data-panel=replace] { cursor: crosshair; }
+    #ghostCanvas { pointer-events: none; visibility: hidden; opacity: .35; }
+    .pe-ghost #ghostCanvas { visibility: visible; }
+    .pe-stage.pe-paints { cursor: crosshair; touch-action: none; }
     #previewCanvas { pointer-events: none; visibility: hidden; }
     .pe-stage.pe-live #previewCanvas { visibility: visible; }
     .pe-stage.pe-live #mainCanvas { visibility: hidden; }
@@ -153,7 +156,7 @@
     .pe-objects[hidden] { display: none; }
     .pe-objects > div { display: contents; }
     .pe-objects .btn { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
-    :is(.pe-objects, .crop-shapes) .btn[aria-pressed=true] { border-color: var(--primary); background: var(--primary-dim); color: var(--ink-accent); }
+    :is(.pe-objects, .crop-shapes, .bg-kinds) .btn[aria-pressed=true] { border-color: var(--primary); background: var(--primary-dim); color: var(--ink-accent); }
     /* The thumbnail stands in until the photo itself is there. */
     .pe-stage.pe-loading { background: var(--thumb, none) center / 100% 100%; }
     #peAfter { left: auto; right: .5rem; }
@@ -270,6 +273,12 @@
       .look-grid { display: flex; overflow-x: auto; scrollbar-width: thin; padding: 3px 3px .5rem; }
       .look-btn { flex: none; width: 88px; }
     }
+
+    /* ── Background ── */
+    .bg-swatches { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .65rem; }
+    .bg-swatch { width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 50%; cursor: pointer; }
+    .bg-swatch:hover { border-color: var(--primary); }
+    .bg-swatch:is([aria-pressed=true], :focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
 
     /* ── Resize presets ── */
     .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; margin-bottom: .75rem; }
@@ -418,7 +427,7 @@
           <button class="panel-btn" type="button" data-panel="resize" aria-pressed="false">📐 Resize</button>
           <button class="panel-btn" type="button" data-panel="text" aria-pressed="false">✏️ Text</button>
           <button class="panel-btn" type="button" data-panel="shapes" aria-pressed="false">🔷 Shapes &amp; Erase</button>
-          <button class="panel-btn" type="button" data-panel="removebg" aria-pressed="false">✂️ Remove BG</button>
+          <button class="panel-btn" type="button" data-panel="removebg" aria-pressed="false">✂️ Background</button>
           <button class="panel-btn" type="button" data-panel="replace" aria-pressed="false">🖌️ Replace Color</button>
         </div>
       </div>
@@ -432,6 +441,7 @@
                 <div id="pePicture">
                   <canvas id="mainCanvas"></canvas>
                   <canvas id="previewCanvas" aria-hidden="true"></canvas>
+                  <canvas id="ghostCanvas" aria-hidden="true"></canvas>
                 </div>
                 <canvas id="beforeCanvas" aria-hidden="true"></canvas>
               </div>
@@ -629,13 +639,39 @@
           </div>
         </div>
 
-        <!-- ══ REMOVE BG PANEL ══ -->
+        <!-- ══ BACKGROUND PANEL ══ -->
         <div class="card mt-2 panel-content" id="panelRemovebg" data-panel="removebg">
-          <h2>✂️ Remove Background</h2>
-          <p class="pe-note">Keeps the person, animal or object in front and makes the rest transparent. An AI model does this in your browser, so your photo never leaves your device.</p>
-          <button class="btn btn-primary mt-1" id="removeBgBtn" type="button" style="width:100%" data-pe-lock>✂️ Remove background</button>
+          <h2>✂️ Background</h2>
+          <p class="pe-note">Finds the person, animal or object in front, and removes or changes what is behind. An AI model does this in your browser, so your photo never leaves your device.</p>
+          <div data-pe-lock>
+            <div class="toolbar bg-kinds mt-1" role="group" aria-label="Background">
+              <button class="btn btn-secondary btn-sm" id="removeBgBtn" type="button" aria-pressed="false">✂️ Remove background</button>
+              <button class="btn btn-secondary btn-sm" id="bgBlurBtn" type="button" aria-pressed="false">💧 Blur it</button>
+              <button class="btn btn-secondary btn-sm" id="bgPhotoBtn" type="button" aria-pressed="false">🏞️ Your picture…</button>
+              <input type="file" id="bgPhotoInput" aria-label="Picture for the background" hidden>
+            </div>
+            <div class="bg-swatches" id="bgSwatches" role="group" aria-label="Color of the background"></div>
+            <div class="toolbar"><label class="adj-label" for="bgColor">Your own color</label><input type="color" id="bgColor" value="#ffffff"></div>
+            <div class="adj-row" id="bgBlurRow" hidden><label class="adj-label" for="bgBlur">Blur</label><input type="range" id="bgBlur" min="1" max="100" value="35"><output class="adj-val" id="bgBlurVal" for="bgBlur"></output></div>
+            <div id="bgMore" hidden>
+              <div class="adj-row"><label class="adj-label" for="bgShadow">Shadow</label><input type="range" id="bgShadow" min="0" max="100" step="5" value="0"><output class="adj-val" id="bgShadowVal" for="bgShadow"></output></div>
+              <div class="toolbar bg-kinds" role="group" aria-label="Correct the edge with a brush">
+                <span class="adj-label">Something missing or left over?</span>
+                <button class="btn btn-secondary btn-sm" id="bgKeepBtn" type="button" aria-pressed="false">🖌️ Bring back</button>
+                <button class="btn btn-secondary btn-sm" id="bgDropBtn" type="button" aria-pressed="false">🧽 Remove more</button>
+              </div>
+              <div id="bgBrushRow" hidden>
+                <div class="adj-row pe-sized"><label class="adj-label" for="bgBrushSize">Brush size</label><input type="range" id="bgBrushSize" min="1" max="30" step="0.5" value="5"><output class="adj-val" id="bgBrushVal" for="bgBrushSize"></output></div>
+                <p class="pe-note">💡 Paint on the photo. Zoom in for fine edges.</p>
+              </div>
+              <div class="toolbar mt-1">
+                <button class="btn btn-secondary btn-sm" id="bgAllBtn" type="button" data-pe-several hidden>Use this background for all photos</button>
+                <button class="btn btn-ghost btn-sm" id="bgBackBtn" type="button">Put the old background back</button>
+              </div>
+            </div>
+          </div>
           <div class="pe-progress" id="bgProgress" hidden>
-            <progress id="bgProgressBar" aria-label="Progress of Remove Background"></progress>
+            <progress id="bgProgressBar" aria-label="Progress of finding the subject"></progress>
             <button class="btn btn-secondary btn-sm" id="bgCancel" type="button">Cancel</button>
             <span id="bgProgressText" role="status" aria-live="polite" style="flex-basis:100%"></span>
           </div>
@@ -704,38 +740,41 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="../../js/photo-cr3.js?v=20270107"></script>
-<script src="../../js/photo-lut.js?v=20270107"></script>
-<script src="../../js/photo-looks.js?v=20270107"></script>
-<script src="../../js/photo-enhance.js?v=20270107"></script>
-<script src="../../js/photo-raw.js?v=20270107"></script>
-<script src="../../js/photo-worker.js?v=20270107"></script>
-<script src="../../js/photo-tasks.js?v=20270107"></script>
-<script src="../../js/photo-formats.js?v=20270107"></script>
-<script src="../../js/photo-batch.js?v=20270107"></script>
-<script src="../../js/photo-ui.js?v=20270107"></script>
-<script src="../../js/photo-cutout.js?v=20270107"></script>
-<script src="pe-state.js?v=20270107"></script>
-<script src="pe-geometry.js?v=20270107"></script>
-<script src="pe-overlays.js?v=20270107"></script>
-<script src="pe-handles.js?v=20270107"></script>
-<script src="pe-tiles.js?v=20270107"></script>
-<script src="pe-render.js?v=20270107"></script>
-<script src="pe-history.js?v=20270107"></script>
-<script src="pe-undo.js?v=20270107"></script>
-<script src="pe-pdf.js?v=20270107"></script>
-<script src="pe-batch.js?v=20270107"></script>
-<script src="pe-strip.js?v=20270107"></script>
-<script src="pe-adjust.js?v=20270107"></script>
-<script src="pe-looks.js?v=20270107"></script>
-<script src="pe-reframe.js?v=20270107"></script>
-<script src="pe-crop.js?v=20270107"></script>
-<script src="pe-tools.js?v=20270107"></script>
-<script src="pe-select.js?v=20270107"></script>
-<script src="pe-objects.js?v=20270107"></script>
-<script src="pe-view.js?v=20270107"></script>
-<script src="pe-compare.js?v=20270107"></script>
-<script src="pe-export.js?v=20270107"></script>
-<script src="pe-main.js?v=20270107"></script>
+<script src="../../js/photo-cr3.js?v=20270108"></script>
+<script src="../../js/photo-lut.js?v=20270108"></script>
+<script src="../../js/photo-looks.js?v=20270108"></script>
+<script src="../../js/photo-enhance.js?v=20270108"></script>
+<script src="../../js/photo-raw.js?v=20270108"></script>
+<script src="../../js/photo-worker.js?v=20270108"></script>
+<script src="../../js/photo-tasks.js?v=20270108"></script>
+<script src="../../js/photo-formats.js?v=20270108"></script>
+<script src="../../js/photo-batch.js?v=20270108"></script>
+<script src="../../js/photo-ui.js?v=20270108"></script>
+<script src="../../js/photo-cutout.js?v=20270108"></script>
+<script src="pe-backdrop.js?v=20270108"></script>
+<script src="pe-state.js?v=20270108"></script>
+<script src="pe-geometry.js?v=20270108"></script>
+<script src="pe-overlays.js?v=20270108"></script>
+<script src="pe-handles.js?v=20270108"></script>
+<script src="pe-tiles.js?v=20270108"></script>
+<script src="pe-render.js?v=20270108"></script>
+<script src="pe-history.js?v=20270108"></script>
+<script src="pe-undo.js?v=20270108"></script>
+<script src="pe-pdf.js?v=20270108"></script>
+<script src="pe-batch.js?v=20270108"></script>
+<script src="pe-strip.js?v=20270108"></script>
+<script src="pe-adjust.js?v=20270108"></script>
+<script src="pe-looks.js?v=20270108"></script>
+<script src="pe-reframe.js?v=20270108"></script>
+<script src="pe-crop.js?v=20270108"></script>
+<script src="pe-brush.js?v=20270108"></script>
+<script src="pe-tools.js?v=20270108"></script>
+<script src="pe-background.js?v=20270108"></script>
+<script src="pe-select.js?v=20270108"></script>
+<script src="pe-objects.js?v=20270108"></script>
+<script src="pe-view.js?v=20270108"></script>
+<script src="pe-compare.js?v=20270108"></script>
+<script src="pe-export.js?v=20270108"></script>
+<script src="pe-main.js?v=20270108"></script>
 </body>
 </html>
