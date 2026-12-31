@@ -112,6 +112,14 @@ const peBatch = (() => {
     if (photo.state === 'ready') await makeThumbnail(photo);
   }
 
+  /** Adds photos that were kept with their edits, and shows `first`. */
+  async function addReady(ready, first) {
+    ready.forEach(peUndo.begin);
+    photos.push(...ready);
+    show(first);
+    for (const photo of ready) if (photos.includes(photo)) await makeThumbnail(photo);
+  }
+
   /** Reads the RAW file of the photo on screen in another way. Inside peState.exclusive() only. Rejects when it
       cannot be read; the photo is as before then. */
   async function readAgain(photo, raw) {
@@ -256,7 +264,7 @@ const peBatch = (() => {
   peState.onChange(changed);
 
   return {
-    photos, usable, add, show, remove, setForAll, readAgain,
+    photos, usable, add, addReady, show, remove, setForAll, readAgain,
     get wanted() { return wanted; },
     isReading: () => !!reading,
     onChange(show) { listeners.push(show); },

@@ -37,6 +37,10 @@
 
   /* ── what the page shows ── */
 
+  /** The tools are the bar at the bottom of a narrow window. */
+  const isPhone = () => getComputedStyle(document.querySelector('.pe-tools')).position === 'fixed';
+  const toPhoto = () => $('editorArea').scrollIntoView();
+
   let hadPhoto = false;
 
   peBatch.onChange(() => {
@@ -46,7 +50,10 @@
     $('openDrop').hidden = open;
     $('topToolbar').hidden = $('editorArea').hidden = !open;
     // The drop zone had the keyboard focus, and is gone. The toolbar takes it as soon as it is not locked.
-    if (open && !hadPhoto) peState.exclusive(async () => {}).then(() => OTPhotoUi.passFocus($('openDrop'), $('addBtn')));
+    if (open && !hadPhoto) {
+      peState.exclusive(async () => {}).then(() => OTPhotoUi.passFocus($('openDrop'), $('addBtn')));
+      if (isPhone()) requestAnimationFrame(toPhoto);
+    }
     hadPhoto = open;
     const shown = photo || peBatch.wanted, size = shown && (shown.size || shown.prepared);
     if (!size) return;
@@ -85,6 +92,10 @@
     peCompare.use(panel);
   });
 
+  // On a phone, a tool shows its panel, right below the photo. Only when the user chose it there: a text that was
+  // touched on the photo opens its panel as well, and must not move.
+  document.querySelector('.panel-list').addEventListener('click', e => { if (e.isTrusted && isPhone()) toPhoto(); });
+
   // The photo stays in view below the site's header, whose height depends on theme and width.
   const header = document.querySelector('.site-header');
   new ResizeObserver(() => document.body.style.setProperty('--header', header.offsetHeight + 'px')).observe(header);
@@ -92,7 +103,7 @@
   /* ── leaving ── */
 
   window.addEventListener('beforeunload', e => {
-    if (peBatch.photos.some(p => peState.isEdited(p) && !peState.isSaved(p))) e.preventDefault();
+    if (peBatch.photos.some(p => peState.isEdited(p) && !peState.isSaved(p) && !peAutosave.has(p))) e.preventDefault();
   });
 
   initThemeToggle('themeToggle');

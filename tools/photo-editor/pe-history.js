@@ -102,8 +102,16 @@ const peHistory = (() => {
     }
     states.push({ tiles: null, ...state });
     history.at++;
+    if (state.tiles) dropPixels(states, history.at - 1);
     if (history.at > MAX_STEPS) drop(history);
     return true;
+  }
+
+  /** The next step has tiles, so the state before it does not need all of its pixels as a file, unless the step
+      that led to it does. */
+  function dropPixels(states, i) {
+    const state = states[i], needed = i > 0 && !state.tiles && !samePixels(states[i - 1], state);
+    if (state.data.edited && !needed) state.data = { ...state.data, edited: null };
   }
 
   /** Forgets the oldest step, or the last one that could be redone. -> false when there is none */

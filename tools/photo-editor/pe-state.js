@@ -1,7 +1,8 @@
 /* The photo on screen, and what a photo is. Global peState; every other pe-*.js file builds on it.
 
    A photo is one object:
-     id, file, name     the file as it was opened
+     id, file, name     the file as it was opened. For a photo of the last visit, see pe-autosave.js, file is empty
+                        unless it is a RAW file
      state              'waiting' -> 'opening' -> 'ready', or 'unusable'; 'saving' while its file is made
      error              why it could not be opened or saved, or ''
      prepared           what OTPhotoFormats.prepare() made of the file; brings the untouched photo back
@@ -99,6 +100,9 @@ const peState = (() => {
     return result;
   }
 
+  /** Resolves when no such job is running. */
+  const idle = () => line;
+
   /** exclusive() for a job that the user asked for on the photo on screen. While it waits, another photo can
       take that place, and an edit must not land there: the job is dropped then. job(photo) */
   function onPhoto(job) {
@@ -123,7 +127,7 @@ const peState = (() => {
     get photo() { return photo; },
     select(next) { photo = next; },
     onChange(show) { listeners.push(show); },
-    create, changed, settingsOf, pixelsOf, hasSettings, isEdited, isSaved, isTransparent, fingerprint, exclusive, onPhoto, notice, say,
+    create, changed, settingsOf, pixelsOf, hasSettings, isEdited, isSaved, isTransparent, fingerprint, exclusive, idle, onPhoto, notice, say,
     /** The number for `edits` after the pixels were changed. */
     nextEdit: () => ++lastEdit,
     /** Everything about a photo that an edit, a reset or reading its file anew can change. peRender.restore()

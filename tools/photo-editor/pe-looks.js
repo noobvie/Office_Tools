@@ -98,6 +98,7 @@ const peLooks = (() => {
 
   peState.onChange(photo => {
     const { look } = photo, chosen = look ? look.id : NONE;
+    if (buttons.size <= OTLooks.list.length) addMissing();           // a photo of the last visit brought its own
     for (const [id, { button }] of buttons) button.setAttribute('aria-pressed', id === chosen);
     range.disabled = !look;
     range.value = look ? look.strength : 100;

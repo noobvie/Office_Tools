@@ -21,12 +21,14 @@ const peBackdrop = (() => {
 
   /* ── masks ── */
 
+  const newMask = ({ width, height, alpha }) => ({ id: ++lastId, width, height, alpha, bytes: alpha.length });
+
   /** The alpha of a canvas as a mask. */
   function readMask(ctx) {
     const { width, height } = ctx.canvas;
     const { data } = ctx.getImageData(0, 0, width, height), alpha = new Uint8Array(width * height);
     for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
-    return { id: ++lastId, width, height, alpha, bytes: alpha.length };
+    return newMask({ width, height, alpha });
   }
 
   /** A canvas with the mask, black where the subject is. Release it after use. */
@@ -250,14 +252,16 @@ const peBackdrop = (() => {
   const api = Object.freeze({
     maskFrom, movedMask, openMask, cover, reachOf, dress, dressAll, empty,
     readMask,
+    /** A mask from { width, height, alpha } that were kept. */
+    newMask,
     /** What peState.fingerprint() needs of it. */
     printOf: cut => cut && [cut.mask.id, cut.shadow, { ...cut.back, image: cut.back.image && cut.back.image.id }],
-    /** A picture for the background from the file of a photo -> { id, canvas, bytes } */
+    /** A picture for the background from the file of a photo -> { id, blob, canvas, bytes } */
     async picture(blob) {
       const bitmap = await OTPhotoBatch.proxy(blob, PICTURE_SIDE), ctx = canvasOf(bitmap);
       ctx.drawImage(bitmap, 0, 0);
       OTPhotoRender.release(bitmap);
-      return { id: ++lastId, canvas: ctx.canvas, bytes: ctx.canvas.width * ctx.canvas.height * 4 };
+      return { id: ++lastId, blob, canvas: ctx.canvas, bytes: ctx.canvas.width * ctx.canvas.height * 4 };
     },
     /** Draws everything that lies on a photo's own pixels, as it is now: async paint(context), or null for nothing. */
     painterOf({ cut, overlays, size }) {
@@ -269,7 +273,7 @@ const peBackdrop = (() => {
         } finally {
           empty(parts);
         }
-        peOverlays.drawAll(ctx, list, size);
+        if (list.length) peOverlays.drawAll(ctx, list, size);        // a photo that was never on screen has no size, and no texts
       } : null;
     },
   });

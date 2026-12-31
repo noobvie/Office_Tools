@@ -118,6 +118,20 @@ describe('steps', () => {
 describe('memory', () => {
   const stored = size => ({ blob: { size } });
 
+  test('a brush needs no file of the pixels before it, any other edit does', () => {
+    const file1 = { blob: { size: 5 } }, file2 = { blob: { size: 6 } }, file3 = { blob: { size: 7 } };
+    const history = H.create(state());
+    H.add(history, state({ edits: 1, edited: file1, label: 'Crop' }));
+    H.add(history, state({ edits: 2, edited: file2, label: 'Erase', tiles: { bytes: 1 } }));
+    assert.equal(history.states[1].data.edited, file1);                       // redo of the crop
+    H.add(history, state({ edits: 3, edited: file3, label: 'Erase', tiles: { bytes: 1 } }));
+    assert.equal(history.states[2].data.edited, null);
+    assert.equal(history.states[3].data.edited, file3);                       // the photo as it is now
+    H.add(history, state({ edits: 4, label: 'Turn' }));
+    assert.equal(history.states[3].data.edited, file3);                       // undo of the turn
+    assert.equal(H.bytes(history), 5 + 7 + 2);
+  });
+
   test('counts stored pixels once, tiles, and not the photo as it is now', () => {
     const one = stored(50), two = stored(70), history = H.create(state({ edits: 1, edited: one }));
     H.add(history, state({ edits: 1, edited: one, overlays: [label] }));

@@ -245,15 +245,29 @@ const peRender = (() => {
     }
   });
 
-  /** Keeps the edited pixels of the current photo with it, as a file. Settings, texts and shapes are data
-      anyway, and pixels that were never edited come from the original. -> true when there was something to do */
-  async function store() {
-    const { photo } = peState, needed = photo.edits > 0 && !photo.edited;
-    if (needed) peState.say('Saving edits…');
-    while (photo.edits > 0 && !photo.edited) {       // again when a stroke went on meanwhile
-      const { edits } = photo, blob = await OTPhotoBatch.encode(base.canvas, 'image/png');
-      if (edits === photo.edits) photo.edited = { blob, ...photo.size };
+  const isBehind = photo => photo.edits > 0 && !photo.edited;
+  let storing = null;                                // { edits, promise } of the last snapshot()
+
+  /** Keeps the edited pixels of the current photo with it, as a file, unless they change meanwhile. The user can
+      go on working. */
+  function snapshot() {
+    const { photo } = peState, { edits } = photo;
+    if (!isBehind(photo)) return Promise.resolve();
+    if (!storing || storing.edits !== edits) {
+      const promise = OTPhotoBatch.encode(base.canvas, 'image/png')
+        .then(blob => { if (edits === photo.edits) photo.edited = { blob, ...photo.size }; })
+        .finally(() => { storing = null; });
+      storing = { edits, promise };
     }
+    return storing.promise;
+  }
+
+  /** snapshot() until the photo is data like the others. Settings, texts and shapes are that anyway, and pixels
+      that were never edited come from the original. -> true when there was something to do */
+  async function store() {
+    const { photo } = peState, needed = isBehind(photo);
+    if (needed) peState.say('Saving edits…');
+    while (isBehind(photo)) await snapshot();        // again when they changed meanwhile
     return needed;
   }
 
@@ -527,8 +541,11 @@ const peRender = (() => {
   }
 
   return {
+    isBehind,
+    /** A brush is on the photo. */
+    get hasStroke() { return !!kept; },
     get size() { return { width: main.width, height: main.height }; },
-    open, store, clear, reset, reread, restore, keepTiles, dropTiles() { kept = null; }, applySettings, edit, endEdit, editPixels, reframe, showCut, setCut, drawToned,
+    open, store, snapshot, clear, reset, reread, restore, keepTiles, dropTiles() { kept = null; }, applySettings, edit, endEdit, editPixels, reframe, showCut, setCut, drawToned,
     update, finishSoon, measure, sample, copy, showDraft, setOverlays, colourAt, pointAt, toPixels, toFile,
     /** The photo without adjustments, 1600 pixels at most. Only to look at. */
     smallCopy() { makeSmall(); return small.canvas; },

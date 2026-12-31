@@ -112,6 +112,8 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
     changes on real photos too). `pe-subject` runs the AI for every panel that needs a subject.
   - On screen: `pe-view` (zoom, pan, fingers; the stage really gets larger, so measure `#peStage`) and `pe-compare` (before/after line).
     "Before" is the opened file laid by `photo.frame`, so whatever moves pixels has to go through `peRender.reframe()` with a matrix.
+  - Autosave: `pe-store` (IndexedDB; one session per open page, held by a Web Lock) ← `pe-autosave` (`pack()`/`unpack()` of a photo; the
+    offer to go on; 7 days). A new field of a photo, or a new kind of background, has to go through both, or it is lost after a reload.
   - Tests: `backend/test/photo-*.test.js` (no pixels: check drawing and encoding in a real browser).
 
 - `../../js/signature-ink.js` — shared by signature-extractor and pdf-sign (Upload tab); the file is also its own worker.
