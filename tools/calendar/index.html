@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <title>World Calendar: Chinese Lunar &amp; Islamic Dates — Office Tools</title>
-  <meta name="description" content="Free calendar with the Chinese lunar and Islamic Hijri date under every Western date, in plain English. Upcoming festivals, a two-way converter, and official Chinese dates for 1901 to 2100.">
+  <meta name="description" content="Free calendar with the Chinese lunar and Islamic Hijri date under every Western date, in plain English. Festivals, lunar birthdays, a two-way converter, and official Chinese dates for 1901 to 2100.">
   <meta name="keywords" content="world calendar, chinese lunar calendar, chinese calendar in english, islamic hijri calendar, gregorian calendar, lunar date today, lunar to gregorian converter, chinese lunar birthday, chinese festivals 2027, mid-autumn festival date, ramadan 2027, eid 2027, lunar calendar 2027, chinese new year 2027 date, 農曆, 农历">
   <meta name="robots" content="index, follow">
   <meta property="og:type" content="website">
@@ -17,7 +17,7 @@
   <meta name="twitter:title" content="World Calendar: Chinese Lunar &amp; Islamic Dates">
   <meta name="twitter:description" content="See the Chinese lunar and Islamic Hijri date under every day of the Western calendar, in plain English. Free, no login.">
   <link rel="canonical" href="https://tools.grin.money/tools/calendar/">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"World Calendar","description":"Free calendar with the Chinese lunar and Islamic Hijri date under every Western date, in plain English. Upcoming festivals, a two-way converter, and official Chinese dates for 1901 to 2100.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/calendar/"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"World Calendar","description":"Free calendar with the Chinese lunar and Islamic Hijri date under every Western date, in plain English. Festivals, lunar birthdays, a two-way converter, and official Chinese dates for 1901 to 2100.","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://tools.grin.money/tools/calendar/"}</script>
   <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
   <link rel="stylesheet" href="../../css/style.css">
   <style>
@@ -134,6 +134,15 @@
     .cal-detail-main { font-size: 1.1rem; font-weight: 700; color: var(--text); line-height: 1.4; }
     .cal-detail .cal-detail-sub { font-size: .87rem; color: var(--cal-muted); margin-top: .3rem; line-height: 1.5; }
 
+    .cal-moon { position: absolute; top: .45rem; right: .5rem; font-size: .8rem; line-height: 1; }
+    .cal-below { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .5rem 1rem; }
+    .cal-below > .btn { margin-top: .85rem; padding: .4rem .9rem; font-size: .85rem; }
+    .cal-detail-actions, .cal-upcoming-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .cal-upcoming-actions .btn { white-space: normal; }
+    .cal-print-note { display: none; }
+    [data-with="chinese"] .cal-print-is, [data-with="islamic"] .cal-print-zh { display: none; }
+    [data-with="both"] .cal-print-zh::after { content: ', '; }
+
     /* ── Upcoming festivals ── */
     .cal-upcoming h2 { font-size: 1.1rem; font-weight: 700; margin: 0 0 1rem; color: var(--text); }
     .cal-upcoming, .cal-nav { scroll-margin-top: 5rem; }
@@ -169,7 +178,18 @@
     .cal-convert .cal-convert-period { margin-top: .5rem; color: var(--cal-zh); }
     .cal-convert .cal-convert-result { font-size: 1.05rem; font-weight: 700; color: var(--text); }
     .cal-convert .cal-convert-note { margin-top: .4rem; padding-left: .75rem; border-left: 3px solid var(--warning); color: var(--text); }
-    .cal-convert .cal-convert-tip { margin-top: .9rem; }
+    .cal-birthday { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--cal-lines); }
+    .cal-birthday summary { cursor: pointer; font-size: .93rem; font-weight: 700; color: var(--text); }
+    .cal-birthday summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+    .cal-convert .cal-birthday p { margin-top: .7rem; }
+    .cal-birthday ol { list-style: none; margin: .7rem 0 0; padding: 0; font-size: .9rem; }
+    .cal-birthday li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: .4rem 0; border-top: 1px solid var(--cal-lines); color: var(--text); }
+    .cal-birthday li b { font-weight: 600; }
+    .cal-birthday li span { color: var(--cal-zh); }
+    .cal-birthday-save { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; margin-top: 1rem; }
+    .cal-birthday-save > div { flex: 1 1 12rem; }
+    .cal-birthday-save label { font-size: .8rem; margin-bottom: .25rem; color: var(--cal-muted); }
+    .cal-birthday-save input { font-size: 1rem; padding: .55rem .6rem; }
 
     /* ── Guide ── */
     .cal-guide { margin-top: 2.5rem; }
@@ -199,7 +219,33 @@
       .cal-narrow { display: inline; }
       .cal-marks { display: flex; flex-direction: column; gap: .35rem; position: absolute; top: .4rem; right: .35rem; }
       .cal-legend .cal-legend-mark { display: list-item; }
+      .cal-moon, .cal-legend .cal-legend-moon { display: none; }
+      .cal-detail-head { flex-wrap: wrap; }
       .cal-legend-day { width: 3.6rem; }
+    }
+
+    /* ── Print: the month alone, one page, black on white in every theme ── */
+    @page { size: landscape; margin: 11mm; }
+    @media print {
+      body > :not(main):not(:has(main)), .tool-main > :not(.cal-app),
+      .cal-app > :not(.cal-title):not(.cal-grid):not(.cal-print-note), .cal-marks { display: none !important; }
+      html, body, main.tool-main { background: white !important; margin: 0 !important; padding: 0 !important; max-width: none !important; min-height: 0 !important; }
+      body::before, body::after, .cal-day::after { display: none !important; }
+      .cal-app, .cal-app * { color: black !important; text-shadow: none !important; box-shadow: none !important; }
+      [data-theme] .cal-app { --cal-lines: gray; --border: black; --cal-tint: color-mix(in srgb, black 9%, white); margin: 0; }
+      .cal-hidden { position: static; width: auto; height: auto; margin: 0; clip-path: none; font-size: 1.5rem; }
+      .cal-grid { margin: 0; background: white; border-radius: 0; break-inside: avoid; }
+      .cal-wd { background: white; }
+      .cal-day, .cal-day.today .cal-west { background: white; }
+      .cal-day.band { background: var(--cal-tint); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .cal-day.today .cal-west { padding: 0; text-align: inherit; }
+      .cal-day.band.today .cal-west { background: none; }
+      .cal-day.outside { opacity: .55; }
+      /* lines on the cells: between the cells, their backgrounds print over them */
+      .cal-row, .cal-row > * { border: 0 !important; }
+      .cal-day { min-height: 2.3cm; border: 1px solid gray; }
+      .cal-day.starts { border-left: 4px solid black; }
+      .cal-print-note { display: block; font-size: .8rem; margin-top: .5rem; }
     }
   </style>
 </head>
@@ -261,12 +307,20 @@
     </div>
 
     <div class="cal-grid" id="calGrid" role="grid" aria-labelledby="monthLabel"></div>
-    <div class="cal-legend" id="calLegend"></div>
+    <p class="cal-print-note">Under each day: <span class="cal-print-zh">Chinese month/day</span><span class="cal-print-is">☾ Islamic day</span></p>
+    <div class="cal-below">
+      <div class="cal-legend" id="calLegend"></div>
+      <button type="button" class="btn btn-secondary" id="printBtn">Print this month</button>
+    </div>
 
     <div class="card mt-2" id="dateInfoCard">
       <div class="cal-detail-head">
         <h2 id="dateInfoTitle"></h2>
-        <button type="button" class="btn btn-secondary" id="copyBtn">Copy</button>
+        <div class="cal-detail-actions">
+          <button type="button" class="btn btn-secondary" id="icsBtn" hidden>Save festival to calendar</button>
+          <button type="button" class="btn btn-secondary" id="linkBtn">Copy link</button>
+          <button type="button" class="btn btn-secondary" id="copyBtn">Copy</button>
+        </div>
       </div>
       <div class="cal-detail-grid" id="dateInfoGrid"></div>
     </div>
@@ -274,7 +328,10 @@
     <div class="card mt-2 cal-upcoming" id="upcomingCard">
       <h2>Upcoming festivals</h2>
       <ol id="upcomingList"></ol>
-      <button type="button" class="btn btn-secondary" id="upcomingMore" aria-controls="upcomingList"></button>
+      <div class="cal-upcoming-actions">
+        <button type="button" class="btn btn-secondary" id="upcomingMore" aria-controls="upcomingList"></button>
+        <button type="button" class="btn btn-secondary" id="upcomingSave"></button>
+      </div>
       <p id="upcomingNote">Islamic dates are calculated. Local moon sighting can differ by a day or two. The Islamic day begins at sunset on the evening before.</p>
     </div>
 
@@ -301,7 +358,17 @@
         <p class="cal-convert-result" id="convertResult"></p>
         <div id="convertNotes"></div>
       </div>
-      <p class="cal-convert-tip"><strong>Lunar birthday:</strong> enter the date of birth as the Western date, then change only the lunar year.</p>
+      <details class="cal-birthday" id="birthday">
+        <summary>🎂 Lunar birthday: this date in the next 10 years</summary>
+        <p id="birthdayIntro"></p>
+        <ol id="birthdayList"></ol>
+        <p id="birthdayRule"></p>
+        <div class="cal-birthday-save">
+          <div><label for="birthdayTitle">Name in your calendar</label><input type="text" id="birthdayTitle" maxlength="80" value="Lunar birthday" autocomplete="off"></div>
+          <button type="button" class="btn btn-secondary" id="birthdaySave">Save as a calendar file</button>
+        </div>
+        <p>The file (.ics) can be imported into Google Calendar, Outlook and Apple Calendar. It is made in your browser; nothing is sent.</p>
+      </details>
     </div>
   </div>
 
@@ -337,8 +404,8 @@
 
 <section class="tool-about">
   <h2>About World Calendar</h2>
-  <p>This <strong>World Calendar</strong> puts the <strong>Chinese lunar calendar</strong> (農曆) and the <strong>Islamic Hijri calendar</strong> next to the <strong>Western (Gregorian) calendar</strong>, lists the main festivals, and converts Chinese dates to Western dates and back. Use it to find the date of Chinese New Year, to see which lunar day a family event falls on, or to plan with colleagues who follow another calendar.</p>
-  <p>Chinese dates from 1901 to 2100 follow the tables of the <strong>Hong Kong Observatory</strong>. Dates outside those years are estimates and marked as such. Islamic dates follow the <strong>Umm al-Qura</strong> calendar of Saudi Arabia or, if you choose it, the civil (tabular) calendar. Everything is worked out in your browser, and the dates you look at are not sent anywhere.</p>
+  <p>This <strong>World Calendar</strong> puts the <strong>Chinese lunar calendar</strong> (農曆) and the <strong>Islamic Hijri calendar</strong> next to the <strong>Western (Gregorian) calendar</strong>, lists the main festivals, converts Chinese dates to Western dates and back, and finds the Western dates of a lunar birthday. Use it to find the date of Chinese New Year, to see which lunar day a family event falls on, or to plan with colleagues who follow another calendar.</p>
+  <p>Chinese dates from 1901 to 2100 follow the tables of the <strong>Hong Kong Observatory</strong>. Dates outside those years are estimates and marked as such. Islamic dates follow the <strong>Umm al-Qura</strong> calendar of Saudi Arabia or, if you choose it, the civil (tabular) calendar. Everything is worked out in your browser, and the dates and names you enter are not sent anywhere. A copied link contains the day you selected.</p>
 </section>
 
 <div class="page-tags">
@@ -351,9 +418,10 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="cal-lunar.js?v=20270103"></script>
-<script src="cal-text.js?v=20270103"></script>
-<script src="cal-events.js?v=20270103"></script>
-<script src="calendar.js?v=20270103"></script>
+<script src="cal-lunar.js?v=20270104"></script>
+<script src="cal-text.js?v=20270104"></script>
+<script src="cal-events.js?v=20270104"></script>
+<script src="cal-ics.js?v=20270104"></script>
+<script src="calendar.js?v=20270104"></script>
 </body>
 </html>

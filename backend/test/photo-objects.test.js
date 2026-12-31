@@ -102,6 +102,76 @@ describe('turning and aligning', () => {
   });
 });
 
+describe('cropping', () => {
+  const photo = { width: 400, height: 300 };
+  test('the largest frame of a shape', () => {
+    assert.deepEqual(G.largest(photo, 1), frame(200, 150, 300, 300));
+    assert.deepEqual(G.largest(photo, 16 / 9), frame(200, 150, 400, 225));
+    assert.deepEqual(G.largest(photo, 4 / 3), frame(200, 150, 400, 300));
+  });
+  test('it stays on the photo', () => {
+    assert.deepEqual(G.inside(frame(-50, 290, 100, 60), photo), frame(50, 270, 100, 60));
+    assert.deepEqual(G.inside(frame(9, 9, 400, 300), photo), frame(200, 150, 400, 300));
+  });
+  test('no handle leads over the border, with and without a fixed shape', () => {
+    for (const side of [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]]) {
+      for (const keepShape of [false, true]) {
+        for (const point of [{ x: -900, y: -700 }, { x: 900, y: -700 }, { x: 900, y: 900 }, { x: -900, y: 900 }, { x: 220, y: 130 }]) {
+          const next = G.resizedInside(frame(180, 160, 120, 80), side, point, photo, { keepShape, least: 10 }), e = 1e-9;
+          assert.ok(next.x - next.w / 2 >= -e && next.x + next.w / 2 <= 400 + e && next.y - next.h / 2 >= -e && next.y + next.h / 2 <= 300 + e, JSON.stringify([side, keepShape, point, next]));
+          assert.ok(next.w >= 10 - e && next.h > 6);
+          if (keepShape && !side.includes(0)) {
+            assert.ok(Math.abs(next.w / next.h - 1.5) < 1e-9);
+            near(G.cornerOf(next, side.map(v => -v)), G.cornerOf(frame(180, 160, 120, 80), side.map(v => -v)), 1e-6);
+          }
+        }
+      }
+    }
+  });
+  test('a straightened photo has no empty corners', () => {
+    assert.equal(G.coverFactor(photo, 0), 1);
+    for (const size of [photo, { width: 300, height: 400 }, { width: 1000, height: 100 }]) {
+      for (const angle of [0.1, 7, -7, 20]) {
+        const factor = G.coverFactor(size, angle), turned = frame(size.width / 2, size.height / 2, size.width * factor, size.height * factor, angle);
+        for (const x of [0, size.width]) for (const y of [0, size.height]) assert.ok(G.contains(turned, { x, y }, -0.5), `${size.width} ${angle}`);
+      }
+    }
+  });
+});
+
+describe('a photo that is turned, mirrored or scaled', () => {
+  const quarter = { from: { x: 200, y: 150 }, to: { x: 150, y: 200 }, angle: 90 };
+  const flip = mirror => ({ from: { x: 200, y: 150 }, to: { x: 200, y: 150 }, mirror });
+  test('points', () => {
+    near(G.mapPoint({ x: 0, y: 0 }, quarter), { x: 300, y: 0 }, 1e-9);
+    near(G.mapPoint({ x: 10, y: 20 }, flip('x')), { x: 390, y: 20 }, 1e-9);
+    near(G.mapPoint({ x: 10, y: 20 }, flip('y')), { x: 10, y: 280 }, 1e-9);
+    near(G.mapPoint({ x: 210, y: 150 }, { from: { x: 200, y: 150 }, to: { x: 0, y: 0 }, scale: 3, angle: 90 }), { x: 0, y: 30 }, 1e-9);
+  });
+  test('four quarters, and two flips, bring everything back', () => {
+    const back = { from: { x: 150, y: 200 }, to: { x: 200, y: 150 }, angle: 90 };
+    for (const o of [text({ angle: 20 }), text({ centred: true }), shape('rect', 10, 20, 90, 60, { angle: -30 }), shape('arrow', 10, 20, 90, 60)]) {
+      const numbers = Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'number'));
+      near([quarter, back, quarter, back].reduce(O.mapped, o), numbers, 0.5);
+      for (const axis of ['x', 'y']) near([flip(axis), flip(axis)].reduce(O.mapped, o), numbers, 0.5);
+    }
+  });
+  test('a flipped arrow points the other way, a flipped text can be read', () => {
+    near(O.mapped(shape('arrow', 100, 50, 300, 60), flip('x')), { x1: 300, y1: 50, x2: 100, y2: 60 });
+    const o = O.mapped(text({ angle: 15 }), flip('x'));
+    near(O.frameOf(o), { ...O.frameOf(text()), x: 250, angle: -15 });
+  });
+  test('sizes and lines grow along', () => {
+    const map = { from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, scale: 2 };
+    near(O.mapped(shape('rect', 10, 10, 30, 20), map), { x1: 20, y1: 20, x2: 60, y2: 40, strokeW: 8 });
+    near(O.mapped(text(), map), { x: 200, y: 400, size: 80 });
+  });
+  test('what is still on the photo', () => {
+    const size = { width: 100, height: 100 };
+    assert.deepEqual([frame(50, 50, 9, 9), frame(-4, 50, 10, 10), frame(-6, 50, 10, 10), frame(-6, 50, 2, 14, 90)].map(f => G.touches(f, size)), [true, true, false, true]);
+  });
+});
+
 describe('texts and shapes', () => {
   test('each has an id of its own', () => assert.notEqual(text().id, text().id));
   test('the frame of each kind', () => {

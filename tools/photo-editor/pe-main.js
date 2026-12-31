@@ -61,6 +61,7 @@
     document.querySelectorAll('.panel-content').forEach(p => p.classList.toggle('active', p.dataset.panel === panel));
     // On a phone the buttons are a row that scrolls. A column must not move the page: the click can come from the photo.
     if (button.parentElement.scrollWidth > button.parentElement.clientWidth) button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    peCrop.show(panel === 'crop');                   // first: a crop that is not applied yet is, before anything else
     peTools.use(panel);
     peObjects.use(panel);
     peLooks.show(panel === 'looks');

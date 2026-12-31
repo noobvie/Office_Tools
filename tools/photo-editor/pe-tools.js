@@ -57,8 +57,11 @@ const peTools = (() => {
   }
 
   const resize = (w, h) => run('resizeStatus', async photo => {
-    await peUndo.around(photo, 'Resize', () => peRender.resize(w, h));
-    report('resizeStatus', `✅ Resized to ${w} × ${h} px`, 'ok');
+    let done = {};
+    await peUndo.around(photo, 'Resize', async () => { done = await peReframe.resize(w, h, !$('resizeCut').checked); });
+    report('resizeStatus', [`✅ Resized to ${w} × ${h} px.`,
+      done.cut && 'The borders were cut off evenly. To keep another part, undo this and use Crop first.',
+      done.applied && APPLIED].filter(Boolean).join(' '), 'ok');
   });
 
   /** Typing one side sets the other while the ratio is locked. */

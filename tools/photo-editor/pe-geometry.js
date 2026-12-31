@@ -105,8 +105,61 @@ const peGeometry = (() => {
     return { frame: { ...f, x: x.to, y: y.to }, x: x.line, y: y.line };
   }
 
+  /* ── cropping: the frame is upright and stays on the photo ── */
+
+  /** The largest frame of this shape, width to height, in the middle of the photo. */
+  function largest({ width, height }, ratio) {
+    const w = Math.min(width, height * ratio);
+    return { x: width / 2, y: height / 2, w, h: w / ratio, angle: 0 };
+  }
+
+  const inside = (f, { width, height }) => ({
+    ...f, x: clamp(f.x, f.w / 2, Math.max(f.w / 2, width - f.w / 2)), y: clamp(f.y, f.h / 2, Math.max(f.h / 2, height - f.h / 2)),
+  });
+
+  /** resized() for a frame that may touch the borders of the photo and not cross them. */
+  function resizedInside(f, side, point, { width, height }, options = {}) {
+    const keepShape = !!options.keepShape && !side.includes(0), { least = 1 } = options;
+    const p = { x: clamp(point.x, 0, width), y: clamp(point.y, 0, height) };
+    const next = resized(f, side, p, { keepShape, least });
+    if (!keepShape) return inside({ ...next, w: Math.min(next.w, width), h: Math.min(next.h, height) }, { width, height });
+    const [sx, sy] = side, far = cornerOf(f, [-sx, -sy]);
+    const room = [sx > 0 ? width - far.x : far.x, sy > 0 ? height - far.y : far.y];
+    const factor = Math.min(1, room[0] / next.w, room[1] / next.h), w = next.w * factor, h = next.h * factor;
+    return { ...f, x: far.x + sx * w / 2, y: far.y + sy * h / 2, w, h };
+  }
+
+  /** How much a photo that is turned by a few degrees has to grow to fill its place without empty corners.
+      One pixel more on each side, because the border of a turned picture is half transparent. */
+  function coverFactor({ width, height }, angle) {
+    if (!angle) return 1;
+    const a = Math.abs(angle) * Math.PI / 180;
+    return Math.max(Math.cos(a) + Math.sin(a) * height / width, Math.cos(a) + Math.sin(a) * width / height) * (1 + 2 / Math.min(width, height));
+  }
+
+  /* ── a photo that is turned, mirrored or scaled as a whole ── */
+
+  /** Where a point goes. map = { from, to: the same point before and after, mirror: 'x' or 'y', angle, scale } */
+  function mapPoint(point, { from, to, mirror = '', angle = 0, scale = 1 }) {
+    const x = (point.x - from.x) * (mirror === 'x' ? -scale : scale), y = (point.y - from.y) * (mirror === 'y' ? -scale : scale);
+    const p = turned({ x, y }, angle);
+    return { x: to.x + p.x, y: to.y + p.y };
+  }
+
+  function mapFrame(f, map) {
+    const { mirror = '', angle = 0, scale = 1 } = map;
+    return { ...mapPoint(f, map), w: f.w * scale, h: f.h * scale, angle: normal((mirror ? -f.angle : f.angle) + angle) };
+  }
+
+  /** Is any part of the frame on the photo? */
+  function touches(f, { width, height }) {
+    const half = reachOf(f);
+    return f.x + half.x > 0 && f.y + half.y > 0 && f.x - half.x < width && f.y - half.y < height;
+  }
+
   const api = Object.freeze({
     toFrame, toPhoto, cornerOf, normal, contains, resized, rotated, snapAngle, straight, square, kept, snapped,
+    largest, inside, resizedInside, coverFactor, mapPoint, mapFrame, touches,
   });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;

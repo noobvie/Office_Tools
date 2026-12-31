@@ -127,3 +127,17 @@ test('the copied text names a festival', () => {
 test('days left', () => {
   assert.deepEqual([0, 1, 2, 36].map(T.daysLeft), ['today', 'tomorrow', 'in 2 days', 'in 36 days']);
 });
+
+test('the moon follows the lunar day', () => {
+  assert.deepEqual([1, 2, 8, 14, 15, 16, 17, 23, 30].map(d => T.moon(d).icon), ['🌑', '🌒', '🌓', '🌔', '🌕', '🌕', '🌖', '🌗', '🌘']);
+});
+
+test('share links: what is written is read back, and nothing else is accepted', () => {
+  const back = (...a) => { const r = T.readHash(T.linkHash(...a)); return [r.date.toLocaleDateString('en-CA'), r.with, r.islam]; };
+  assert.equal(T.linkHash(day(2027, 2, 6), 'chinese', 'civil'), '#2027-02-06&with=chinese');
+  assert.deepEqual(back(day(2027, 2, 6), 'both', 'civil'), ['2027-02-06', 'both', 'civil']);
+  assert.deepEqual(back(day(1583, 1, 1), 'islamic', 'umalqura'), ['1583-01-01', 'islamic', 'umalqura']);
+  assert.equal(T.readHash('#2028-02-29').with, null);
+  for (const bad of ['', '#', '#convertCard', '#2027-02-30', '#2027-02-29', '#2027-13-01', '#2027-00-10', '#0000-01-01', '#2027-2-6', '#2027-02-06&with=evil',
+    '#2027-02-06&with=both&x=1', '#2027-02-06<img>', '#2027-02-06&islam=civil&with=both', '#2027-02-06\n']) assert.equal(T.readHash(bad), null, JSON.stringify(bad));
+});

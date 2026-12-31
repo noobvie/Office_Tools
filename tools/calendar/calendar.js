@@ -1,5 +1,6 @@
 /* World Calendar page: draws the month grid, the legend, the selected day, the upcoming
-   festivals and the converter. What a date is called comes from cal-text.js, festivals from cal-events.js. */
+   festivals and the converter. What a date is called comes from cal-text.js, festivals from cal-events.js,
+   calendar files from cal-ics.js. */
 (function () {
   'use strict';
 
@@ -13,9 +14,10 @@
     const saved = JSON.parse(localStorage.getItem(STORE)) || {};
     for (const k in CHOICES) if (CHOICES[k].includes(saved[k])) settings[k] = saved[k];
   } catch (e) { /* storage blocked or damaged: defaults */ }
+  const remembered = { ...settings };      // a share link changes the settings for this visit only
   function set(key, value) {
-    settings[key] = value;
-    try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) { /* not remembered */ }
+    settings[key] = remembered[key] = value;
+    try { localStorage.setItem(STORE, JSON.stringify(remembered)); } catch (e) { /* not remembered */ }
     render();
   }
 
@@ -70,6 +72,7 @@
     if (marks.length) out.push(h('span', { class: 'cal-marks' }, ...marks.map(e => h('span', { class: colourOf(e) }))));
     if (showsChinese()) {
       const c = T.chinese(date);
+      if (c.day === 1 || c.day === 15) out.push(h('span', { class: 'cal-moon' }, T.moon(c.day).icon));
       out.push(h('span', { class: 'cal-line cal-zh' }, c.date + (settings.zh ? ' ' + c.dayZh : '')));
       names.push(...dayNames(date, c, 'chinese', settings.zh ? ' ' + c.monthZh : ''));
     }
@@ -159,11 +162,13 @@
     if (showsIslamic()) list.push(line('cal-is', '☾' + i.date, `Islamic ${i.date} ${i.name}`));
     list.push(h('li', {}, h('span', { class: 'cal-swatch' }), ` a new ${showsChinese() ? 'Chinese' : 'Islamic'} month starts`));
     list.push(h('li', { class: 'cal-legend-mark' }, h('span', { class: 'cal-diamond' }), ' a festival'));
+    if (showsChinese()) list.push(h('li', { class: 'cal-legend-moon' }, '🌑 🌕 new and full moon, approximate'));
     $('calLegend').replaceChildren(
       h('div', { class: 'cal-legend-day', 'aria-hidden': 'true' }, h('div', { class: 'cal-day' }, ...dayContent(selected))),
       h('ul', { 'aria-label': 'How to read a day' }, ...list));
   }
 
+  const SIGHTING = 'Calculated. Local moon sighting can differ by a day or two.';
   function drawDay() {
     const c = T.chinese(selected), i = islamic(selected);
     const sub = (text, attrs) => text ? h('p', { class: 'cal-detail-sub', ...attrs }, text) : null;
@@ -178,12 +183,26 @@
         ...events('chinese'),
         sub(c.leap && `This is an extra month. It repeats the number of month ${c.month}. Without it the calendar would drift away from the seasons.`),
         sub(T.nextYearNote(selected)),
+        sub(`${T.moon(c.day).icon} Moon: ${T.moon(c.day).name} (approximate)`),
         sub(!c.official && `Estimated. Official dates cover ${OTLunar.FROM_YEAR} to ${OTLunar.TO_YEAR}.`)),
       box('cal-detail-is', settings.islam === 'civil' ? '☪️ Islamic (civil rule)' : '☪️ Islamic (Umm al-Qura)', `${i.date} ${i.name} ${i.year}`,
         ...events('islamic'), sub(i.ramadan && i.day > 1 && 'Ramadan is the month of fasting from dawn to sunset.'),
-        sub('Calculated. Local moon sighting can differ by a day or two.'),
+        sub(SIGHTING),
         sub(!i.official && 'Estimated. The Umm al-Qura calendar is published for 1937 to 2077.')));
+    $('icsBtn').hidden = !OTCalEvents.on(selected, settings.islam).length;
   }
+
+  /* ---- calendar files ---- */
+
+  function saveIcs(name, events) {
+    const url = URL.createObjectURL(new Blob([OTCalIcs.build(events)], { type: 'text/calendar;charset=utf-8' }));
+    h('a', { href: url, download: name + '.ics' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  const festivalFile = (event, date) => event.calendar === 'chinese'
+    ? { uid: `${event.id}-${date.getFullYear()}`, date, title: event.name, text: event.text }
+    // by Islamic year, so that a file made with the other Islamic calendar moves the event
+    : { uid: `${event.id}-${parseInt(islamic(date).year, 10)}ah`, date, title: event.name, text: event.text + ' ' + SIGHTING };
 
   /* ---- upcoming festivals ---- */
 
@@ -207,6 +226,7 @@
     $('upcomingMore').hidden = upcoming.list.length <= FIRST_FEW;
     $('upcomingMore').textContent = allUpcoming ? 'Show fewer' : `Show all ${upcoming.list.length}`;
     $('upcomingMore').setAttribute('aria-expanded', String(allUpcoming));
+    $('upcomingSave').textContent = `Save all ${upcoming.list.length} as a calendar file`;
     $('upcomingNote').hidden = !showsIslamic();
   }
 
@@ -230,6 +250,25 @@
     $('lunarDay').value = String(c.day);
     $('convertResult').textContent = T.western(selected) + ' = ' + T.chineseLong(c) + (c.official ? '' : ' (estimated)');
     $('convertNotes').replaceChildren(...[note, T.oldYearNote(selected)].filter(Boolean).map(text => h('p', { class: 'cal-convert-note' }, text)));
+    drawBirthday();
+  }
+
+  /** The lunar date in the converter: the one asked for, also when this year has a different day for it. */
+  function lunarDate() {
+    const c = T.chinese(selected);
+    return asked || { month: c.month, leap: c.leap, day: c.day };
+  }
+  const birthdays = () => OTLunar.nextDates(lunarDate(), today, 10);
+  function drawBirthday() {
+    if (!$('birthday').open) return;
+    const l = lunarDate();
+    $('birthdayIntro').textContent = `Day ${l.day} of ${OTLunar.monthEn(l).replace('Extra', 'extra')} in the coming years. For a birthday, enter the date of birth above.`;
+    $('birthdayList').replaceChildren(...birthdays().map(({ date, used }) => h('li', {}, h('b', {}, T.western(date)),
+      h('span', {}, OTLunar.yearEn(used) + (used.leap !== l.leap ? `, normal month ${used.month}` : '') + (used.day !== l.day ? `, day ${used.day}` : '')))));
+    const rules = [l.day === 30 && 'This month does not have a day 30 every year. Where it is missing, day 29 is used, the last day of the month.',
+      l.leap && 'The extra month exists only in some years. In the others, the normal month with the same number is used.'].filter(Boolean);
+    $('birthdayRule').textContent = rules.length ? rules.join(' ') + ' Families differ in this, so ask yours.' : '';
+    $('birthdayRule').hidden = !rules.length;
   }
 
   /** Goes to a date from the converter. The card stays where it is on the screen while the calendar above changes height. */
@@ -251,6 +290,7 @@
     const wanted = { ...keep, year: +$('lunarYear').value }, used = OTLunar.closest(wanted);
     convertTo(OTLunar.toDate(used), T.closestNote(wanted, used));
     asked = keep;       // after convertTo, because selecting any other day forgets it
+    drawBirthday();
   }
 
   function render() {
@@ -299,6 +339,25 @@
     if (!e.target.classList.contains('copied')) copyText(T.copyText(selected, settings.islam, festivals(selected)), e.target);
   });
 
+  $('linkBtn').addEventListener('click', e => {
+    if (!e.target.classList.contains('copied')) copyText(location.href.split(/[?#]/)[0] + T.linkHash(selected, settings.with, settings.islam), e.target);
+  });
+  $('printBtn').addEventListener('click', () => print());
+  $('icsBtn').addEventListener('click', () => {
+    const events = OTCalEvents.on(selected, settings.islam);
+    saveIcs(events[0].id + '-' + selected.getFullYear(), events.map(e => festivalFile(e, selected)));
+  });
+  $('upcomingSave').addEventListener('click', () => saveIcs('festivals', upcoming.list.map(x => festivalFile(x.event, x.date))));
+
+  $('birthday').addEventListener('toggle', drawBirthday);
+  $('birthdaySave').addEventListener('click', () => {
+    const l = lunarDate(), title = $('birthdayTitle').value.trim() || 'Lunar birthday';
+    saveIcs('lunar-birthday', birthdays().map(({ date, used }) => ({
+      uid: ['lunar', l.month + (l.leap ? 'x' : ''), l.day, OTCalIcs.code(title), used.year].join('-'), date, title,
+      text: [`Day ${l.day} of ${OTLunar.monthEn(l).replace('Extra', 'extra')} in the Chinese lunar calendar.`, T.closestNote({ ...l, year: used.year }, used)].join(' ').trim(),
+    })));
+  });
+
   // The first and last lunar year each lie partly inside the range: 1582 ends in January 1583.
   const lunarYearOk = year => year >= MIN_YEAR - 1 && year <= MAX_YEAR;
   $('westInput').min = MIN_YEAR + '-01-01';
@@ -324,10 +383,10 @@
   $('convertCard').addEventListener('focusin', () => $('convertStatus').setAttribute('aria-live', 'polite'));
   $('convertCard').addEventListener('focusout', () => $('convertStatus').removeAttribute('aria-live'));
 
-  for (const input of document.querySelectorAll('.cal-options input[type="radio"]')) {
-    input.checked = settings[input.name] === input.value;
-    input.addEventListener('change', () => set(input.name, input.value));
-  }
+  const radios = document.querySelectorAll('.cal-options input[type="radio"]');
+  const checkRadios = () => radios.forEach(input => { input.checked = settings[input.name] === input.value; });
+  radios.forEach(input => input.addEventListener('change', () => set(input.name, input.value)));
+  checkRadios();
   $('zhCheck').checked = settings.zh;
   $('zhCheck').addEventListener('change', e => set('zh', e.target.checked));
 
@@ -360,5 +419,17 @@
   })();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkToday(); });
 
+  /** Opens the day of a share link. Other fragments, such as #convertCard, are left to the browser. */
+  function openLink() {
+    const link = T.readHash(location.hash);
+    if (!link || !inRange(link.date.getFullYear())) return;
+    if (link.with) settings.with = link.with;
+    if (showsIslamic() && link.with) settings.islam = link.islam;
+    checkRadios();
+    select(link.date);
+  }
+  window.addEventListener('hashchange', openLink);
+
   render();
+  openLink();
 })();

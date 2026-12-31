@@ -420,22 +420,18 @@ const peRender = (() => {
     }
   }
 
-  /** Goes on with other pixels, which already contain all edits made so far. */
-  function replace(ctx) {
-    peState.photo.overlays = [];
-    peState.resetSettings(peState.photo);
+  /** Goes on with pixels of another size or order. Adjustments stay.
+      @param {function} drawPixels  (context, { base, main }): from the pixels without anything, or from all on screen
+      @param {function} move  text or shape -> the same one in its new place, or null when it is gone */
+  async function reframe({ width, height }, drawPixels, move) {
+    const ctx = canvasContext(width, height), { photo } = peState, { stats } = photo;
+    drawPixels(ctx, { base: base.canvas, main });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    photo.overlays = photo.overlays.map(move).filter(Boolean);
     markEdited();
+    photo.stats = stats;                             // or Auto Enhance would change the colors of a cropped photo
     setBase(ctx);
-    return finish();
-  }
-
-  async function resize(width, height) {
-    OTPhotoFormats.checkPixels(width, height);
-    await settled();
-    const ctx = canvasContext(width, height);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(main, 0, 0, width, height);
-    await replace(ctx);
+    await finish();
   }
 
   /* ── texts and shapes on the photo ── */
@@ -489,7 +485,7 @@ const peRender = (() => {
 
   return {
     get size() { return { width: main.width, height: main.height }; },
-    open, store, clear, reset, reread, restore, keepTiles, dropTiles() { kept = null; }, applySettings, edit, endEdit, editPixels, cutOut, replace, resize,
+    open, store, clear, reset, reread, restore, keepTiles, dropTiles() { kept = null; }, applySettings, edit, endEdit, editPixels, cutOut, reframe,
     update, finishSoon, measure, sample, copy, showDraft, setOverlays, colourAt, pointAt, toPixels, toFile,
     /** Shows the photo without its adjustments while `on`. */
     compare(on) { comparing = on; paint(); },

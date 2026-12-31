@@ -10,7 +10,6 @@ const peSelect = (() => {
   const $ = id => document.getElementById(id);
   const stage = $('peStage'), layer = $('peSelection'), box = $('peBox');
 
-  const isCoarse = matchMedia('(pointer: coarse)');
   const CLICK_PX = 4;                      // on screen; below that, a press is a click and no movement
   const SNAP_PX = 6;
   const DOUBLE_MS = 400;
@@ -31,23 +30,8 @@ const peSelect = (() => {
 
   /* ── the frame and its handles ── */
 
-  const SIDES = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] };
-  const handles = Object.fromEntries([...Object.keys(SIDES), 'turn'].map(name => {
-    const handle = document.createElement('span');
-    handle.className = 'pe-handle';
-    handle.dataset.handle = name;
-    layer.append(handle);
-    return [name, handle];
-  }));
-
-  /** Which handles fit without covering each other or all of the thing itself. Lengths on screen. */
-  function visibleSides(o, w, h) {
-    const size = isCoarse.matches ? 40 : 20;
-    if (peOverlays.isLine(o)) return ['w', 'e'];
-    if (w < 2 * size || h < 1.2 * size) return ['se'];
-    const free = o.type === 'shape' ? [...(w >= 3 * size ? ['n', 's'] : []), ...(h >= 3 * size ? ['e', 'w'] : [])] : [];
-    return ['nw', 'ne', 'se', 'sw', ...free];
-  }
+  const { SIDES, isCoarse } = peHandles;
+  const showHandles = peHandles.create(layer, ['turn']);
 
   /** The handle for turning lies above the frame, below it, or in it, wherever there is room. */
   function turnPoint(f, size, away) {
@@ -56,36 +40,16 @@ const peSelect = (() => {
     return spots.find(inside) || spots[2];
   }
 
-  const CURSORS = ['ew', 'nwse', 'ns', 'nesw'];
-  function cursorFor(name, f) {
-    if (name === 'turn') return 'grab';
-    const [x, y] = SIDES[name], degrees = Math.atan2(y, x) * 180 / Math.PI + f.angle;
-    return CURSORS[(Math.round(degrees / 45) % 4 + 4) % 4] + '-resize';
-  }
-
-  function place(el, { x, y }, size, margin = 0) {
-    el.style.left = Math.min(size.width - margin, Math.max(margin, x)) / size.width * 100 + '%';
-    el.style.top = Math.min(size.height - margin, Math.max(margin, y)) / size.height * 100 + '%';
-  }
-
   function show() {
     const o = (drag && drag.next) || current(), size = peRender.size;
     layer.hidden = !o || !size.width;
     showGuides(drag && drag.guides);
     if (layer.hidden) return;
     const f = peOverlays.frameOf(o), px = scale();
-    place(box, f, size);
-    box.style.width = f.w / size.width * 100 + '%';
-    box.style.height = f.h / size.height * 100 + '%';
-    box.style.setProperty('--turn', f.angle + 'deg');
+    peHandles.cover(box, f, size);
     box.setAttribute('aria-label', `${peOverlays.nameOf(o)}, selected`);
-    const sides = visibleSides(o, f.w / px, f.h / px);
-    for (const [name, handle] of Object.entries(handles)) {
-      handle.hidden = name === 'turn' ? peOverlays.isLine(o) : !sides.includes(name);
-      if (handle.hidden) continue;
-      place(handle, name === 'turn' ? turnPoint(f, size, (isCoarse.matches ? 36 : 28) * px) : G.cornerOf(f, SIDES[name]), size, 9 * px);
-      handle.style.cursor = cursorFor(name, f);
-    }
+    const line = peOverlays.isLine(o), names = line ? ['w', 'e'] : [...peHandles.sidesFor(f.w / px, f.h / px, o.type === 'text'), 'turn'];
+    showHandles(names, f, size, px, line ? {} : { turn: turnPoint(f, size, (isCoarse.matches ? 36 : 28) * px) });
   }
 
   /** The lines that something is aligned to, as { x, y } on the photo or null. */

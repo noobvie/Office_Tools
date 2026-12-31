@@ -23,6 +23,7 @@
     const item = $('peItem').content.firstElementChild.cloneNode(true);
     item.querySelector('.pe-name').textContent = photo.name;
     item.querySelector('.pe-pick').addEventListener('click', () => {
+      peCrop.finish();
       // The photo is below the strip on a small screen. Scrolls no further than needed, so the strip stays as
       // well, and not before the photo is there, because every photo has another height.
       peBatch.show(photo).then(() => {

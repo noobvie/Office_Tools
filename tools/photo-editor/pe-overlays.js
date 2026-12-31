@@ -125,6 +125,14 @@ const peOverlays = (() => {
     return { ...next, x: tenth(next.x + before.x - now.x), y: tenth(next.y + before.y - now.y) };
   }
 
+  /** The same text or shape after the whole photo was turned, mirrored or scaled; map as for peGeometry.mapPoint(). */
+  function mapped(o, map) {
+    const { scale = 1 } = map, next = o.type === 'text' ? o : { ...o, strokeW: o.strokeW * scale };
+    if (!isLine(o)) return inFrame(next, peGeometry.mapFrame(frameOf(o), map));
+    const a = peGeometry.mapPoint({ x: o.x1, y: o.y1 }, map), b = peGeometry.mapPoint({ x: o.x2, y: o.y2 }, map);
+    return { ...next, x1: tenth(a.x), y1: tenth(a.y), x2: tenth(b.x), y2: tenth(b.y) };
+  }
+
   /** The topmost one at this point of the photo, or null. reach = how far beside it still counts */
   function at(overlays, point, reach) {
     return overlays.findLast(o => {
@@ -136,7 +144,7 @@ const peOverlays = (() => {
   const NAMES = { rect: 'Rectangle', circle: 'Circle', line: 'Line', arrow: 'Arrow' };
 
   const api = Object.freeze({
-    create, scaled, draw, isLine, frameOf, inFrame, changed, at,
+    create, scaled, draw, isLine, frameOf, inFrame, changed, mapped, at,
     /** What a user calls it. */
     nameOf: o => (o.type === 'text' ? `“${o.text.trim()}”` : NAMES[o.shape]),
     /** All of them. size = that of the photo they were placed on, if the canvas has another one. */

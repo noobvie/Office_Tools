@@ -174,6 +174,17 @@
     return { year, month, leap: m.leap, day: Math.min(day, m.days) };
   }
 
+  /** The next `count` Western dates of a lunar day, from a date on: [{ date, used }]. `used` is the lunar
+      date taken, which differs in years where the wanted one does not exist (see closest). */
+  function nextDates({ month, leap, day }, from, count) {
+    const list = [];
+    for (let year = fromDate(from).year; list.length < count && year <= MAX_YEAR; year++) {
+      const used = closest({ year, month, leap, day }), date = toDate(used);
+      if (date >= from) list.push({ date, used });
+    }
+    return list;
+  }
+
   /** The day in April on which Qingming falls. It follows the sun, not the moon. null outside the table. */
   function qingming(year) { return year >= FROM_YEAR && year <= TO_YEAR ? +TABLE.qingming[year - FROM_YEAR] : null; }
 
@@ -184,7 +195,7 @@
 
   const isNewYear = l => l.month === 1 && l.day === 1 && !l.leap;
 
-  const api = { fromDate, yearName, monthZh, dayZh, monthEn, yearEn, pinyin, isNewYear, newYearDay, monthsOf, toDate, closest, qingming, FROM_YEAR, TO_YEAR };
+  const api = { fromDate, yearName, monthZh, dayZh, monthEn, yearEn, pinyin, isNewYear, newYearDay, monthsOf, toDate, closest, nextDates, qingming, FROM_YEAR, TO_YEAR };
   root.OTLunar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

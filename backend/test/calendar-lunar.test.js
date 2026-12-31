@@ -130,3 +130,16 @@ test('Qingming is a day in April taken from the table', () => {
   assert.equal(L.qingming(1900), null);
   assert.equal(L.qingming(2101), null);
 });
+
+test('the next dates of a lunar birthday', () => {
+  const next = (month, leap, day, from, count) => L.nextDates({ month, leap, day }, from, count).map(x => x.date.toLocaleDateString('en-CA') + ' ' + short(x.used));
+  assert.deepEqual(next(8, false, 15, new Date(2026, 11, 31), 3), ['2027-09-15 2027-8-15', '2028-10-03 2028-8-15', '2029-09-22 2029-8-15']);
+  // month 12 of the running lunar year is still to come on New Year's Eve, and today itself counts
+  assert.deepEqual(next(12, false, 29, new Date(2027, 1, 5), 2), ['2027-02-05 2026-12-29', '2028-01-25 2027-12-29']);
+  assert.deepEqual(next(12, false, 28, new Date(2027, 1, 5), 1), ['2028-01-24 2027-12-28']);
+  // no day 30 in month 12 from 2025 to 2028: the last day of the month; day 30 again in lunar year 2029
+  assert.deepEqual(next(12, false, 30, new Date(2028, 11, 1), 2), ['2029-02-12 2028-12-29', '2030-02-02 2029-12-30']);
+  assert.deepEqual(next(6, true, 1, new Date(2025, 6, 25), 2), ['2025-07-25 2025-L6-1', '2026-07-14 2026-6-1']);
+  assert.equal(next(1, false, 1, new Date(2027, 0, 1), 10).length, 10);
+  assert.equal(next(1, false, 1, new Date(2998, 0, 1), 10).length, 2);
+});

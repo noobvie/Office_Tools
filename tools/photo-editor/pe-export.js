@@ -43,7 +43,7 @@ const peExport = (() => {
 
   /* ── one photo ── */
 
-  $('downloadBtn').addEventListener('click', () => peState.onPhoto(async photo => {
+  const download = () => peState.onPhoto(async photo => {
     const format = formatFor(photo), { type, label } = OUTPUTS[format];
     peState.say('Preparing the photo…');
     try {
@@ -56,7 +56,12 @@ const peExport = (() => {
     } catch (e) {
       peState.say(e.message, 'err');
     }
-  }));
+  });
+
+  $('downloadBtn').addEventListener('click', () => {
+    peCrop.finish();
+    download();
+  });
 
   /* ── all photos ── */
 
@@ -144,6 +149,7 @@ const peExport = (() => {
   }
 
   $('saveAllBtn').addEventListener('click', async () => {
+    peCrop.finish();
     await peState.exclusive(saveAll);
     $('saveAllBtn').focus({ preventScroll: true });   // Cancel had the focus, and is gone
   });

@@ -96,6 +96,28 @@
     return `${Lunar.yearEn({ year })} starts on ${MONTHS[start.getMonth()]} ${start.getDate()}`.replace('Year', 'The Year');
   }
 
+  /** The moon on a day of the lunar month. Approximate: the real full moon falls on day 14 to 17. */
+  function moon(day) {
+    const [, icon, name] = [[1, '🌑', 'new'], [6, '🌒', 'growing crescent'], [9, '🌓', 'about half, growing'], [14, '🌔', 'almost full'],
+      [16, '🌕', 'full'], [21, '🌖', 'just past full'], [24, '🌗', 'about half, shrinking'], [30, '🌘', 'shrinking crescent']].find(p => day <= p[0]);
+    return { icon, name };
+  }
+
+  /** The part of a share link after the page address: '#2027-02-06&with=chinese' */
+  function linkHash(date, view, rule) {
+    const iso = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    return `#${iso}&with=${view}` + (view !== 'chinese' && rule === 'civil' ? '&islam=civil' : '');
+  }
+
+  /** Reads such a link: { date, with, islam }, or null for anything that is not exactly one. */
+  function readHash(hash) {
+    const m = /^#(\d{4})-(\d\d)-(\d\d)(?:&with=(chinese|islamic|both))?(?:&islam=(civil|umalqura))?$/.exec(hash);
+    if (!m) return null;
+    const date = new Date(+m[1], m[2] - 1, +m[3]);
+    if (date.getFullYear() !== +m[1] || date.getMonth() !== m[2] - 1 || date.getDate() !== +m[3]) return null;    // February 30
+    return { date, with: m[4] || null, islam: m[5] || 'umalqura' };
+  }
+
   /** 'today', 'tomorrow', 'in 36 days' */
   const daysLeft = n => n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
 
@@ -134,7 +156,7 @@
       ...festivals.length ? ['Festival: ' + festivals.map(f => f.name).join(', ')] : []].join('\n');
   }
 
-  const api = { chineseLong, nextYearNote, yearPeriod, oldYearNote, closestNote, daysLeft, copyText, chinese, islamic, spans, spanText, spanZh, western, MONTHS, WEEKDAYS };
+  const api = { chineseLong, nextYearNote, yearPeriod, oldYearNote, closestNote, moon, linkHash, readHash, daysLeft, copyText, chinese, islamic, spans, spanText, spanZh, western, MONTHS, WEEKDAYS };
   root.OTCalText = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
