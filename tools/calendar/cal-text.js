@@ -1,0 +1,81 @@
+/* ---------- What the calendar page says about a date ---------------------------------------------
+   Global OTCalText, module.exports in node. No DOM. Needs cal-lunar.js.
+
+   chinese(date) and islamic(date) answer in the same shape, so the page draws both the same way:
+
+     { key, first, name, short, year, date, spoken, newYear, official }
+
+   key      changes when the month changes
+   first    true on the first day of the month
+   name     'Month 1', 'Extra month 6', 'Ramadan'; `short` is the form for narrow cells
+   year     'Year of the Goat', '1448 AH'
+   date     what a cell shows: '12/28' (month/day), '6+/10' in an extra month 6, '28'
+   spoken   for screen readers */
+(function (root) {
+  'use strict';
+
+  const Lunar = root.OTLunar || require('./cal-lunar.js');
+
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+  const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const ISLAMIC_SHORT = ['Muh', 'Saf', 'Rab I', 'Rab II', 'Jum I', 'Jum II', 'Raj', 'Sha', 'Ram', 'Shaw', 'Dhu Q', 'Dhu H'];
+
+  function chinese(date) {
+    const l = Lunar.fromDate(date);
+    return {
+      key: [l.year, l.month, l.leap].join(), first: l.day === 1,
+      name: Lunar.monthEn(l), short: (l.leap ? 'Extra ' : 'Month ') + l.month, year: Lunar.yearEn(l),
+      date: l.month + (l.leap ? '+' : '') + '/' + l.day,
+      spoken: `Chinese ${Lunar.monthEn(l).toLowerCase()} day ${l.day}`,
+      newYear: Lunar.isNewYear(l), official: l.official, leap: l.leap, day: l.day,
+      yearZh: Lunar.yearName(l.year).zh + '年', monthZh: Lunar.monthZh(l), dayZh: Lunar.dayZh(l),
+    };
+  }
+
+  const islamicFormat = month => new Intl.DateTimeFormat('en-u-ca-islamic-civil', { year: 'numeric', month, day: 'numeric' });
+  const islamicLong = islamicFormat('long'), islamicNumeric = islamicFormat('numeric');
+  const partsOf = (format, date) => Object.fromEntries(format.formatToParts(date).map(p => [p.type, p.value]));
+
+  function islamic(date) {
+    const p = partsOf(islamicLong, date), month = parseInt(partsOf(islamicNumeric, date).month, 10);
+    return {
+      key: p.year + ',' + month, first: p.day === '1',
+      name: p.month, short: ISLAMIC_SHORT[month - 1], year: p.year + ' AH',
+      date: p.day, spoken: `Islamic ${p.day} ${p.month}`,
+      newYear: month === 1 && p.day === '1', official: true, ramadan: month === 9,
+    };
+  }
+
+  /** The months of another calendar inside one Western month: [{ info, from }], from = its first day here. */
+  function spans(year, month, read) {
+    const list = [];
+    for (let d = new Date(year, month, 1); d.getMonth() === month; d.setDate(d.getDate() + 1)) {
+      const info = read(d);
+      if (!list.length || list[list.length - 1].info.key !== info.key) list.push({ info, from: d.getDate() });
+    }
+    return list;
+  }
+
+  /** 'Month 12, Year of the Horse → Month 1, Year of the Goat (from Feb 6)' */
+  function spanText(year, month, read) {
+    const list = spans(year, month, read), oneYear = list.every(s => s.info.year === list[0].info.year);
+    const text = list.map((s, i) => s.info.name + (oneYear ? '' : ', ' + s.info.year)
+      + (i ? ` (from ${MONTHS[month].slice(0, 3)} ${s.from})` : '')).join(' → ');
+    return text + (oneYear ? ', ' + list[0].info.year : '') + (list.every(s => s.info.official) ? '' : ' (estimated)');
+  }
+
+  /** '丙午年臘月 → 丁未年正月' */
+  function spanZh(year, month) {
+    return spans(year, month, chinese).map(s => s.info.yearZh + s.info.monthZh).join(' → ');
+  }
+
+  /** 'Saturday 6 February 2027' */
+  function western(date) {
+    return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+  }
+
+  const api = { chinese, islamic, spans, spanText, spanZh, western, MONTHS, WEEKDAYS };
+  root.OTCalText = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof self !== 'undefined' ? self : globalThis);

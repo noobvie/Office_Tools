@@ -21,143 +21,128 @@
   <script>(function(){var t=localStorage.getItem("ot-theme");var V=["light","dark","matrix","anime"];document.documentElement.setAttribute("data-theme",V.indexOf(t)>-1?t:"matrix");})();</script>
   <link rel="stylesheet" href="../../css/style.css">
   <style>
-    /* ── Tabs ── */
-    .cal-tabs {
-      display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap;
+    /* One colour per calendar, mixed from theme colours so that small text stays readable. */
+    .cal-app {
+      --cal-zh: color-mix(in srgb, var(--warning) 45%, var(--text));
+      --cal-is: color-mix(in srgb, var(--primary) 70%, var(--text));
+      --cal-weekend: color-mix(in srgb, var(--danger) 65%, var(--text));
+      --cal-muted: color-mix(in srgb, var(--text-muted) 75%, var(--text));
+      --cal-lines: color-mix(in srgb, var(--text) 16%, var(--bg-card));
+      --cal-band: var(--cal-zh);
+      --cal-tint: color-mix(in srgb, var(--warning) 17%, transparent);
+      margin-top: 1.25rem;
     }
-    .cal-tab {
-      padding: .45rem 1.1rem;
-      border-radius: var(--radius);
-      border: 1.5px solid var(--border);
-      background: var(--bg-secondary);
-      color: var(--text-muted);
-      font-size: .88rem; font-weight: 600;
-      cursor: pointer;
-      transition: all var(--transition);
-    }
-    .cal-tab:hover { border-color: var(--primary); color: var(--primary); }
-    .cal-tab.active {
-      border-color: var(--primary);
-      background: var(--primary);
-      color: var(--on-primary);
-    }
+    [data-theme="dark"] .cal-app { --cal-is: color-mix(in srgb, var(--primary) 50%, var(--text)); --cal-weekend: color-mix(in srgb, var(--danger) 45%, var(--text)); }
+    [data-theme="matrix"] .cal-app { --cal-zh: var(--warning); --cal-is: color-mix(in srgb, var(--text-muted) 80%, var(--text)); --cal-weekend: color-mix(in srgb, var(--danger) 55%, var(--warning)); }
+    .cal-app[data-with="islamic"] { --cal-band: var(--cal-is); --cal-tint: color-mix(in srgb, var(--primary) 14%, transparent); }
 
-    /* ── Navigation ── */
-    .cal-nav {
-      display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem;
-    }
+    /* ── Options ── */
+    .cal-options { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.25rem; margin-bottom: 1rem; font-size: .85rem; }
+    .cal-choice { display: flex; align-items: center; gap: .5rem; border: 0; padding: 0; margin: 0; min-width: 0; }
+    .cal-choice-label { color: var(--cal-muted); font-weight: 600; white-space: nowrap; }
+    .cal-segments { display: flex; border: 1.5px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .cal-segments label { position: relative; cursor: pointer; margin: 0; }
+    .cal-segments input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+    .cal-segments span { display: block; padding: .45rem .9rem; font-weight: 600; color: var(--text-muted); background: var(--bg-card); }
+    .cal-segments label + label span { border-left: 1px solid var(--border); }
+    .cal-segments input:checked + span { background: var(--primary); color: var(--on-primary); }
+    .cal-segments input:focus-visible + span { outline: 2px solid var(--text); outline-offset: -4px; }
+    .cal-check { margin: 0; display: flex; align-items: center; gap: .4rem; color: var(--cal-muted); cursor: pointer; padding: .3rem 0; }
+    .cal-check input { width: auto; margin: 0; accent-color: var(--primary); }
+
+    /* ── Month title ── */
+    .cal-nav { display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem; }
     .cal-nav-btn {
-      width: 2.1rem; height: 2.1rem; border-radius: 50%;
+      width: 2.5rem; height: 2.5rem; border-radius: 50%; flex-shrink: 0;
       border: 1px solid var(--border); background: var(--bg-secondary);
       color: var(--text); font-size: 1.2rem; cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      transition: background var(--transition);
-      flex-shrink: 0;
     }
     .cal-nav-btn:hover { background: var(--border); }
     .cal-nav-center { flex: 1; min-width: 0; }
-    .cal-month-label { font-size: 1.12rem; font-weight: 700; color: var(--text); }
-    .cal-sub-label { font-size: .75rem; color: var(--text-muted); margin-top: .1rem; }
+    .cal-month-label { font-size: 1.3rem; font-weight: 700; color: var(--text); margin: 0; line-height: 1.3; }
+    .cal-span { font-size: .85rem; line-height: 1.5; }
+    .cal-span strong { font-weight: 700; }
     .cal-today-btn {
-      padding: .35rem .8rem;
-      border-radius: var(--radius);
+      padding: .55rem .9rem; border-radius: var(--radius); white-space: nowrap;
       border: 1px solid var(--border); background: var(--bg-secondary);
-      color: var(--text-muted); font-size: .8rem; cursor: pointer; font-weight: 600;
-      white-space: nowrap;
+      color: var(--text); font-size: .85rem; cursor: pointer; font-weight: 600;
     }
-    .cal-today-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .cal-today-btn:hover { border-color: var(--primary); }
 
-    /* ── Grid wrapper ── */
-    .cal-grid-wrap { padding: .75rem 1rem 1rem; }
+    /* ── Grid ── */
+    .cal-grid {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+    }
+    .cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .cal-row + .cal-row { border-top: 1px solid var(--cal-lines); }
+    .cal-row > * + * { border-left: 1px solid var(--cal-lines); }
+    .cal-wd { text-align: center; font-size: .75rem; font-weight: 700; color: var(--cal-muted); padding: .5rem 0; background: var(--bg-secondary); }
+    .cal-wd.weekend { color: var(--cal-weekend); }
 
-    /* ── Weekday header ── */
-    .cal-weekdays {
-      display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: .3rem;
+    .cal-day {
+      position: relative; width: 100%; height: 100%; min-height: 5.4rem; padding: .35rem .5rem .45rem;
+      display: flex; flex-direction: column; align-items: flex-start; gap: .1rem;
+      border: 0; border-radius: 0; background: transparent; color: var(--text);
+      font: inherit; text-align: left; cursor: pointer;
     }
-    .cal-wd {
-      text-align: center; font-size: .7rem; font-weight: 700;
-      color: var(--text-muted); padding: .25rem 0;
-      text-transform: uppercase; letter-spacing: .04em;
-    }
-    .cal-wd.weekend { color: var(--danger, #e53e3e); }
+    .cal-day.band { background: var(--cal-tint); }
+    .cal-day.starts { box-shadow: inset 4px 0 0 var(--cal-band); }
+    .cal-day.starts.selected { box-shadow: inset 6px 0 0 var(--cal-band); }
+    .cal-day:hover { background: color-mix(in srgb, var(--primary) 18%, transparent); }
+    .cal-day::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+    .cal-day.selected::after { border: 3px solid var(--primary); }
+    .cal-day:focus-visible { outline: none; }
+    .cal-day:focus-visible::after { border: 3px solid var(--primary); outline: 2px solid var(--text); outline-offset: -6px; }
 
-    /* ── Cell grid ── */
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .cal-west { font-size: 1.2rem; font-weight: 700; line-height: 1.75rem; min-width: 1.75rem; }
+    .cal-day.weekend .cal-west { color: var(--cal-weekend); }
+    .cal-day.outside .cal-west { color: var(--cal-muted); font-weight: 400; }
+    .cal-day.today .cal-west { background: var(--primary); color: var(--on-primary); border-radius: 999px; text-align: center; padding: 0 .3rem; font-weight: 700; }
+    .cal-line { font-size: .8rem; line-height: 1.3; font-weight: 600; }
+    .cal-day.outside .cal-line { font-weight: 400; }
+    .cal-zh { color: var(--cal-zh); }
+    .cal-is { color: var(--cal-is); }
+    .cal-name { font-size: .75rem; line-height: 1.25; font-weight: 700; overflow-wrap: break-word; max-width: 100%; }
+    .cal-event { text-decoration: underline; text-underline-offset: 2px; }
+    .cal-narrow { display: none; }
 
-    .cal-cell {
-      position: relative; padding: .35rem .2rem;
-      border-radius: var(--radius); cursor: pointer;
-      text-align: center; min-height: 3.8rem;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: flex-start;
-      transition: background var(--transition);
-      border: 1.5px solid transparent;
-      user-select: none;
-    }
-    .cal-cell:hover { background: var(--bg-secondary); }
-    .cal-cell.other-month { opacity: .32; pointer-events: none; }
-    .cal-cell.today { border-color: var(--primary); }
-    .cal-cell.selected { background: var(--primary) !important; }
-    .cal-cell.selected .cal-primary,
-    .cal-cell.selected .cal-secondary,
-    .cal-cell.selected .cal-tertiary { color: var(--on-primary) !important; }
-    .cal-cell.weekend-col .cal-primary { color: var(--danger, #e53e3e); }
-    .cal-cell.today .cal-primary { color: var(--primary); }
-    .cal-cell.selected .cal-primary { color: var(--on-primary); }
+    /* ── Legend: the selected day, explained ── */
+    .cal-legend { display: flex; gap: 1rem; align-items: flex-start; margin-top: .85rem; font-size: .85rem; }
+    .cal-legend-day { width: 6.8rem; flex-shrink: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--bg-card); }
+    .cal-legend-day .cal-day { cursor: default; }
+    .cal-legend-day .cal-day::after { display: none; }
+    .cal-legend ul { list-style: none; margin: 0; padding: 0; color: var(--cal-muted); line-height: 1.65; }
+    .cal-legend b { font-weight: 700; }
+    .cal-legend .cal-key-west { color: var(--text); }
+    .cal-swatch { display: inline-block; width: 1.5rem; height: .85rem; vertical-align: -.1rem; background: var(--cal-tint); box-shadow: inset 4px 0 0 var(--cal-band); }
 
-    .cal-primary {
-      font-size: 1rem; font-weight: 700; line-height: 1.2; color: var(--text);
-    }
-    .cal-secondary {
-      font-size: .62rem; color: var(--text-muted); line-height: 1.35; margin-top: .1rem;
-    }
-    .cal-tertiary {
-      font-size: .57rem; color: var(--text-muted); opacity: .75; line-height: 1.2;
-    }
-    .cal-marker {
-      position: absolute; top: 1px; right: 2px; font-size: .5rem;
-    }
+    /* ── Selected day ── */
+    .date-info-title { font-size: .85rem; font-weight: 700; color: var(--text-muted); margin-bottom: .85rem; }
+    .date-info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .date-info-cal { padding: .85rem 1rem; border-radius: var(--radius); border: 1.5px solid var(--border); text-align: center; }
+    .date-info-cal-label { font-size: .75rem; font-weight: 700; color: var(--text-muted); margin-bottom: .4rem; }
+    .date-info-cal-main { font-size: 1rem; font-weight: 700; color: var(--text); line-height: 1.4; }
+    .date-info-cal-sub { font-size: .8rem; color: var(--text-muted); margin-top: .2rem; line-height: 1.45; }
 
-    /* ── Legend ── */
-    .cal-legend {
-      display: flex; gap: 1rem; flex-wrap: wrap;
-      font-size: .73rem; color: var(--text-muted); margin-top: .6rem;
-    }
-    .cal-legend-item { display: flex; align-items: center; gap: .35rem; }
-    .cal-legend-dot { width: .55rem; height: .55rem; border-radius: 50%; display: inline-block; }
-
-    /* ── Date info panel ── */
-    .date-info-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
-    }
-    @media (max-width: 600px) { .date-info-grid { grid-template-columns: 1fr; } }
-    .date-info-cal {
-      padding: .85rem 1rem; border-radius: var(--radius);
-      border: 1.5px solid var(--border); text-align: center;
-      transition: border-color var(--transition);
-    }
-    .date-info-cal.active-cal { border-color: var(--primary); }
-    .date-info-cal-label {
-      font-size: .68rem; font-weight: 700; text-transform: uppercase;
-      letter-spacing: .06em; color: var(--text-muted); margin-bottom: .4rem;
-    }
-    .date-info-cal-main {
-      font-size: .95rem; font-weight: 700; color: var(--text); line-height: 1.4;
-    }
-    .date-info-cal-sub {
-      font-size: .75rem; color: var(--text-muted); margin-top: .3rem; line-height: 1.4;
-    }
-    .cal-info-tip {
-      font-size: .78rem; color: var(--text-muted); text-align: center; padding: .5rem 0;
-    }
-
-    /* ── Mobile ── */
-    @media (max-width: 480px) {
-      .cal-primary { font-size: .88rem; }
-      .cal-secondary { font-size: .57rem; }
-      .cal-tertiary { display: none; }
-      .cal-cell { min-height: 3rem; padding: .28rem .1rem; }
-      .cal-month-label { font-size: .95rem; }
+    /* ── Phones: everything stays visible, long names use their short form ── */
+    @media (max-width: 640px) {
+      .date-info-grid { grid-template-columns: 1fr; }
+      .cal-segments span { padding: .5rem .75rem; }
+      .cal-nav { flex-wrap: wrap; }
+      .cal-nav-center { order: -1; flex-basis: 100%; }
+      .cal-today-btn { margin-left: auto; }
+      .cal-app .cal-nav-btn { width: 2.75rem; height: 2.75rem; }
+      .cal-grid { margin: 0 -.5rem; }
+      .cal-day { min-height: 4.6rem; padding: .25rem .1rem .35rem; align-items: center; text-align: center; }
+      .cal-day.starts:not(.selected) { box-shadow: inset 3px 0 0 var(--cal-band); }
+      .cal-day.starts.selected { box-shadow: inset 5px 0 0 var(--cal-band); }
+      .cal-west { font-size: 1.05rem; text-align: center; }
+      .cal-line { font-size: .72rem; }
+      .cal-name { font-size: .69rem; }
+      .cal-wide { display: none; }
+      .cal-narrow { display: inline; }
+      .cal-legend-day { width: 3.6rem; }
     }
   </style>
 </head>
@@ -175,7 +160,7 @@
 
   <div class="tool-header">
     <h1>🗓️ World Calendar</h1>
-    <p>View any month across <strong>Gregorian</strong>, <strong>Chinese Lunar (农历)</strong>, and <strong>Islamic Hijri</strong> calendars. Click any day for a full date comparison.</p>
+    <p>See the <strong>Chinese lunar</strong> and <strong>Islamic Hijri</strong> date under every day of the Western calendar. Select a day for the full comparison.</p>
   </div>
 
 <section class="tool-about">
@@ -184,35 +169,44 @@
   <p>Perfect for people who need to <strong>coordinate across cultures and traditions</strong> &mdash; whether you're planning around Chinese New Year, Islamic holidays, or converting a Gregorian date into a Lunar equivalent for family events. Great for <strong>multicultural families, international teams, and the curious</strong>.</p>
 </section>
 
-  <!-- Tabs -->
-  <div class="cal-tabs">
-    <button class="cal-tab active" data-tab="gregorian">🌍 Gregorian</button>
-    <button class="cal-tab" data-tab="chinese">🐉 Chinese Lunar</button>
-    <button class="cal-tab" data-tab="islamic">☪️ Islamic Hijri</button>
-  </div>
+  <div class="cal-app" id="calApp" data-with="chinese">
 
-  <!-- Navigation -->
-  <div class="cal-nav">
-    <button class="cal-nav-btn" id="prevBtn" title="Previous month">&#8249;</button>
-    <div class="cal-nav-center">
-      <div class="cal-month-label" id="monthLabel"></div>
-      <div class="cal-sub-label" id="subLabel"></div>
+    <div class="cal-options">
+      <fieldset class="cal-choice" role="radiogroup" aria-labelledby="withLabel">
+        <span class="cal-choice-label" id="withLabel">Compare with</span>
+        <div class="cal-segments">
+          <label><input type="radio" name="with" value="chinese" checked><span>Chinese</span></label>
+          <label><input type="radio" name="with" value="islamic"><span>Islamic</span></label>
+          <label><input type="radio" name="with" value="both"><span>Both</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="cal-choice" role="radiogroup" aria-labelledby="weekLabel">
+        <span class="cal-choice-label" id="weekLabel">Week starts</span>
+        <div class="cal-segments">
+          <label><input type="radio" name="week" value="0" checked><span>Sun</span></label>
+          <label><input type="radio" name="week" value="1"><span>Mon</span></label>
+        </div>
+      </fieldset>
+      <label class="cal-check" id="zhOption"><input type="checkbox" id="zhCheck"> Show Chinese characters</label>
     </div>
-    <button class="cal-nav-btn" id="nextBtn" title="Next month">&#8250;</button>
-    <button class="cal-today-btn" id="todayBtn">Today</button>
-  </div>
 
-  <!-- Calendar -->
-  <div class="cal-grid-wrap card">
-    <div class="cal-weekdays" id="calWeekdays"></div>
-    <div class="cal-grid" id="calGrid"></div>
-  </div>
-  <div class="cal-legend" id="calLegend"></div>
+    <div class="cal-nav">
+      <button type="button" class="cal-nav-btn" id="prevBtn" aria-label="Previous month">&#8249;</button>
+      <div class="cal-nav-center" aria-live="polite">
+        <h2 class="cal-month-label" id="monthLabel"></h2>
+        <div id="spanLabels"></div>
+      </div>
+      <button type="button" class="cal-nav-btn" id="nextBtn" aria-label="Next month">&#8250;</button>
+      <button type="button" class="cal-today-btn" id="todayBtn">Today</button>
+    </div>
 
-  <!-- Selected date info -->
-  <div class="card mt-2" id="dateInfoCard" style="display:none">
-    <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:.85rem" id="dateInfoTitle"></div>
-    <div class="date-info-grid" id="dateInfoGrid"></div>
+    <div class="cal-grid" id="calGrid" role="grid" aria-labelledby="monthLabel"></div>
+    <div class="cal-legend" id="calLegend"></div>
+
+    <div class="card mt-2" id="dateInfoCard">
+      <div class="date-info-title" id="dateInfoTitle"></div>
+      <div class="date-info-grid" id="dateInfoGrid"></div>
+    </div>
   </div>
 
   <div class="card mt-2" style="font-size:.82rem;color:var(--text-muted)">
@@ -231,307 +225,8 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
-<script src="cal-lunar.js?v=20261230"></script>
-<script>
-/* ── State ─────────────────────────────────────────────────── */
-const today = new Date();
-today.setHours(0, 0, 0, 0);
-
-let navYear   = today.getFullYear();
-let navMonth  = today.getMonth();   // 0-indexed
-let activeTab = 'gregorian';
-let selectedDate = null;
-
-/* ── Intl Formatters (created once) ────────────────────────── */
-// Islamic civil tabular
-const fmtIslLong  = new Intl.DateTimeFormat('en-u-ca-islamic-civil', {
-  year: 'numeric', month: 'long', day: 'numeric'
-});
-const fmtIslNum   = new Intl.DateTimeFormat('en-u-ca-islamic-civil', {
-  month: 'numeric', day: 'numeric'
-});
-const fmtIslMonth = new Intl.DateTimeFormat('en-u-ca-islamic-civil', {
-  month: 'long', year: 'numeric'
-});
-
-/* ── Date info extractors ───────────────────────────────────── */
-function partsMap(formatter, date) {
-  try {
-    return Object.fromEntries(formatter.formatToParts(date).map(p => [p.type, p.value]));
-  } catch(e) { return {}; }
-}
-
-// Lunar dates come from cal-lunar.js, not from Intl, which gets some months wrong.
-function getChineseInfo(date) {
-  const l = OTLunar.fromDate(date);
-  return {
-    yearDisplay  : OTLunar.yearName(l.year).zh,
-    monthDisplay : OTLunar.monthZh(l),
-    dayDisplay   : String(l.day),
-    animal       : OTLunar.yearName(l.year),
-    isNewYear    : OTLunar.isNewYear(l),
-    official     : l.official,
-    dayNum       : l.day,
-  };
-}
-
-function getIslamicInfo(date) {
-  const p  = partsMap(fmtIslLong, date);
-  const pn = partsMap(fmtIslNum,  date);
-  return {
-    yearDisplay  : p.year   || '',
-    monthDisplay : p.month  || '',
-    dayDisplay   : p.day    || '',
-    monthNum     : parseInt(pn.month) || 0,
-    dayNum       : parseInt(pn.day)   || 0,
-  };
-}
-
-/* ── Gregorian helpers ──────────────────────────────────────── */
-const MONTH_NAMES = ['January','February','March','April','May','June',
-                     'July','August','September','October','November','December'];
-const DOW_NAMES   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-const DOW_SHORT   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-
-function sameDay(a, b) {
-  return a && b &&
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth()    === b.getMonth()    &&
-    a.getDate()     === b.getDate();
-}
-
-/* ── Render ─────────────────────────────────────────────────── */
-function render() {
-  renderHeader();
-  renderGrid();
-  renderLegend();
-  if (selectedDate) renderDateInfo(selectedDate);
-}
-
-// A Gregorian month nearly always touches two or more months of the other calendars, so the title
-// names the first and the last one.
-function chineseSpan(first, last) {
-  const a = getChineseInfo(first), b = getChineseInfo(last);
-  const name = c => c.yearDisplay + '年 ' + c.monthDisplay;
-  if (a.yearDisplay !== b.yearDisplay) return name(a) + ' – ' + name(b);
-  return a.monthDisplay === b.monthDisplay ? name(a) : name(a) + ' – ' + b.monthDisplay;
-}
-function islamicSpan(first, last) {
-  const a = getIslamicInfo(first), b = getIslamicInfo(last);
-  const name = i => i.monthDisplay + ' ' + i.yearDisplay + ' AH';
-  if (a.yearDisplay !== b.yearDisplay) return name(a) + ' – ' + name(b);
-  return a.monthDisplay === b.monthDisplay ? name(a) : a.monthDisplay + ' – ' + name(b);
-}
-
-function renderHeader() {
-  const first = new Date(navYear, navMonth, 1), last = new Date(navYear, navMonth + 1, 0);
-  const western = MONTH_NAMES[navMonth] + ' ' + navYear;
-  const chinese = chineseSpan(first, last), islamic = islamicSpan(first, last);
-  const [label, sub] = activeTab === 'gregorian' ? [western, chinese + '  ·  ' + islamic]
-                     : activeTab === 'chinese'   ? [chinese, western]
-                     :                             [islamic, western];
-  document.getElementById('monthLabel').textContent = label;
-  document.getElementById('subLabel').textContent = sub;
-}
-
-function renderGrid() {
-  // Weekday header
-  const wdEl = document.getElementById('calWeekdays');
-  wdEl.innerHTML = DOW_SHORT.map((n, i) =>
-    `<div class="cal-wd${i===0||i===6?' weekend':''}">${n}</div>`
-  ).join('');
-
-  // Build 42 cells (6 weeks)
-  const first  = new Date(navYear, navMonth, 1);
-  const startDow = first.getDay();
-  const grid = document.getElementById('calGrid');
-  grid.innerHTML = '';
-
-  for (let i = 0; i < 42; i++) {
-    const d = new Date(navYear, navMonth, 1 + i - startDow);
-    d.setHours(0, 0, 0, 0);
-    const isCur  = d.getMonth() === navMonth && d.getFullYear() === navYear;
-    const isToday = sameDay(d, today);
-    const isSel   = sameDay(d, selectedDate);
-    const isWknd  = d.getDay() === 0 || d.getDay() === 6;
-
-    const cell = document.createElement('div');
-    cell.className = 'cal-cell' +
-      (isCur  ? ''            : ' other-month') +
-      (isToday ? ' today'     : '') +
-      (isSel   ? ' selected'  : '') +
-      (isWknd  ? ' weekend-col' : '');
-    cell.innerHTML = buildCellHTML(d);
-    if (isCur) {
-      cell.addEventListener('click', () => {
-        selectedDate = new Date(d);
-        render();
-        document.getElementById('dateInfoCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
-    }
-    grid.appendChild(cell);
-  }
-}
-
-function buildCellHTML(date) {
-  const g = date.getDate();
-
-  if (activeTab === 'gregorian') {
-    const ch  = getChineseInfo(date);
-    const isl = getIslamicInfo(date);
-    const isCNY   = ch.isNewYear;
-    const isINY   = isl.monthNum === 1 && isl.dayNum === 1;
-    const marker  = isCNY ? '<span class="cal-marker">🐉</span>'
-                  : isINY ? '<span class="cal-marker">☪️</span>' : '';
-    // On first day of Chinese month, show month name instead of day
-    const chDay   = ch.dayNum === 1 ? ch.monthDisplay : ch.dayDisplay;
-    const islDay  = isl.dayDisplay || '';
-    return `${marker}
-      <span class="cal-primary">${g}</span>
-      <span class="cal-secondary">${escHtml(chDay)}</span>
-      <span class="cal-tertiary">${escHtml(islDay)}</span>`;
-
-  } else if (activeTab === 'chinese') {
-    const ch = getChineseInfo(date);
-    const isCNY = ch.isNewYear;
-    // First day of each Chinese month → show month name, else day name
-    const primary = ch.dayNum === 1 ? ch.monthDisplay : ch.dayDisplay;
-    const marker  = isCNY ? '<span class="cal-marker">🎊</span>' : '';
-    return `${marker}
-      <span class="cal-primary" style="font-size:.83rem">${escHtml(primary)}</span>
-      <span class="cal-secondary">${g}</span>`;
-
-  } else { // islamic
-    const isl = getIslamicInfo(date);
-    const isRamadan = isl.monthNum === 9;
-    const marker    = isl.monthNum === 1 && isl.dayNum === 1 ? '<span class="cal-marker">☪️</span>' : '';
-    const ramStyle  = isRamadan ? 'color:var(--primary);font-weight:800;' : '';
-    // First day of Islamic month → show month name below the number
-    const sub = isl.dayNum === 1 ? `<span class="cal-secondary" style="font-size:.55rem">${escHtml(isl.monthDisplay)}</span>` : '';
-    return `${marker}
-      <span class="cal-primary" style="${ramStyle}">${escHtml(isl.dayDisplay || '?')}</span>
-      ${sub}
-      <span class="cal-secondary">${g}</span>`;
-  }
-}
-
-function renderLegend() {
-  const el = document.getElementById('calLegend');
-  const border = `<span class="cal-legend-dot" style="border:1.5px solid var(--primary);background:transparent"></span>`;
-  if (activeTab === 'gregorian') {
-    el.innerHTML = `
-      <span class="cal-legend-item">${border} Today</span>
-      <span class="cal-legend-item">Middle row: Chinese lunar day &nbsp;·&nbsp; Bottom: Hijri day</span>
-      <span class="cal-legend-item">🐉 = Chinese New Year &nbsp; ☪️ = Islamic New Year</span>`;
-  } else if (activeTab === 'chinese') {
-    el.innerHTML = `
-      <span class="cal-legend-item">${border} Today</span>
-      <span class="cal-legend-item">Top: Chinese lunar day (month name on 1st) &nbsp;·&nbsp; Bottom: Gregorian day</span>
-      <span class="cal-legend-item">🎊 = Chinese New Year</span>`;
-  } else {
-    el.innerHTML = `
-      <span class="cal-legend-item">${border} Today</span>
-      <span class="cal-legend-item">Top: Hijri day (month name on 1st) &nbsp;·&nbsp; Bottom: Gregorian day</span>
-      <span class="cal-legend-item">🌙 Ramadan highlighted in accent color</span>`;
-  }
-}
-
-/* ── Date info panel ────────────────────────────────────────── */
-function renderDateInfo(date) {
-  const card = document.getElementById('dateInfoCard');
-  card.style.display = '';
-
-  document.getElementById('dateInfoTitle').textContent =
-    DOW_NAMES[date.getDay()] + ', ' +
-    MONTH_NAMES[date.getMonth()] + ' ' + date.getDate() + ', ' + date.getFullYear();
-
-  const ch  = getChineseInfo(date);
-  const isl = getIslamicInfo(date);
-
-  const animal = ch.animal.animalZh + '年 (' + ch.animal.animal + ' Year)';
-
-  const isCNY  = ch.isNewYear;
-  const isINY  = isl.monthNum === 1 && isl.dayNum === 1;
-  const isRam  = isl.monthNum === 9;
-
-  const grCls  = activeTab === 'gregorian' ? ' active-cal' : '';
-  const chCls  = activeTab === 'chinese'   ? ' active-cal' : '';
-  const islCls = activeTab === 'islamic'   ? ' active-cal' : '';
-
-  document.getElementById('dateInfoGrid').innerHTML = `
-    <div class="date-info-cal${escHtml(grCls)}">
-      <div class="date-info-cal-label">🌍 Gregorian</div>
-      <div class="date-info-cal-main">${MONTH_NAMES[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}</div>
-      <div class="date-info-cal-sub">${DOW_NAMES[date.getDay()]}</div>
-    </div>
-    <div class="date-info-cal${escHtml(chCls)}">
-      <div class="date-info-cal-label">🐉 Chinese Lunar</div>
-      <div class="date-info-cal-main">${escHtml(ch.yearDisplay)}年 ${escHtml(ch.monthDisplay)} ${escHtml(ch.dayDisplay)}</div>
-      <div class="date-info-cal-sub">
-        ${escHtml(animal)}
-        ${isCNY ? '<br>🎊 Chinese New Year' : ''}
-        ${ch.official ? '' : `<br>Estimated: official dates cover ${escHtml(OTLunar.FROM_YEAR)}–${escHtml(OTLunar.TO_YEAR)}`}
-      </div>
-    </div>
-    <div class="date-info-cal${escHtml(islCls)}">
-      <div class="date-info-cal-label">☪️ Islamic Hijri</div>
-      <div class="date-info-cal-main">${escHtml(isl.dayDisplay)} ${escHtml(isl.monthDisplay)} ${escHtml(isl.yearDisplay)} AH</div>
-      <div class="date-info-cal-sub">
-        ${isRam ? '🌙 Ramadan' : ''}
-        ${isINY ? 'Islamic New Year (Muharram 1)' : ''}
-        ${!isRam && !isINY ? '&nbsp;' : ''}
-      </div>
-    </div>
-  `;
-}
-
-/* ── Navigation ─────────────────────────────────────────────── */
-document.getElementById('prevBtn').addEventListener('click', () => {
-  if (--navMonth < 0) { navMonth = 11; navYear--; }
-  render();
-});
-document.getElementById('nextBtn').addEventListener('click', () => {
-  if (++navMonth > 11) { navMonth = 0; navYear++; }
-  render();
-});
-document.getElementById('todayBtn').addEventListener('click', () => {
-  navYear = today.getFullYear();
-  navMonth = today.getMonth();
-  selectedDate = new Date(today);
-  render();
-  document.getElementById('dateInfoCard').style.display = '';
-});
-
-/* ── Tab switching ───────────────────────────────────────────── */
-document.querySelectorAll('.cal-tab').forEach(btn => {
-  btn.addEventListener('click', () => {
-    activeTab = btn.dataset.tab;
-    document.querySelectorAll('.cal-tab').forEach(b => b.classList.toggle('active', b === btn));
-    render();
-  });
-});
-
-/* ── Keyboard navigation ─────────────────────────────────────── */
-document.addEventListener('keydown', e => {
-  // leave typing, form controls and browser shortcuts (Alt+Left = Back) alone
-  if (!selectedDate || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable], dialog')) return;
-  let d = new Date(selectedDate);
-  if      (e.key === 'ArrowLeft')  d.setDate(d.getDate() - 1);
-  else if (e.key === 'ArrowRight') d.setDate(d.getDate() + 1);
-  else if (e.key === 'ArrowUp')    d.setDate(d.getDate() - 7);
-  else if (e.key === 'ArrowDown')  d.setDate(d.getDate() + 7);
-  else return;
-  e.preventDefault();
-  selectedDate = d;
-  navYear  = d.getFullYear();
-  navMonth = d.getMonth();
-  render();
-});
-
-/* ── Init ────────────────────────────────────────────────────── */
-selectedDate = new Date(today);
-render();
-</script>
+<script src="cal-lunar.js?v=20261231"></script>
+<script src="cal-text.js?v=20261231"></script>
+<script src="calendar.js?v=20261231"></script>
 </body>
 </html>

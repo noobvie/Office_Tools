@@ -101,9 +101,22 @@
   /** '正月', or '閏六月' for an extra month. */
   function monthZh(l) { return (l.leap ? '閏' : '') + MONTHS_ZH[l.month - 1]; }
 
+  /** '初一', '廿九', '三十' */
+  function dayZh(l) {
+    if (l.day === 10) return '初十';
+    if (l.day === 20) return '二十';
+    if (l.day === 30) return '三十';
+    return '初十廿'[Math.floor(l.day / 10)] + '一二三四五六七八九'[l.day % 10 - 1];
+  }
+
+  /** 'Month 1'; 'Extra month 6' for the additional month that follows month 6 in some years. */
+  function monthEn(l) { return (l.leap ? 'Extra month ' : 'Month ') + l.month; }
+
+  function yearEn(l) { return 'Year of the ' + yearName(l.year).animal; }
+
   const isNewYear = l => l.month === 1 && l.day === 1 && !l.leap;
 
-  const api = { fromDate, yearName, monthZh, isNewYear, FROM_YEAR, TO_YEAR };
+  const api = { fromDate, yearName, monthZh, dayZh, monthEn, yearEn, isNewYear, FROM_YEAR, TO_YEAR };
   root.OTLunar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
