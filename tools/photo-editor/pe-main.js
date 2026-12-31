@@ -6,12 +6,18 @@
 
   /* ── opening ── */
 
+  /** Files that were dropped: photos, and LUTs for the Looks panel. */
+  function addDropped(files) {
+    const photos = peLooks.take(files);
+    if (photos.length) peBatch.add(photos);
+  }
+
   $('openFileInput').accept = OTPhotoFormats.accept + ',' + pePdf.accept;
   $('openFormats').textContent = [...OTPhotoFormats.FORMATS, pePdf].map(f => f.label).join(' · ');
   $('openLimits').textContent = OTPhotoFormats.limitsText;
-  OTPhotoUi.bindDropZone($('openDrop'), $('openFileInput'), peBatch.add);
+  OTPhotoUi.bindDropZone($('openDrop'), $('openFileInput'), addDropped);
   // Anywhere else on the page, or the browser would leave the page and open the file itself.
-  OTPhotoUi.bindDrop(document.body, peBatch.add);
+  OTPhotoUi.bindDrop(document.body, addDropped);
   $('addBtn').addEventListener('click', () => $('openFileInput').click());
 
   /* ── what the page shows ── */
@@ -55,6 +61,7 @@
     document.querySelectorAll('.panel-content').forEach(p => p.classList.toggle('active', p.dataset.panel === panel));
     button.scrollIntoView({ block: 'nearest', inline: 'nearest' });    // on a phone the buttons are a row that scrolls
     peTools.use(panel);
+    peLooks.show(panel === 'looks');
   });
 
   // The photo stays in view below the site's header, whose height depends on theme and width.

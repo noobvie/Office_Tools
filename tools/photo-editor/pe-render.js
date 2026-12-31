@@ -60,6 +60,17 @@ const peRender = (() => {
     return photo.stats;
   }
 
+  /** The photo's pixels without settings, texts and shapes, `longest` at most -> ImageData */
+  function sample(longest) {
+    const mini = makeMini(), { width, height } = fit(mini.canvas.width, mini.canvas.height, { longest });
+    const ctx = canvasContext(width, height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(mini.canvas, 0, 0, width, height);
+    const image = ctx.getImageData(0, 0, width, height);
+    release(mini.canvas, ctx.canvas);
+    return image;
+  }
+
   /** The same as a small JPEG, for the list. */
   async function copy() {
     const ctx = makeMini();
@@ -101,7 +112,7 @@ const peRender = (() => {
   /** Brings `toned` up to date. -> false when base changed meanwhile, so that it has to be done again */
   async function tone() {
     const source = small, target = toned, { width, height } = small.canvas;
-    const wanted = OTEnhance.atScale(settings(), width / main.width), key = JSON.stringify(wanted);
+    const wanted = OTEnhance.atScale(settings(), width / main.width), key = OTEnhance.keyOf(wanted);
     if (key === tonedFor) return true;
     tonedFor = '';
     await OTEnhance.renderBands(source.canvas, target, width, height, wanted, { bandRows: rowsPerBand(width, wanted), onYield: nextTask });
@@ -281,10 +292,10 @@ const peRender = (() => {
   /** Goes on with other pixels from the photo's file. Settings, texts and shapes stay, edits of the pixels do
       not. prepared = what OTPhotoFormats.prepare() gave -> a note for the user, or '' */
   async function reread(prepared) {
-    const { photo } = peState, { value, note } = await decode(prepared), { auto, adj } = photo;
+    const { photo } = peState, { value, note } = await decode(prepared), { auto, look, adj } = photo;
     const overlays = peOverlays.scaled(photo.overlays, value.canvas.width / main.width);
     peState.resetEdits(photo);
-    Object.assign(photo, { prepared, overlays, auto, adj, saved: '' });       // the fingerprint does not know the file
+    Object.assign(photo, { prepared, overlays, auto, look, adj, saved: '' });       // the fingerprint does not know the file
     setBase(value);
     await finish();
     return note;
@@ -459,17 +470,17 @@ const peRender = (() => {
   }
 
   /** The finished photo as a file. type = MIME type, quality 0..1
-      @returns {Promise<{blob:Blob, look:string}>} look = fingerprint of what is in the file */
+      @returns {Promise<{blob:Blob, print:string}>} print = fingerprint of what is in the file */
   async function toFile(type, quality) {
     await settled();
-    const look = peState.fingerprint(peState.photo);                 // encode() copies the canvas before it first waits
-    return { blob: await OTPhotoBatch.encode(main, type, quality), look };
+    const print = peState.fingerprint(peState.photo);                // encode() copies the canvas before it first waits
+    return { blob: await OTPhotoBatch.encode(main, type, quality), print };
   }
 
   return {
     get size() { return { width: main.width, height: main.height }; },
     open, store, clear, reset, reread, restore, keepTiles, dropTiles() { kept = null; }, applySettings, edit, endEdit, editPixels, cutOut, replace, resize,
-    update, finishSoon, measure, copy, showDraft, addOverlay, removeLastOverlay, colourAt, toFile,
+    update, finishSoon, measure, sample, copy, showDraft, addOverlay, removeLastOverlay, colourAt, toFile,
     /** Shows the photo without its adjustments while `on`. */
     compare(on) { comparing = on; paint(); },
     /** Keeps main off the screen while `on`: without a GPU, each frame that redraws it slows all other work. */

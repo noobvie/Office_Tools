@@ -47,10 +47,10 @@ const peExport = (() => {
     const format = formatFor(photo), { type, label } = OUTPUTS[format];
     peState.say('Preparing the photo…');
     try {
-      const { blob, look } = await peRender.toFile(type, qualityFor(format) / 100);
+      const { blob, print } = await peRender.toFile(type, qualityFor(format) / 100);
       const name = OTPhotoBatch.outputName(photo.name, blob, SUFFIX);
       OTPhotoBatch.saveBlob(blob, name);
-      photo.saved = look;
+      photo.saved = print;
       peState.say(`✅ Downloaded as ${name}` + (blob.type === type ? '' : `. This browser cannot write ${label}, so it is a PNG.`), 'ok');
       peState.changed();
     } catch (e) {
@@ -64,11 +64,11 @@ const peExport = (() => {
     box: $('peProgress'), bar: $('peProgressBar'), text: $('peProgressText'), cancel: $('peCancel'),
   });
 
-  /** The finished file of one photo, made from its data: { blob, width, height, note, look }. look = the
+  /** The finished file of one photo, made from its data: { blob, width, height, note, print }. print = the
       fingerprint of what is in the file. The user can add a text or a shape meanwhile. */
   async function render(photo, { signal }) {
     const format = formatFor(photo), source = peState.pixelsOf(photo);
-    const overlays = [...photo.overlays], look = peState.fingerprint(photo);
+    const overlays = [...photo.overlays], print = peState.fingerprint(photo);
     photo.state = 'saving';
     photo.error = '';
     peState.changed();
@@ -80,7 +80,7 @@ const peExport = (() => {
           paint: overlays.length ? ctx => peOverlays.drawAll(ctx, overlays, photo.size) : null,
         });
       const kept = format !== chosen && 'Saved as PNG to keep the transparent parts';
-      return { ...out, look, note: [out.note, kept].filter(Boolean).join('. ') };
+      return { ...out, print, note: [out.note, kept].filter(Boolean).join('. ') };
     } catch (e) {
       if (!signal.aborted) photo.error = e.message;
       throw e;
@@ -127,7 +127,7 @@ const peExport = (() => {
         ({ blob, name: OTPhotoBatch.uniqueName(used, OTPhotoBatch.outputName(item.name, blob, SUFFIX)) }));
       progress.finish('Building the ZIP…');
       const how = files.length ? await OTPhotoBatch.saveFiles(files, ZIP_NAME) : '';
-      for (const { item, value } of good) item.saved = value.look;
+      for (const { item, value } of good) item.saved = value.print;
       const summary = OTPhotoUi.describeRun({
         verb: 'saved', done: good.length, total: todo.length + unopened, failed: todo.length - good.length, unopened,
       });

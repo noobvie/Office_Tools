@@ -163,7 +163,7 @@
    *   quality  1..100, ignored for png
    *   longest  longest side in pixels; 0 = as it is. Never enlarges.
    *   width, height   exact size instead of longest
-   *   auto, adj       edits, as in OTEnhance.renderBands()
+   *   auto, look, adj  edits, as in OTEnhance.renderBands()
    * @param {{signal?:AbortSignal, paint?:function}} [options]  paint(context) draws on top of the
    *   photo before it is encoded, for example a text; its canvas has the size of the finished file
    * @returns {Promise<{blob:Blob, width:number, height:number, note:string}>} note: what differs from
@@ -181,7 +181,7 @@
 
     const { value: { blob }, width, height, note } = await atDeviceSize(wanted, size => runTask('render', {
       blob: prepared.blob, ...size, type, quality: settings.quality / 100,
-      edits: { auto: settings.auto, adj: settings.adj },
+      edits: { auto: settings.auto, look: settings.look, adj: settings.adj },
     }, { signal, paint }));
     const notes = [note, blob.type !== type && `This browser cannot write ${label}, so it is a PNG`];
     return { blob, width, height, note: notes.filter(Boolean).join('. ') };

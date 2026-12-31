@@ -22,7 +22,7 @@ const peUndo = (() => {
   /* ── the history of a photo ── */
 
   function stateNow(photo) {
-    return { data: { ...peState.stateOf(photo), overlays: [...photo.overlays] }, look: peState.fingerprint(photo) };
+    return { data: { ...peState.stateOf(photo), overlays: [...photo.overlays] }, print: peState.fingerprint(photo) };
   }
 
   const NO_COPY = 'This step cannot be undone: there was not enough memory for a copy of the photo.';
@@ -118,7 +118,7 @@ const peUndo = (() => {
   async function startStroke(photo, label) {
     endStroke();
     const mine = stroke = { photo, label, tiles: null, kept: true };
-    if (photo.auto.on || !OTEnhance.isNeutral({ adj: photo.adj })) {
+    if (photo.auto.on || peState.hasSettings(photo)) {
       // They become part of all pixels, not only of those under the brush.
       try {
         if (await peRender.store()) peState.say('');

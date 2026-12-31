@@ -1,4 +1,4 @@
-/* World Calendar page: draws the month grid, the legend and the selected day.
+/* World Calendar page: draws the month grid, the legend, the selected day and the converter.
    What a date is called comes from cal-text.js. */
 (function () {
   'use strict';
@@ -166,10 +166,53 @@
         sub(i.newYear && 'Islamic New Year'), sub(i.ramadan && '🌙 Ramadan')));
   }
 
+  /* ---- converter: a second view of the selected day, with fields that can be changed ---- */
+
+  const RANGE_NOTE = `This calendar covers January 1, ${MIN_YEAR} to December 31, ${MAX_YEAR}.`;
+  const monthValue = m => m.month + (m.leap ? '+' : '');
+  const isoDate = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  function setField(el, value) { if (el.value !== value) el.value = value; }   // leaves a field being typed in alone
+
+  function drawConverter(note = '') {
+    const c = T.chinese(selected), months = OTLunar.monthsOf(c.lunarYear);
+    const month = months.find(m => m.month === c.month && m.leap === c.leap);
+    setField($('westInput'), isoDate(selected));
+    setField($('lunarYear'), String(c.lunarYear));
+    $('lunarPeriod').textContent = T.yearPeriod(c.lunarYear);
+    $('lunarMonth').replaceChildren(...months.map(m => h('option', { value: monthValue(m) },
+      OTLunar.monthEn(m) + (settings.zh ? ' ' + OTLunar.monthZh(m) : ''))));
+    $('lunarMonth').value = monthValue(month);
+    $('lunarDay').replaceChildren(...Array.from({ length: month.days }, (_, i) => h('option', { value: String(i + 1) }, String(i + 1))));
+    $('lunarDay').value = String(c.day);
+    $('convertResult').textContent = T.western(selected) + ' = ' + T.chineseLong(c) + (c.official ? '' : ' (estimated)');
+    $('convertNotes').replaceChildren(...[note, T.oldYearNote(selected)].filter(Boolean).map(text => h('p', { class: 'cal-convert-note' }, text)));
+  }
+
+  /** Goes to a date from the converter. The card stays where it is on the screen while the calendar above changes height. */
+  function convertTo(date, note) {
+    if (!inRange(date.getFullYear())) return drawConverter(RANGE_NOTE);
+    const top = $('convertCard').getBoundingClientRect().top;
+    select(date);
+    if (note) drawConverter(note);
+    scrollBy({ top: $('convertCard').getBoundingClientRect().top - top, behavior: 'instant' });
+  }
+
+  // The lunar date asked for, kept while only the year changes. Someone born on day 30 who steps through
+  // the years gets day 30 back after a year in which that month has 29 days.
+  let asked = null;
+  function fromLunarFields(e) {
+    const [month, extra] = $('lunarMonth').value.split('+');
+    const fields = { month: +month, leap: extra !== undefined, day: +$('lunarDay').value };
+    const keep = e.target === $('lunarYear') && asked || fields;
+    const wanted = { ...keep, year: +$('lunarYear').value }, used = OTLunar.closest(wanted);
+    convertTo(OTLunar.toDate(used), T.closestNote(wanted, used));
+    asked = keep;       // after convertTo, because selecting any other day forgets it
+  }
+
   function render() {
     $('calApp').dataset.with = settings.with;
     $('zhOption').hidden = !showsChinese();
-    drawTitle(); drawGrid(); drawLegend(); drawDay();
+    drawTitle(); drawGrid(); drawLegend(); drawDay(); drawConverter();
   }
 
   /* ---- actions ---- */
@@ -177,6 +220,7 @@
   function select(date, focus) {
     if (!inRange(date.getFullYear())) return;
     selected = date;
+    asked = null;
     nav = new Date(date.getFullYear(), date.getMonth(), 1);
     render();
     if (focus) focusDay(focus);
@@ -207,6 +251,31 @@
   $('copyBtn').addEventListener('click', e => {
     if (!e.target.classList.contains('copied')) copyText(T.copyText(selected), e.target);
   });
+
+  // The first and last lunar year each lie partly inside the range: 1582 ends in January 1583.
+  const lunarYearOk = year => year >= MIN_YEAR - 1 && year <= MAX_YEAR;
+  $('westInput').min = MIN_YEAR + '-01-01';
+  $('westInput').max = MAX_YEAR + '-12-31';
+  $('lunarYear').min = MIN_YEAR - 1;
+  $('lunarYear').max = MAX_YEAR;
+  // Half-typed years ("0198" on the way to 1985) are out of range and wait for the next digit.
+  // On leaving a field it shows the selected day again, with the reason if the year was out of range.
+  $('westInput').addEventListener('input', e => {
+    const [y, m, d] = e.target.value.split('-').map(Number);
+    if (inRange(y)) convertTo(new Date(y, m - 1, d));
+  });
+  $('westInput').addEventListener('blur', e => {
+    if (e.target.value !== isoDate(selected)) drawConverter(e.target.value ? RANGE_NOTE : '');
+  });
+  $('lunarYear').addEventListener('input', e => { if (/^\d{4}$/.test(e.target.value) && lunarYearOk(+e.target.value)) fromLunarFields(e); });
+  $('lunarYear').addEventListener('blur', e => {
+    if (+e.target.value !== T.chinese(selected).lunarYear) drawConverter(e.target.value ? RANGE_NOTE : '');
+  });
+  $('lunarMonth').addEventListener('change', fromLunarFields);
+  $('lunarDay').addEventListener('change', fromLunarFields);
+  // Read results aloud only while the converter is in use; the grid speaks for itself.
+  $('convertCard').addEventListener('focusin', () => $('convertStatus').setAttribute('aria-live', 'polite'));
+  $('convertCard').addEventListener('focusout', () => $('convertStatus').removeAttribute('aria-live'));
 
   for (const input of document.querySelectorAll('.cal-options input[type="radio"]')) {
     input.checked = settings[input.name] === input.value;

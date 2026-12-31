@@ -7,9 +7,11 @@
      const settings = { auto: OTEnhance.atStrength(recipe, 0.8), adj: { brightness: 110 } };
      await OTEnhance.renderBands(bitmap, ctx, w, h, settings);
 
-   `settings`: auto = a recipe from atStrength(), or null for off; adj = slider values, where
+   `settings`: auto = a recipe from atStrength(), or null for off; look = { id, strength: 0..1, lut },
+   a color table for photo-lut.js, which has to be loaded then, or null; adj = slider values, where
    anything missing is neutral (see NEUTRAL). Auto Enhance is a layer of its own under the
-   sliders: levels and gamma have no honest equivalent in "Brightness %".
+   sliders: levels and gamma have no honest equivalent in "Brightness %". The look lies between
+   the two: it gets a well exposed photo, and the sliders correct what the user sees.
 
    Pixels are always RGBA in a Uint8ClampedArray and are changed in place. (A plain
    Uint8Array would wrap around instead of clamping.) Alpha is never changed.
@@ -437,17 +439,18 @@
 
   /** True when rendering with these settings would change no byte. */
   function isNeutral(settings) {
-    const { auto, adj } = settings || {};
+    const { auto, look, adj } = settings || {};
     const a = normaliseAdj(adj);
-    return isColourNeutral(a) && a.blur === 0 && a.sharpen === 0 &&
+    return isColourNeutral(a) && a.blur === 0 && a.sharpen === 0 && !(look && look.strength > 0) &&
       (!auto || (isToneNeutral(auto) && !(auto.sharpen > 0)));
   }
 
   /** All steps in their fixed order, in place. Neutral steps are skipped. Returns `rgba`. */
   function render(rgba, w, h, settings) {
-    const { auto, adj } = settings || {};
+    const { auto, look, adj } = settings || {};
     const a = normaliseAdj(adj);
     if (auto) applyTone(rgba, auto);
+    if (look && look.strength > 0) root.OTLut.apply(rgba, look.lut, look.strength);
     applyManual(rgba, a);
     blur(rgba, w, h, a.blur);
     if (auto) sharpen(rgba, w, h, auto.sharpen);
@@ -457,13 +460,17 @@
 
   /** The same look on a copy scaled by k. Sharpening acts on details of a pixel or two, most of which a
       smaller copy does not show: at visible scales its effect shrinks with k squared. */
-  function atScale({ auto, adj }, k) {
+  function atScale({ auto, look, adj }, k) {
     const a = normaliseAdj(adj);
     return {
+      look,
       auto: auto && { ...auto, sharpen: auto.sharpen * k * k },
       adj: { ...a, blur: a.blur * k, sharpen: a.sharpen * k * k },
     };
   }
+
+  /** Settings as a text that differs when their result does. The id of a look stands for its color table. */
+  const keyOf = settings => JSON.stringify(settings, (name, value) => (name === 'lut' ? undefined : value));
 
   /** Rows above and below a band that its result depends on: one per sharpening, plus the blur's reach. */
   function bandPadding(settings) {
@@ -539,7 +546,7 @@
     NEUTRAL,
     analyse, autoRecipe, atStrength,
     applyTone, applyManual, blur, sharpen, sharpenManual,
-    isNeutral, atScale, render, bandPadding, bandPlan, renderBands, makeCanvas: defaultCanvas,
+    isNeutral, atScale, keyOf, render, bandPadding, bandPlan, renderBands, makeCanvas: defaultCanvas,
   });
   root.OTEnhance = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -89,7 +89,8 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
 - `../../js/photo-*.js` — **shared by image-converter (`ic-*.js`) and photo-editor (`pe-*.js`)**. One way only:
   page → `photo-ui` (controls), `photo-batch` (queue, names, ZIP) → `photo-formats` (the table of input formats: a new
   format is a new row) → `photo-cr3` and `photo-tasks` (one line for all pixel work, worker or page) → `photo-worker` (the
-  pixel work) → `photo-enhance` (Auto Enhance math), `photo-raw` (RAW decoding with `js/vendor/flashraw-*`).
+  pixel work) → `photo-enhance` (Auto Enhance math), `photo-lut` (color tables, `.cube` files), `photo-raw` (RAW decoding with
+  `js/vendor/flashraw-*`). `photo-looks` (the looks as formulas, editor only) makes tables for `photo-lut`.
   - All of them and the `ic-`/`pe-` files carry **one `?v=`** in both pages: change any, bump all (the worker takes it over).
   - CR3 gives the JPEG the camera stored. It has no EXIF orientation and no color space of its own, so `photo-cr3` adds
     EXIF and ICC blocks from the CR3; without them photos lie on their side and Adobe RGB looks dull.
@@ -98,7 +99,7 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
   - Remove Background: `photo-cutout.js` + its worker, which checks runtime and model against a SHA-256. Do not go back to
     `@imgly/background-removal`: it is AGPL.
   - Only one photo is worked on at a time (the editor also holds the one on screen); the rest are Blobs and data.
-  - Undo in the editor: changes of settings, texts and shapes become steps by themselves, if `auto`, `adj` and each overlay
+  - Undo in the editor: changes of settings, texts and shapes become steps by themselves, if `auto`, `look`, `adj` and each overlay
     are replaced, never changed in place. Whatever changes pixels goes through `peUndo.around()` or `startStroke()`/`endStroke()`;
     otherwise the photo's history starts anew.
   - Tests: `backend/test/photo-*.test.js` (no pixels: check drawing and encoding in a real browser).

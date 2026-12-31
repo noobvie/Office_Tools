@@ -4,7 +4,7 @@
    A history is { states, at }: what the photo was like at first and after each step, oldest first. `at` is
    the state it is in now; what comes after it can be redone. A state is
      data      peState.stateOf() the photo
-     look      peState.fingerprint() of the photo
+     print     peState.fingerprint() of the photo
      label     what the step that led here is called, for the user
      tiles     for a brush: the pixels that the step changed, see pe-tiles.js. Without them, a step that
                changed pixels has data.edited or data.prepared on both sides
@@ -17,7 +17,7 @@ const peHistory = (() => {
   const MERGE_MS = 1000;           // for arrow keys, where there is no gesture
 
   const samePixels = (a, b) => a.data.edits === b.data.edits && a.data.prepared === b.data.prepared;
-  const isSame = (a, b) => samePixels(a, b) && a.look === b.look;
+  const isSame = (a, b) => samePixels(a, b) && a.print === b.print;
 
   const create = state => ({ states: [{ label: '', kind: '', tiles: null, ...state }], at: 0 });
 
@@ -38,11 +38,14 @@ const peHistory = (() => {
   /** What differs between two states, other than pixels -> { kind, label }. Only a step with a kind can go
       on in the next change. */
   function describe({ data: a }, { data: b }) {
-    const auto = JSON.stringify(a.auto) !== JSON.stringify(b.auto);
+    const differs = key => JSON.stringify(a[key]) !== JSON.stringify(b[key]);
+    const auto = differs('auto'), look = differs('look');
     const sliders = Object.keys(SLIDERS).filter(key => a.adj[key] !== b.adj[key]);
     const overlays = a.overlays.length !== b.overlays.length || a.overlays.some((o, i) => o !== b.overlays[i]);
-    if (auto + (sliders.length > 0) + overlays !== 1) return { kind: '', label: 'Edit' };
+    if (auto + look + (sliders.length > 0) + overlays !== 1) return { kind: '', label: 'Edit' };
     if (auto) return { kind: 'auto', label: 'Auto Enhance' };
+    // Trying one look after the other is a step each time.
+    if (look) return a.look && b.look && a.look.id === b.look.id ? { kind: 'look', label: 'Look strength' } : { kind: '', label: 'Look' };
     if (overlays) return { kind: '', label: describeOverlays(a.overlays, b.overlays) };
     return sliders.length === 1 ? { kind: sliders[0], label: SLIDERS[sliders[0]] } : { kind: '', label: 'Sliders' };
   }

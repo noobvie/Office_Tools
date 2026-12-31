@@ -232,8 +232,8 @@ const peBatch = (() => {
 
   const usable = () => photos.filter(p => p.state !== 'unusable');
 
-  /** Sets `key`, 'auto' or 'adj', of every photo to valueOf(photo). It is a step in the history of each. Undoing
-      it for all leaves photos alone that got another value since. */
+  /** Sets `key`, 'auto', 'look' or 'adj', of every photo to valueOf(photo). It is a step in the history of
+      each. Undoing it for all leaves photos alone that got another value since. */
   function setForAll(key, valueOf, message) {
     const changes = usable().map(photo => {
       const before = photo[key];

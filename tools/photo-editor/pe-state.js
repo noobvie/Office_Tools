@@ -15,6 +15,7 @@
      size               { width, height } on screen, once it was there: a small device scales photos down
      stats              OTEnhance.analyse() of the pixels as they are now, or null until needed
      auto               Auto Enhance: { on, strength }, strength in percent
+     look               the ready-made mood on it: { id, strength }, see photo-looks.js, or null
      adj                the seven sliders, see OTEnhance.NEUTRAL
      overlays           texts and shapes, oldest first; see pe-overlays.js
      sampled            the color picked for Replace Color as [r, g, b], or null
@@ -25,7 +26,7 @@
                         null when there are none, or when the canvases in pe-render.js are ahead of them
      saved              fingerprint() of what was downloaded last, or ''. Undo does not change what was downloaded
      history            the steps that can be undone, see pe-history.js; null until the file was read
-   `auto`, `adj` and each text or shape are replaced and never changed in place: the history keeps them.
+   `auto`, `look`, `adj` and each text or shape are replaced and never changed in place: the history keeps them.
    Nothing else on the page remembers anything about a photo, except the canvases of the one on screen. */
 const peState = (() => {
   'use strict';
@@ -33,7 +34,7 @@ const peState = (() => {
   let photo = null, lastId = 0, lastEdit = 0;
   const listeners = [];
 
-  const neutralSettings = () => ({ auto: { on: false, strength: 100 }, adj: { ...OTEnhance.NEUTRAL } });
+  const neutralSettings = () => ({ auto: { on: false, strength: 100 }, look: null, adj: { ...OTEnhance.NEUTRAL } });
 
   const noEdits = () => ({
     stats: null, ...neutralSettings(), overlays: [], sampled: null, hasTransparency: false,
@@ -49,21 +50,23 @@ const peState = (() => {
   const changed = () => { if (photo) listeners.forEach(show => show(photo)); };
 
   /** The photo's settings for OTEnhance.renderBands(). Auto Enhance needs photo.stats. */
-  function settingsOf({ stats, auto, adj }) {
+  function settingsOf({ stats, auto, look, adj }) {
     const recipe = auto.on && stats ? OTEnhance.autoRecipe(stats) : null;
-    return { auto: recipe && OTEnhance.atStrength(recipe, auto.strength / 100), adj: { ...adj } };
+    return { auto: recipe && OTEnhance.atStrength(recipe, auto.strength / 100), look: OTLooks.settingsOf(look), adj: { ...adj } };
   }
 
   /** The photo's pixels without settings, texts and shapes, as { blob, width, height }. For the photo on
       screen call peRender.store() first. */
   const pixelsOf = target => target.edited || target.prepared;
 
-  const isEdited = ({ edits, overlays, auto, adj }) =>
-    edits > 0 || overlays.length > 0 || (auto.on && auto.strength > 0) || !OTEnhance.isNeutral({ adj });
+  const hasSettings = ({ auto, look, adj }) =>
+    (auto.on && auto.strength > 0) || (!!look && look.strength > 0) || !OTEnhance.isNeutral({ adj });
+
+  const isEdited = target => target.edits > 0 || target.overlays.length > 0 || hasSettings(target);
 
   /** The same text as long as the photo looks the same. */
-  const fingerprint = ({ edits, overlays, auto, adj }) =>
-    JSON.stringify([edits, overlays, auto.on ? auto.strength : 0, adj]);
+  const fingerprint = ({ edits, overlays, auto, look, adj }) =>
+    JSON.stringify([edits, overlays, auto.on ? auto.strength : 0, look && look.strength > 0 ? look : null, adj]);
 
   const isSaved = target => target.saved === fingerprint(target);
 
@@ -113,7 +116,7 @@ const peState = (() => {
     get photo() { return photo; },
     select(next) { photo = next; },
     onChange(show) { listeners.push(show); },
-    create, changed, settingsOf, pixelsOf, isEdited, isSaved, fingerprint, exclusive, onPhoto, notice, say,
+    create, changed, settingsOf, pixelsOf, hasSettings, isEdited, isSaved, fingerprint, exclusive, onPhoto, notice, say,
     /** The number for `edits` after the pixels were changed. */
     nextEdit: () => ++lastEdit,
     /** Everything about a photo that an edit, a reset or reading its file anew can change. peRender.restore()

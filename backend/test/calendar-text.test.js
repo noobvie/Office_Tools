@@ -87,3 +87,24 @@ test('the copied text', () => {
 test('the date is written out for screen readers', () => {
   assert.equal(T.western(day(2027, 2, 6)), 'Saturday, February 6, 2027');
 });
+
+test('the Western period of a lunar year', () => {
+  assert.equal(T.yearPeriod(2027), 'Year of the Goat: February 6, 2027 to January 25, 2028');
+  assert.equal(T.yearPeriod(1901), 'Year of the Ox: February 19, 1901 to February 7, 1902');
+  assert.match(T.yearPeriod(2100), /^Year of the Monkey: February 9, 2100 to January 28, 2101 \(estimated\)$/);
+  assert.match(T.yearPeriod(1900), /\(estimated\)$/);
+});
+
+test('a January birthday is said to belong to the lunar year before', () => {
+  assert.equal(T.oldYearNote(day(2027, 1, 15)), 'January 15, 2027 is before Chinese New Year (February 6, 2027), so it still belongs to lunar year 2026. Someone born that day has the animal Horse, not Goat.');
+  assert.match(T.oldYearNote(day(2027, 2, 5)), /lunar year 2026/);
+  assert.equal(T.oldYearNote(day(2027, 2, 6)), '');
+  assert.equal(T.oldYearNote(day(2027, 12, 31)), '');
+});
+
+test('a lunar date that had to be changed is explained', () => {
+  const note = wanted => T.closestNote(wanted, L.closest(wanted));
+  assert.equal(note({ year: 2025, month: 6, leap: true, day: 1 }), '');
+  assert.equal(note({ year: 2026, month: 6, leap: true, day: 1 }), 'Lunar year 2026 has no extra month 6, so the normal month 6 is used.');
+  assert.equal(note({ year: 2026, month: 12, leap: false, day: 30 }), 'Month 12 has only 29 days in lunar year 2026, so day 29 is used.');
+});

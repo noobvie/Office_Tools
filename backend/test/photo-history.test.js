@@ -14,13 +14,21 @@ const file = { blob: { size: 1000 } };
 const label = { type: 'text', text: 'Hi' }, box = { type: 'shape', shape: 'rect' };
 
 /** A state as pe-undo.js makes it. */
-function state({ adj, auto = { on: false, strength: 100 }, overlays = [], edits = 0, edited = null, prepared = file, ...step } = {}) {
-  const data = { adj: { ...NEUTRAL, ...adj }, auto, overlays, edits, edited, prepared };
-  return { data, look: JSON.stringify([edits, overlays, auto, data.adj]), gesture: 0, time: 0, kind: '', ...step };
+function state({ adj, auto = { on: false, strength: 100 }, look = null, overlays = [], edits = 0, edited = null, prepared = file, ...step } = {}) {
+  const data = { adj: { ...NEUTRAL, ...adj }, auto, look, overlays, edits, edited, prepared };
+  return { data, print: JSON.stringify([edits, overlays, auto, look, data.adj]), gesture: 0, time: 0, kind: '', ...step };
 }
 
 describe('what a step is', () => {
   const name = (before, after) => H.describe(state(before), state(after));
+  test('another look is a step of its own, its strength goes on', () => {
+    const film = strength => ({ look: { id: 'film', strength } }), cool = { look: { id: 'cool', strength: 100 } };
+    assert.deepEqual(name({}, film(100)), { kind: '', label: 'Look' });
+    assert.deepEqual(name(film(100), cool), { kind: '', label: 'Look' });
+    assert.deepEqual(name(cool, {}), { kind: '', label: 'Look' });
+    assert.deepEqual(name(film(100), film(60)), { kind: 'look', label: 'Look strength' });
+    assert.deepEqual(name(film(100), { ...cool, adj: { hue: 9 } }), { kind: '', label: 'Edit' });
+  });
 
   test('one slider, several, Auto Enhance', () => {
     assert.deepEqual(name({}, { adj: { temp: 5 } }), { kind: 'temp', label: 'Temperature' });

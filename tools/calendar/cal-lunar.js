@@ -3,6 +3,7 @@
 
      OTLunar.fromDate(new Date(2027, 1, 6));
      // { year: 2027, month: 1, leap: false, day: 1, monthDays: 30, official: true }
+     OTLunar.toDate({ year: 2027, month: 1, leap: false, day: 1 });      // 6 February 2027
 
    `year` is the Gregorian year in which the lunar year starts. The date is read in local time, so the
    answer is the calendar day the visitor sees, whatever their time zone.
@@ -38,6 +39,7 @@
   /* END TABLE */
 
   const FROM_YEAR = 1901, TO_YEAR = 2100;     // Gregorian years the table covers in full
+  const MIN_YEAR = 1582, MAX_YEAR = 2999;     // lunar years that toDate accepts
   const DAY = 86400000;
 
   const MONTHS_ZH = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '臘月'];
@@ -76,21 +78,29 @@
   }
 
   let intl = null;
-  function fromIntl(date) {
-    intl = intl || new Intl.DateTimeFormat('en-u-ca-chinese', { year: 'numeric', month: 'numeric', day: 'numeric' });
+  function fromIntl(serial) {
+    intl = intl || new Intl.DateTimeFormat('en-u-ca-chinese', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
     const p = {};
-    for (const part of intl.formatToParts(date)) p[part.type] = part.value;
+    for (const part of intl.formatToParts(serial * DAY)) p[part.type] = part.value;
     return {
       year: parseInt(p.relatedYear, 10), month: parseInt(p.month, 10), leap: /bis/.test(p.month),
       day: parseInt(p.day, 10), monthDays: null, official: false,
     };
   }
 
-  function fromDate(date) {
-    const y = date.getFullYear();
-    if (y < FROM_YEAR || y > TO_YEAR) return fromIntl(date);
-    return fromTable(Date.UTC(y, date.getMonth(), date.getDate()) / DAY);
+  // Counting is done in day numbers (days since 1970-01-01), not in local dates: clock changes at
+  // midnight and the days that Samoa and Kiritimati skipped would otherwise lose a day.
+  function fromSerial(serial) {
+    const y = new Date(serial * DAY).getUTCFullYear();
+    return y < FROM_YEAR || y > TO_YEAR ? fromIntl(serial) : fromTable(serial);
   }
+  const serialOf = (year, month, day) => Date.UTC(year, month, day) / DAY;
+  function localDate(serial) {
+    const d = new Date(serial * DAY);
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  }
+
+  const fromDate = date => fromSerial(serialOf(date.getFullYear(), date.getMonth(), date.getDate()));
 
   const cycle = (year, n) => ((year - 4) % n + n) % n;      // the year 4 began a 60-year cycle
 
@@ -121,11 +131,43 @@
     return month[0].toUpperCase() + month.slice(1) + ' ' + day;
   }
 
+  function newYearSerial(year) {
+    let serial = serialOf(year, 0, 1);
+    while (!isNewYear(fromSerial(serial))) serial++;
+    return serial;
+  }
   /** The Western date on which a lunar year starts: between 21 January and 20 February. */
-  function newYearDay(year) {
-    const d = new Date(year, 0, 1);
-    while (!isNewYear(fromDate(d))) d.setDate(d.getDate() + 1);
-    return d;
+  const newYearDay = year => localDate(newYearSerial(year));
+
+  let lastYear = {};
+  /** The 12 or 13 months of a lunar year: [{ month, leap, days, serial }], serial = day number of day 1. */
+  function monthsOf(year) {
+    if (lastYear.year === year) return lastYear.list;
+    const list = [];
+    // Read day by day, because a lunar year can be partly inside the table and partly outside it.
+    for (let serial = newYearSerial(year); ; serial++) {
+      const l = fromSerial(serial);
+      if (l.year !== year) break;
+      if (l.day === 1) list.push({ month: l.month, leap: l.leap, days: 1, serial });
+      else list[list.length - 1].days = l.day;
+    }
+    lastYear = { year, list };
+    return list;
+  }
+
+  /** The Western date of a lunar date, or null when that lunar date does not exist. */
+  function toDate({ year, month, leap = false, day }) {
+    if (!(year >= MIN_YEAR && year <= MAX_YEAR && Number.isInteger(year) && Number.isInteger(day))) return null;
+    const m = monthsOf(year).find(x => x.month === month && x.leap === leap);
+    if (!m || day < 1 || day > m.days) return null;
+    return localDate(m.serial + day - 1);
+  }
+
+  /** The closest lunar date that exists: a missing extra month becomes the normal month with that
+      number, a missing day 30 becomes day 29. */
+  function closest({ year, month, leap, day }) {
+    const list = monthsOf(year), m = list.find(x => x.month === month && x.leap === leap) || list.find(x => x.month === month);
+    return { year, month, leap: m.leap, day: Math.min(day, m.days) };
   }
 
   /** 'Month 1'; 'Extra month 6' for the additional month that follows month 6 in some years. */
@@ -135,7 +177,7 @@
 
   const isNewYear = l => l.month === 1 && l.day === 1 && !l.leap;
 
-  const api = { fromDate, yearName, monthZh, dayZh, monthEn, yearEn, pinyin, isNewYear, newYearDay, FROM_YEAR, TO_YEAR };
+  const api = { fromDate, yearName, monthZh, dayZh, monthEn, yearEn, pinyin, isNewYear, newYearDay, monthsOf, toDate, closest, FROM_YEAR, TO_YEAR };
   root.OTLunar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

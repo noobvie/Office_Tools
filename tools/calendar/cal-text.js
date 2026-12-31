@@ -87,6 +87,33 @@
     return `${Lunar.yearEn({ year })} starts on ${MONTHS[start.getMonth()]} ${start.getDate()}`.replace('Year', 'The Year');
   }
 
+  /** 'February 6, 2027' */
+  const shortDate = date => `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+
+  /** The Western period of a lunar year: 'Year of the Goat: February 6, 2027 to January 25, 2028' */
+  function yearPeriod(year) {
+    const end = Lunar.newYearDay(year + 1);
+    end.setDate(end.getDate() - 1);
+    const official = year >= Lunar.FROM_YEAR && end.getFullYear() <= Lunar.TO_YEAR;
+    return `${Lunar.yearEn({ year })}: ${shortDate(Lunar.newYearDay(year))} to ${shortDate(end)}` + (official ? '' : ' (estimated)');
+  }
+
+  /** For the days between January 1 and Chinese New Year, which belong to the lunar year before; else ''. */
+  function oldYearNote(date) {
+    const year = date.getFullYear(), c = chinese(date);
+    if (c.lunarYear >= year) return '';
+    return `${shortDate(date)} is before Chinese New Year (${shortDate(Lunar.newYearDay(year))}), so it still belongs to lunar year ${c.lunarYear}. `
+      + `Someone born that day has the animal ${Lunar.yearName(c.lunarYear).animal}, not ${Lunar.yearName(year).animal}.`;
+  }
+
+  /** Says what was changed when a lunar date does not exist in the chosen year; else ''. */
+  function closestNote(wanted, used) {
+    const notes = [];
+    if (wanted.leap !== used.leap) notes.push(`Lunar year ${used.year} has no extra month ${used.month}, so the normal month ${used.month} is used.`);
+    if (wanted.day !== used.day) notes.push(`${Lunar.monthEn(used)} has only ${used.day} days in lunar year ${used.year}, so day ${used.day} is used.`);
+    return notes.join(' ');
+  }
+
   /** The lines behind the Copy button. */
   function copyText(date) {
     const c = chinese(date), i = islamic(date);
@@ -94,7 +121,7 @@
       `Islamic: ${i.date} ${i.name} ${i.year}`].join('\n');
   }
 
-  const api = { chineseLong, nextYearNote, copyText, chinese, islamic, spans, spanText, spanZh, western, MONTHS, WEEKDAYS };
+  const api = { chineseLong, nextYearNote, yearPeriod, oldYearNote, closestNote, copyText, chinese, islamic, spans, spanText, spanZh, western, MONTHS, WEEKDAYS };
   root.OTCalText = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

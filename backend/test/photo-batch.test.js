@@ -196,9 +196,10 @@ describe('process', () => {
     assert.equal(calls.length, wishes.length + 1);
   });
   test('sizes, type, quality and edits reach the renderer', async () => {
-    const out = await B.process({ prepared: camera }, { format: 'webp', quality: 80, longest: 2048, ...strong, adj: { hue: 5 } });
+    const look = { id: 'x', strength: 1, lut: {} };
+    const out = await B.process({ prepared: camera }, { format: 'webp', quality: 80, longest: 2048, ...strong, look, adj: { hue: 5 } });
     assert.deepEqual(calls[0], {
-      blob: camera.blob, width: 2048, height: 1366, type: 'image/webp', quality: 0.8, edits: { ...strong, adj: { hue: 5 } },
+      blob: camera.blob, width: 2048, height: 1366, type: 'image/webp', quality: 0.8, edits: { ...strong, look, adj: { hue: 5 } },
     });
     assert.deepEqual([out.width, out.height, out.note], [2048, 1366, '']);
   });
@@ -487,7 +488,7 @@ describe('pictures for a list', () => {
 
 test('both photo pages load every photo script, all with one shared version', () => {
   const versions = new Set();
-  for (const [tool, prefix, shared] of [['image-converter', 'ic-', 8], ['photo-editor', 'pe-', 9]]) {
+  for (const [tool, prefix, shared] of [['image-converter', 'ic-', 8], ['photo-editor', 'pe-', 11]]) {
     const dir = path.join(__dirname, '../../tools', tool);
     const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
     const scripts = [...page.matchAll(/<script src="((?:\.\.\/\.\.\/js\/photo-|(?:ic|pe)-)[^"?]+)(?:\?v=(\d{8}))?"/g)];
