@@ -180,7 +180,7 @@
 
 <section class="tool-about">
   <h2>About World Calendar</h2>
-  <p>This <strong>World Calendar</strong> lets you view any month across three calendar systems side by side: the <strong>Gregorian</strong> calendar used internationally, the <strong>Chinese Lunar calendar</strong> (&#20844;&#21382;), and the <strong>Islamic Hijri calendar</strong>. Click any date to get a full comparison of the corresponding date in all three systems at once.</p>
+  <p>This <strong>World Calendar</strong> lets you view any month across three calendar systems side by side: the <strong>Gregorian</strong> calendar used internationally, the <strong>Chinese Lunar calendar</strong> (农历), and the <strong>Islamic Hijri calendar</strong>. Click any date to get a full comparison of the corresponding date in all three systems at once.</p>
   <p>Perfect for people who need to <strong>coordinate across cultures and traditions</strong> &mdash; whether you're planning around Chinese New Year, Islamic holidays, or converting a Gregorian date into a Lunar equivalent for family events. Great for <strong>multicultural families, international teams, and the curious</strong>.</p>
 </section>
 
@@ -216,7 +216,7 @@
   </div>
 
   <div class="card mt-2" style="font-size:.82rem;color:var(--text-muted)">
-    <strong style="color:var(--text)">About</strong> — Chinese Lunar dates use the traditional lunisolar calendar (农历) including leap months (閏月).
+    <strong style="color:var(--text)">About</strong> — Chinese Lunar dates use the traditional lunisolar calendar (农历) including leap months (閏月). They follow the Hong Kong Observatory tables for 1901–2100.
     Islamic Hijri dates use the civil tabular calendar. All conversions run locally in your browser — no data is sent anywhere.
   </div>
 
@@ -231,6 +231,7 @@
 
 <script src="../../js/config.js"></script>
 <script src="../../js/common.js"></script>
+<script src="cal-lunar.js?v=20261230"></script>
 <script>
 /* ── State ─────────────────────────────────────────────────── */
 const today = new Date();
@@ -242,19 +243,6 @@ let activeTab = 'gregorian';
 let selectedDate = null;
 
 /* ── Intl Formatters (created once) ────────────────────────── */
-// Chinese lunar — display (Traditional Chinese)
-const fmtChinLong = new Intl.DateTimeFormat('zh-TW-u-ca-chinese', {
-  year: 'numeric', month: 'long', day: 'numeric'
-});
-// Chinese lunar — numeric month/day (for detecting month boundaries)
-const fmtChinNum  = new Intl.DateTimeFormat('en-u-ca-chinese', {
-  month: 'numeric', day: 'numeric'
-});
-// Chinese lunar — month name only (zh-TW)
-const fmtChinMonth = new Intl.DateTimeFormat('zh-TW-u-ca-chinese', {
-  year: 'numeric', month: 'long'
-});
-
 // Islamic civil tabular
 const fmtIslLong  = new Intl.DateTimeFormat('en-u-ca-islamic-civil', {
   year: 'numeric', month: 'long', day: 'numeric'
@@ -266,26 +254,6 @@ const fmtIslMonth = new Intl.DateTimeFormat('en-u-ca-islamic-civil', {
   month: 'long', year: 'numeric'
 });
 
-/* ── Cyclic year data ───────────────────────────────────────── */
-const STEMS    = '甲乙丙丁戊己庚辛壬癸'.split('');
-const BRANCHES = '子丑寅卯辰巳午未申酉戌亥'.split('');
-const ANIMALS_EN = ['Rat','Ox','Tiger','Rabbit','Dragon','Snake',
-                    'Horse','Goat','Monkey','Rooster','Dog','Pig'];
-const ANIMALS_ZH = '鼠牛虎兔龍蛇馬羊猴雞狗豬'.split('');
-
-function cyclicYearIdx(gYear) {
-  // 1924 = 甲子 (index 0 in 60-year cycle)
-  return ((gYear - 1924) % 60 + 60) % 60;
-}
-function cyclicYearName(gYear) {
-  const i = cyclicYearIdx(gYear);
-  return STEMS[i % 10] + BRANCHES[i % 12];
-}
-function zodiacAnimal(gYear) {
-  const i = cyclicYearIdx(gYear);
-  return { zh: ANIMALS_ZH[i % 12], en: ANIMALS_EN[i % 12] };
-}
-
 /* ── Date info extractors ───────────────────────────────────── */
 function partsMap(formatter, date) {
   try {
@@ -293,19 +261,17 @@ function partsMap(formatter, date) {
   } catch(e) { return {}; }
 }
 
+// Lunar dates come from cal-lunar.js, not from Intl, which gets some months wrong.
 function getChineseInfo(date) {
-  const p  = partsMap(fmtChinLong, date);
-  const pn = partsMap(fmtChinNum,  date);
-  // yearName part (Chrome 119+) or year part; strip trailing 年
-  const rawYear = (p.yearName || p.year || '').replace(/年$/, '');
-  // If it came back as a plain number (some browsers), compute cyclic name instead
-  const yearDisplay = /^[甲乙丙丁戊己庚辛壬癸]/.test(rawYear) ? rawYear : '';
+  const l = OTLunar.fromDate(date);
   return {
-    yearDisplay,
-    monthDisplay : p.month  || '',   // e.g. 正月 / 閏二月
-    dayDisplay   : p.day    || '',   // e.g. 初一
-    monthNum     : parseInt(pn.month) || 0,
-    dayNum       : parseInt(pn.day)   || 0,
+    yearDisplay  : OTLunar.yearName(l.year).zh,
+    monthDisplay : OTLunar.monthZh(l),
+    dayDisplay   : String(l.day),
+    animal       : OTLunar.yearName(l.year),
+    isNewYear    : OTLunar.isNewYear(l),
+    official     : l.official,
+    dayNum       : l.day,
   };
 }
 
@@ -342,29 +308,30 @@ function render() {
   if (selectedDate) renderDateInfo(selectedDate);
 }
 
+// A Gregorian month nearly always touches two or more months of the other calendars, so the title
+// names the first and the last one.
+function chineseSpan(first, last) {
+  const a = getChineseInfo(first), b = getChineseInfo(last);
+  const name = c => c.yearDisplay + '年 ' + c.monthDisplay;
+  if (a.yearDisplay !== b.yearDisplay) return name(a) + ' – ' + name(b);
+  return a.monthDisplay === b.monthDisplay ? name(a) : name(a) + ' – ' + b.monthDisplay;
+}
+function islamicSpan(first, last) {
+  const a = getIslamicInfo(first), b = getIslamicInfo(last);
+  const name = i => i.monthDisplay + ' ' + i.yearDisplay + ' AH';
+  if (a.yearDisplay !== b.yearDisplay) return name(a) + ' – ' + name(b);
+  return a.monthDisplay === b.monthDisplay ? name(a) : a.monthDisplay + ' – ' + name(b);
+}
+
 function renderHeader() {
-  const first = new Date(navYear, navMonth, 1);
-
-  if (activeTab === 'gregorian') {
-    document.getElementById('monthLabel').textContent = MONTH_NAMES[navMonth] + ' ' + navYear;
-    const ch  = getChineseInfo(first);
-    const isl = getIslamicInfo(first);
-    const chPart  = (ch.yearDisplay  ? ch.yearDisplay  + '年 ' : '') + (ch.monthDisplay  || '');
-    const islPart = (isl.monthDisplay || '') + (isl.yearDisplay ? ' ' + isl.yearDisplay + ' AH' : '');
-    document.getElementById('subLabel').textContent = [chPart, islPart].filter(Boolean).join('  ·  ');
-
-  } else if (activeTab === 'chinese') {
-    const ch = getChineseInfo(first);
-    const yr = ch.yearDisplay || cyclicYearName(navYear);
-    document.getElementById('monthLabel').textContent = yr + '年 ' + (ch.monthDisplay || '');
-    document.getElementById('subLabel').textContent = MONTH_NAMES[navMonth] + ' ' + navYear;
-
-  } else { // islamic
-    const isl = getIslamicInfo(first);
-    document.getElementById('monthLabel').textContent =
-      (isl.monthDisplay || '') + (isl.yearDisplay ? ' ' + isl.yearDisplay + ' AH' : '');
-    document.getElementById('subLabel').textContent = MONTH_NAMES[navMonth] + ' ' + navYear;
-  }
+  const first = new Date(navYear, navMonth, 1), last = new Date(navYear, navMonth + 1, 0);
+  const western = MONTH_NAMES[navMonth] + ' ' + navYear;
+  const chinese = chineseSpan(first, last), islamic = islamicSpan(first, last);
+  const [label, sub] = activeTab === 'gregorian' ? [western, chinese + '  ·  ' + islamic]
+                     : activeTab === 'chinese'   ? [chinese, western]
+                     :                             [islamic, western];
+  document.getElementById('monthLabel').textContent = label;
+  document.getElementById('subLabel').textContent = sub;
 }
 
 function renderGrid() {
@@ -412,12 +379,12 @@ function buildCellHTML(date) {
   if (activeTab === 'gregorian') {
     const ch  = getChineseInfo(date);
     const isl = getIslamicInfo(date);
-    const isCNY   = ch.monthNum  === 1 && ch.dayNum  === 1;
+    const isCNY   = ch.isNewYear;
     const isINY   = isl.monthNum === 1 && isl.dayNum === 1;
     const marker  = isCNY ? '<span class="cal-marker">🐉</span>'
                   : isINY ? '<span class="cal-marker">☪️</span>' : '';
     // On first day of Chinese month, show month name instead of day
-    const chDay   = ch.dayNum === 1 ? (ch.monthDisplay || '初一') : (ch.dayDisplay || '');
+    const chDay   = ch.dayNum === 1 ? ch.monthDisplay : ch.dayDisplay;
     const islDay  = isl.dayDisplay || '';
     return `${marker}
       <span class="cal-primary">${g}</span>
@@ -426,9 +393,9 @@ function buildCellHTML(date) {
 
   } else if (activeTab === 'chinese') {
     const ch = getChineseInfo(date);
-    const isCNY = ch.monthNum === 1 && ch.dayNum === 1;
+    const isCNY = ch.isNewYear;
     // First day of each Chinese month → show month name, else day name
-    const primary = ch.dayNum === 1 ? (ch.monthDisplay || '初一') : (ch.dayDisplay || '?');
+    const primary = ch.dayNum === 1 ? ch.monthDisplay : ch.dayDisplay;
     const marker  = isCNY ? '<span class="cal-marker">🎊</span>' : '';
     return `${marker}
       <span class="cal-primary" style="font-size:.83rem">${escHtml(primary)}</span>
@@ -481,21 +448,9 @@ function renderDateInfo(date) {
   const ch  = getChineseInfo(date);
   const isl = getIslamicInfo(date);
 
-  // Determine Chinese year name (from Intl, or compute)
-  let chYear = ch.yearDisplay;
-  if (!chYear) {
-    // Intl didn't give us cyclic name; compute it, adjusting for CNY boundary
-    let y = date.getFullYear();
-    if (ch.monthNum >= 11 && date.getMonth() <= 1) y--;
-    chYear = cyclicYearName(y);
-  }
-  const branchChar = chYear.length >= 2 ? chYear[1] : '';
-  const brIdx = BRANCHES.indexOf(branchChar);
-  const animal = brIdx >= 0
-    ? ANIMALS_ZH[brIdx] + '年 (' + ANIMALS_EN[brIdx] + ' Year)'
-    : '';
+  const animal = ch.animal.animalZh + '年 (' + ch.animal.animal + ' Year)';
 
-  const isCNY  = ch.monthNum  === 1 && ch.dayNum  === 1;
+  const isCNY  = ch.isNewYear;
   const isINY  = isl.monthNum === 1 && isl.dayNum === 1;
   const isRam  = isl.monthNum === 9;
 
@@ -511,10 +466,11 @@ function renderDateInfo(date) {
     </div>
     <div class="date-info-cal${escHtml(chCls)}">
       <div class="date-info-cal-label">🐉 Chinese Lunar</div>
-      <div class="date-info-cal-main">${escHtml(chYear)}年 ${escHtml(ch.monthDisplay)} ${escHtml(ch.dayDisplay)}</div>
+      <div class="date-info-cal-main">${escHtml(ch.yearDisplay)}年 ${escHtml(ch.monthDisplay)} ${escHtml(ch.dayDisplay)}</div>
       <div class="date-info-cal-sub">
         ${escHtml(animal)}
         ${isCNY ? '<br>🎊 Chinese New Year' : ''}
+        ${ch.official ? '' : `<br>Estimated: official dates cover ${escHtml(OTLunar.FROM_YEAR)}–${escHtml(OTLunar.TO_YEAR)}`}
       </div>
     </div>
     <div class="date-info-cal${escHtml(islCls)}">
@@ -557,7 +513,9 @@ document.querySelectorAll('.cal-tab').forEach(btn => {
 
 /* ── Keyboard navigation ─────────────────────────────────────── */
 document.addEventListener('keydown', e => {
-  if (!selectedDate) return;
+  // leave typing, form controls and browser shortcuts (Alt+Left = Back) alone
+  if (!selectedDate || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable], dialog')) return;
   let d = new Date(selectedDate);
   if      (e.key === 'ArrowLeft')  d.setDate(d.getDate() - 1);
   else if (e.key === 'ArrowRight') d.setDate(d.getDate() + 1);
