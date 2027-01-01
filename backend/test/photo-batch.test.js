@@ -488,7 +488,7 @@ describe('pictures for a list', () => {
 
 test('both photo pages load every photo script, all with one shared version', () => {
   const versions = new Set();
-  for (const [tool, prefix, shared] of [['image-converter', 'ic-', 8], ['photo-editor', 'pe-', 11]]) {
+  for (const [tool, prefix, shared] of [['image-converter', 'ic-', 8], ['photo-editor', 'pe-', 13]]) {
     const dir = path.join(__dirname, '../../tools', tool);
     const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
     const scripts = [...page.matchAll(/<script src="((?:\.\.\/\.\.\/js\/photo-|(?:ic|pe)-)[^"?]+)(?:\?v=(\d{8}))?"/g)];

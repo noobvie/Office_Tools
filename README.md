@@ -69,7 +69,7 @@ Office_Tools/
 - **Frontend:** HTML / CSS / Vanilla JS — no framework, no build step
 - **Backend (optional):** Node.js + Express — URL shortener, Pastebin, File Share (SQLite), network tools
 - **YouTube downloads:** the API server queues jobs; yt-dlp + ffmpeg run on the operator's home download computer (`home-worker/`) or on the VPS (yt-server, systemd, 127.0.0.1:9000)
-- **AI (browser-only):** `@xenova/transformers` Whisper-tiny (Speech→Text) · IS-Net on `onnxruntime-web` (Photo Editor: Remove Background)
+- **AI (browser-only):** `@xenova/transformers` Whisper-tiny (Speech→Text) · IS-Net and LaMa on `onnxruntime-web` (Photo Editor: Remove Background, Magic eraser)
 
 The frontend works fully without the backend. The backend is only needed for URL Shortener, Pastebin, File Share, Port Checker, Domain Checker, and Network Toolkit.
 

@@ -143,20 +143,22 @@ describe('files that others wrote', () => {
   });
 
   test('Remove Background refuses a download that is not exactly the file it knows', async () => {
-    const source = fs.readFileSync(path.join(JS, 'photo-cutout-worker.js'), 'utf8');
-    const sizes = Object.fromEntries([...source.matchAll(/url: (?:ORT \+ )?'([^']+)',\s*bytes: (\d+)/g)].map(m => [m[1], Number(m[2])]));
-    assert.equal(Object.keys(sizes).length, 3);
+    const read = name => fs.readFileSync(path.join(JS, name), 'utf8');
+    const source = read('photo-ai-worker.js');
+    const sizes = Object.fromEntries([...source.matchAll(/url: (?:ORT|HUB) \+ '([^']+)',\s*bytes: (\d+)/g)].map(m => [m[1], Number(m[2])]));
+    assert.equal(Object.keys(sizes).length, 4);
     const messages = [], stored = [];
     const context = vm.createContext({
       crypto: crypto.webcrypto, Uint8Array, Float32Array, Response, navigator: {}, setTimeout,
-      postMessage: m => messages.push(m),
+      postMessage: m => messages.push(m), location: { search: '?v=1' },
+      importScripts: name => vm.runInContext(read(name.split('?')[0]), context),
       caches: { open: async () => ({ keys: async () => [], match: async () => undefined, put: async url => stored.push(url) }) },
       fetch: async url => new Response(new Uint8Array(sizes[Object.keys(sizes).find(end => url.endsWith(end))])),     // right size, wrong bytes
       OffscreenCanvas: class {
         getContext() { return { fillRect() {}, drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8Array(w * h * 4) }) }; }
       },
     });
-    vm.runInContext(source, context);
+    vm.runInContext(read('photo-cutout-worker.js'), context);
     await context.onmessage({ data: { bitmap: { close() {} } } });
     assert.match(messages.at(-1).error, /damaged or was changed/);
     assert.deepEqual(stored, []);

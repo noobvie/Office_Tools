@@ -114,11 +114,11 @@ const peUndo = (() => {
   }
 
   /** Before a brush touches the photo on screen, and before peRender.applySettings(). Inside
-      peState.exclusive() only. */
-  async function startStroke(photo, label) {
+      peState.exclusive() only. keepsSettings: applySettings() will not be called */
+  async function startStroke(photo, label, { keepsSettings = false } = {}) {
     endStroke();
     const mine = stroke = { photo, label, tiles: null, kept: true };
-    if (photo.auto.on || peState.hasSettings(photo)) {
+    if (!keepsSettings && (photo.auto.on || peState.hasSettings(photo))) {
       // They become part of all pixels, not only of those under the brush.
       try {
         if (await peRender.store()) peState.say('');

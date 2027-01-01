@@ -10,7 +10,7 @@ const peCompare = (() => {
   const wrap = $('canvasWrap'), stage = $('peStage'), line = $('peDivider'), button = $('compareBtn'), before = $('beforeCanvas');
 
   const LONGEST = 6000;                    // pixels: 24 megapixels, so that most photos are as sharp as "after"
-  const DRAWING = ['text', 'shapes', 'replace', 'crop'];
+  const DRAWING = ['eraser', 'text', 'shapes', 'replace', 'crop'];
 
   let on = false, at = 0.5;                // at: place of the line in what is seen of the photo, 0 to 1
   let made = null;                         // what is on `before`: { photo, prepared, frame, width, height }

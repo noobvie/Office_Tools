@@ -231,20 +231,6 @@ const peRender = (() => {
 
   /* ── opening and editing: call these through peState.exclusive() ── */
 
-  /** The pixels of { blob, width, height } on a new canvas -> { value: context, note } */
-  const decode = source => OTPhotoBatch.atDeviceSize(source, async ({ width, height }) => {
-    const ctx = canvasContext(width, height);        // first: cheap to find out before decoding
-    try {
-      const bitmap = await OTPhotoBatch.proxy(source.blob, Math.max(width, height));
-      ctx.drawImage(bitmap, 0, 0, width, height);
-      release(bitmap);
-      return ctx;
-    } catch (e) {
-      release(ctx.canvas);
-      throw e;
-    }
-  });
-
   const isBehind = photo => photo.edits > 0 && !photo.edited;
   let storing = null;                                // { edits, promise } of the last snapshot()
 
@@ -293,7 +279,7 @@ const peRender = (() => {
   /** Makes `photo` the current one, after clear(). It is on screen as soon as its preview is ready; the
       full size follows. @returns {Promise<string>} a note for the user, or '' */
   async function open(photo) {
-    const { value: ctx, note } = await decode(peState.pixelsOf(photo));
+    const { value: ctx, note } = await OTPhotoBatch.decode(peState.pixelsOf(photo));
     peState.select(photo);
     setBase(ctx);
     finishSoon();
@@ -303,7 +289,7 @@ const peRender = (() => {
   /** Back to the photo as it was opened. */
   async function reset() {
     const { photo } = peState;
-    const original = photo.edits ? await decode(photo.prepared) : null;
+    const original = photo.edits ? await OTPhotoBatch.decode(photo.prepared) : null;
     peState.resetEdits(photo);
     if (original) {
       setBase(original.value);
@@ -317,7 +303,7 @@ const peRender = (() => {
   /** Goes on with other pixels from the photo's file. Settings, texts and shapes stay, edits of the pixels do
       not. prepared = what OTPhotoFormats.prepare() gave -> a note for the user, or '' */
   async function reread(prepared) {
-    const { photo } = peState, { value, note } = await decode(prepared), { auto, look, adj } = photo;
+    const { photo } = peState, { value, note } = await OTPhotoBatch.decode(prepared), { auto, look, adj } = photo;
     const overlays = peOverlays.scaled(photo.overlays, value.canvas.width / main.width), cut = photo.frame ? null : photo.cut;
     peState.resetEdits(photo);
     Object.assign(photo, { prepared, overlays, cut, auto, look, adj, saved: '' });       // the fingerprint does not know the file
@@ -332,7 +318,7 @@ const peRender = (() => {
   async function restore(photo, state, tiles = null) {
     const visible = photo === peState.photo;
     const other = visible && (state.edits !== photo.edits || state.prepared !== photo.prepared);
-    const pixels = other && !tiles ? await decode(state.edited || state.prepared) : null;
+    const pixels = other && !tiles ? await OTPhotoBatch.decode(state.edited || state.prepared) : null;
     Object.assign(photo, state, state.prepared !== photo.prepared && { saved: '' });
     if (pixels) {
       setBase(pixels.value);                         // tells the panels
@@ -393,6 +379,16 @@ const peRender = (() => {
     change(base);
     markEdited();
     redraw(area);
+  }
+
+  /** Edits base inside a rectangle of whole pixels, and leaves the adjustments what they are. The caller goes on
+      with update(). */
+  function mend(area, change) {
+    const { photo } = peState, { stats } = photo;
+    if (kept) peTiles.save(kept, base, area);
+    change(base);
+    markEdited();
+    photo.stats = stats;                             // or Auto Enhance would change the colors of all of it
   }
 
   /** Shows a rectangle of base in main, which has no adjustments then. */
@@ -545,9 +541,11 @@ const peRender = (() => {
     /** A brush is on the photo. */
     get hasStroke() { return !!kept; },
     get size() { return { width: main.width, height: main.height }; },
-    open, store, snapshot, clear, reset, reread, restore, keepTiles, dropTiles() { kept = null; }, applySettings, edit, endEdit, editPixels, reframe, showCut, setCut, drawToned,
+    open, store, snapshot, clear, reset, reread, restore, keepTiles, dropTiles() { kept = null; }, applySettings, edit, mend, endEdit, editPixels, reframe, showCut, setCut, drawToned,
     update, finishSoon, measure, sample, copy, showDraft, setOverlays, colourAt, pointAt, toPixels, toFile,
-    /** The photo without adjustments, 1600 pixels at most. Only to look at. */
+    /** The photo without adjustments at full size. Only to look at. */
+    get pixels() { return base.canvas; },
+    /** The same with 1600 pixels at most. */
     smallCopy() { makeSmall(); return small.canvas; },
     /** Draws the photo without adjustments, texts and shapes over all of a canvas. */
     drawBase(ctx) { ctx.drawImage(base.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height); },

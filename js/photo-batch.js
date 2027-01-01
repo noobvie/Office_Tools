@@ -144,6 +144,21 @@
     };
   }
 
+  /** The pixels of { blob, width, height } on a new canvas -> { value: context, width, height, note } */
+  const decode = source => atDeviceSize(source, async ({ width, height }) => {
+    const { canvasContext, release } = root.OTPhotoRender;
+    const ctx = canvasContext(width, height);        // first: cheap to find out before decoding
+    try {
+      const bitmap = await proxy(source.blob, Math.max(width, height));
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      release(bitmap);
+      return ctx;
+    } catch (e) {
+      release(ctx.canvas);
+      throw e;
+    }
+  });
+
   /**
    * True when the photo's own file already is the wanted result, so that encoding it again would only
    * lose quality. That is the case for a camera's JPEG at quality 100 with no edit and no resize.
@@ -289,7 +304,7 @@
   }
 
   const api = Object.freeze({
-    OUTPUTS, thumbnail, livePictures, proxy, encode, process, atDeviceSize, isFinished, runQueue,
+    OUTPUTS, thumbnail, livePictures, proxy, encode, decode, process, atDeviceSize, isFinished, runQueue,
     outputName, uniqueName, canZip, zip, saveBlob, saveFiles,
   });
   root.OTPhotoBatch = api;

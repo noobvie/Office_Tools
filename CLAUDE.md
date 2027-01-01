@@ -96,8 +96,10 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
     EXIF and ICC blocks from the CR3; without them photos lie on their side and Adobe RGB looks dull.
   - "Develop from RAW" is optional, and automatic for a CR3 without a JPEG (HDR mode). The decoder is young: before an
     update, compare all sample cameras by eye, also at -2 EV, where wrong sensor limits show as pink highlights.
-  - Remove Background: `photo-cutout.js` + its worker, which checks runtime and model against a SHA-256. Do not go back to
-    `@imgly/background-removal`: it is AGPL.
+  - AI: `photo-cutout` (subject) and `photo-erase` (Magic eraser), each with a worker, on `photo-ai` (one network in memory at a
+    time) and `photo-ai-worker` (models, licences, SHA-256). Only MIT, Apache or BSD **weights**, not just code: no
+    `@imgly/background-removal` (AGPL), no MI-GAN (non-commercial).
+  - Magic eraser: `pe-eraser` keeps marks as strokes, then `peRender.mend()` changes the pixels below the adjustments, which stay.
   - Only one photo is worked on at a time (the editor also holds the one on screen); the rest are Blobs and data.
   - Undo in the editor: changes of settings, texts and shapes become steps by themselves, if `auto`, `look`, `adj` and each overlay
     are replaced, never changed in place. Whatever changes pixels goes through `peUndo.around()` or `startStroke()`/`endStroke()`;

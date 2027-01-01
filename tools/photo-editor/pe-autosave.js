@@ -26,7 +26,7 @@ const peAutosave = (() => {
 
   /** -> { record, parts: Map key -> value }. The same photo gives the same record again. */
   function pack(photo) {
-    const parts = new Map(), { name, note, sourceFormat, transparent, raw, size, auto, adj, look, overlays, sampled, hasTransparency, frame, prepared, edited, cut } = photo;
+    const parts = new Map(), { name, note, sourceFormat, transparent, raw, size, auto, adj, look, overlays, sampled, hasTransparency, frame, prepared, edited, cut, stats } = photo;
     const part = value => {
       if (!partKeys.has(value)) partKeys.set(value, newKey());
       parts.set(partKeys.get(value), value);
@@ -34,6 +34,7 @@ const peAutosave = (() => {
     };
     const record = {
       name, note, sourceFormat, transparent, raw, size, auto, adj, overlays, sampled, hasTransparency, frame,
+      stats: edited && stats,              // measured anew, Auto Enhance could change the colors of an edited photo
       isSaved: peState.isSaved(photo),
       prepared: { ...prepared, blob: part(prepared.blob) },
       file: prepared.method ? part(photo.file) : '',                 // a RAW file can be read in another way later

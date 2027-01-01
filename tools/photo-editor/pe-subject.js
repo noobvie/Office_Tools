@@ -1,28 +1,36 @@
-/* Finding the subject of a photo with the AI model, and showing how far it is. Global peSubject. The panels that
-   need a subject share this; the model itself is in js/photo-cutout.js. */
+/* The AI models as the panels use them: how far one is, and finding the subject of a photo. Global peSubject. The
+   models themselves are in js/photo-cutout.js and js/photo-erase.js. */
 const peSubject = (() => {
   'use strict';
 
-  return {
-    /** parts = { box, bar, text, cancel }: the elements of a panel that show the progress */
-    finder(parts) {
-      const progress = OTPhotoUi.progressControl(parts), { bar, text } = parts;
-
-      /** done, total: of the download, in bytes */
-      const show = which => ({ stage, done, total }) => {
+  /** @param parts  { box, bar, text, cancel }: the elements of a panel that show the progress
+      @param {function} doing  ({ isSlow }) -> what to say while the model works */
+  function progress(parts, doing) {
+    const control = OTPhotoUi.progressControl(parts), { bar, text } = parts;
+    return {
+      /** Shows the progress. -> AbortSignal of its Cancel button */
+      start: () => control.start(),
+      finish: () => control.finish(''),
+      /** which: 'Photo 2 of 5: ' or ''. -> onProgress of OTAi.ask() */
+      show: which => ({ stage, done, total, isSlow }) => {
         if (stage === 'download') {
-          progress.update({ done, total });
+          control.update({ done, total });
           text.textContent = which + 'Loading the AI model…';
         } else {
           bar.removeAttribute('value');              // how long it will take is not known
-          text.textContent = which + (stage === 'start' ? 'Starting the AI model…' : 'Finding the subject…');
+          text.textContent = which + (stage === 'start' ? 'Starting the AI model…' : doing({ isSlow }));
         }
-      };
+      },
+    };
+  }
 
+  return {
+    progress,
+    finder(parts) {
+      const { start, finish, show } = progress(parts, () => 'Finding the subject…');
       return {
-        /** Shows the progress. -> AbortSignal of its Cancel button */
-        start: () => progress.start(),
-        finish: () => progress.finish(''),
+        start,
+        finish,
         /** The mask for a photo of this size, see pe-backdrop.js. Between start() and finish().
             @param picture  a copy of the photo's pixels, large enough for the network
             @param {string} [which]  'Photo 2 of 5: ' */
