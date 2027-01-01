@@ -267,5 +267,10 @@ const peBackground = (() => {
       panel = name;
       setBrush('');
     },
+    /** Only what this mask shows of the photo stays. A background that was chosen before is used for it. */
+    keep(mask) {
+      peRender.setCut({ back: NONE, shadow: 0, ...peState.photo.cut, mask });
+      report('✅ Only what you marked is left. Choose a background, or save the photo as PNG.', 'ok');
+    },
   };
 })();

@@ -146,7 +146,7 @@ describe('files that others wrote', () => {
     const read = name => fs.readFileSync(path.join(JS, name), 'utf8');
     const source = read('photo-ai-worker.js');
     const sizes = Object.fromEntries([...source.matchAll(/url: (?:ORT|HUB) \+ '([^']+)',\s*bytes: (\d+)/g)].map(m => [m[1], Number(m[2])]));
-    assert.equal(Object.keys(sizes).length, 4);
+    assert.equal(Object.keys(sizes).length, 8);
     const messages = [], stored = [];
     const context = vm.createContext({
       crypto: crypto.webcrypto, Uint8Array, Float32Array, Response, navigator: {}, setTimeout,

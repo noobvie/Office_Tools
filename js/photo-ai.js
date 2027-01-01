@@ -1,5 +1,5 @@
 /* ---------- The AI models that work on photos, each in a worker of its own ---------------
-   Global OTAi, for photo-cutout.js and photo-erase.js. Nothing is loaded before the first call.
+   Global OTAi, for photo-cutout.js, photo-erase.js and photo-tap.js. Nothing is loaded before the first call.
 
      const result = await OTAi.ask('photo-cutout-worker.js', { bitmap }, [bitmap], { signal, onProgress, failed }); */
 (function (root) {
@@ -7,20 +7,25 @@
 
   // The workers get the same ?v= as this script, so that a cached old one never meets a new one.
   const [, FOLDER, VERSION] = document.currentScript.src.match(/^(.*\/)[^/]*?(\?.*)?$/);
-  // A loaded network needs a lot of memory, but the next photo is much faster while it is there.
-  const KEEP_MS = 60_000;
+  // A loaded network needs a lot of memory, but the next answer is much faster while it is there. Two fit into a
+  // large computer, so that marking and erasing can take turns. Browsers that do not tell get one.
+  const KEEP_MS = 60_000, MOST = navigator.deviceMemory >= 8 ? 2 : 1;
 
-  let current = null, timer = 0;            // { file, worker }: only one network is in memory
+  const workers = new Map();                // file -> Worker, the one that was used last at the end
+  let timer = 0;
 
-  function stop() {
-    if (current) current.worker.terminate();
-    current = null;
+  function stop(file) {
+    if (workers.has(file)) workers.get(file).terminate();
+    workers.delete(file);
   }
+  const stopAll = () => { for (const file of [...workers.keys()]) stop(file); };
 
   function workerFor(file) {
-    if (current && current.file !== file) stop();
-    current = current || { file, worker: new Worker(`${FOLDER}${file}${VERSION || ''}`) };
-    return current.worker;
+    const worker = workers.get(file) || new Worker(`${FOLDER}${file}${VERSION || ''}`);
+    workers.delete(file);
+    workers.set(file, worker);
+    for (const other of [...workers.keys()].slice(0, -MOST)) stop(other);
+    return worker;
   }
 
   /**
@@ -35,8 +40,8 @@
     return new Promise((resolve, reject) => {
       const settle = (done, value, keep) => {
         if (signal) signal.removeEventListener('abort', abort);
-        if (keep) timer = setTimeout(stop, KEEP_MS);
-        else stop();
+        if (!keep) stop(file);
+        timer = setTimeout(stopAll, KEEP_MS);
         done(value);
       };
       const abort = () => settle(reject, signal.reason);

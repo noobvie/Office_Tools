@@ -18,7 +18,7 @@ answerWith(async ({ marked, image, sharp, largeSide, inside }) => {
     if (hole[i]) input[3 * size + i] = 1;
     else for (let c = 0; c < 3; c++) input[c * size + i] = image[i * 4 + c] / 255;
   }
-  const values = await network.run({ input: [input, [1, 4, SIDE, SIDE]] }, 'output');
+  const { output: values } = await network.run({ input: [input, [1, 4, SIDE, SIDE]] }, ['output']);
   for (let i = 0; i < size; i++) {
     if (cover[i] > 0) for (let c = 0; c < 3; c++) image[i * 4 + c] = values[c * size + i] * 255;
     image[i * 4 + 3] = cover[i] * 255;

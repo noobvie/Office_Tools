@@ -117,7 +117,7 @@ const peObjects = (() => {
 
   stage.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !e.isPrimary || !peState.photo) return;
-    if (panel === 'crop' || panel === 'replace' || peBrush.isOn()) return;
+    if (['crop', 'replace', 'eraser'].includes(panel) || peBrush.isOn()) return;
     if (peSelect.grab(e)) return;
     press = {
       photo: peState.photo, start: peRender.pointAt(e), x: e.clientX, y: e.clientY,

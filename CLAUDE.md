@@ -96,10 +96,12 @@ Every tool is a `tools/<name>/index.html`; larger ones keep their script in file
     EXIF and ICC blocks from the CR3; without them photos lie on their side and Adobe RGB looks dull.
   - "Develop from RAW" is optional, and automatic for a CR3 without a JPEG (HDR mode). The decoder is young: before an
     update, compare all sample cameras by eye, also at -2 EV, where wrong sensor limits show as pink highlights.
-  - AI: `photo-cutout` (subject) and `photo-erase` (Magic eraser), each with a worker, on `photo-ai` (one network in memory at a
-    time) and `photo-ai-worker` (models, licences, SHA-256). Only MIT, Apache or BSD **weights**, not just code: no
-    `@imgly/background-removal` (AGPL), no MI-GAN (non-commercial).
-  - Magic eraser: `pe-eraser` keeps marks as strokes, then `peRender.mend()` changes the pixels below the adjustments, which stay.
+  - AI: `photo-cutout` (subject), `photo-tap` (the thing at a place) and `photo-erase` (fills a hole), each with a worker, on
+    `photo-ai` (one network in memory, two on a large computer) and `photo-ai-worker` (models, licences, SHA-256). Try another form
+    of a model on real photos first: the 8-bit and 16-bit ones of EdgeTAM load and run, but are wrong. Only MIT, Apache or BSD
+    **weights**, not just code: no `@imgly/background-removal` (AGPL), no MI-GAN (non-commercial).
+  - Magic eraser: `pe-marks` (strokes and tapped things, no edit yet) ← `pe-eraser` (panel). Then `peRender.mend()` changes the pixels
+    below the adjustments, which stay, or the marks become `photo.cut`.
   - Only one photo is worked on at a time (the editor also holds the one on screen); the rest are Blobs and data.
   - Undo in the editor: changes of settings, texts and shapes become steps by themselves, if `auto`, `look`, `adj` and each overlay
     are replaced, never changed in place. Whatever changes pixels goes through `peUndo.around()` or `startStroke()`/`endStroke()`;

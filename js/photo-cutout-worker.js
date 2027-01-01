@@ -27,7 +27,7 @@ function toInput(ctx, bitmap) {
 answerWith(async ({ bitmap }) => {
   const canvas = new OffscreenCanvas(SIDE, SIDE), ctx = canvas.getContext('2d', { willReadFrequently: true });
   // 0 = background to 1 = subject, for each pixel
-  const values = await network.run({ input: [toInput(ctx, bitmap), [1, 3, SIDE, SIDE]] }, 'output');
+  const { output: values } = await network.run({ input: [toInput(ctx, bitmap), [1, 3, SIDE, SIDE]] }, ['output']);
   const image = ctx.createImageData(SIDE, SIDE);
   let subject = 0;
   values.forEach((value, i) => {

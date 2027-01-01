@@ -256,6 +256,12 @@ const peView = (() => {
     get isWhole() { return zoom === 1; },
     /** Calls tell() when the photo has another place or size on screen. */
     onChange(tell) { listeners.push(tell); },
+    /** The part of the photo that is seen, in its pixels. */
+    seen() {
+      const { frame } = sizes(), { width, height } = peRender.size, inside = v => Math.max(0, Math.min(1, v));
+      const from = spotAt({ x: 0, y: 0 }), to = spotAt({ x: frame.width, y: frame.height }), x = inside(from.x) * width, y = inside(from.y) * height;
+      return { x, y, width: inside(to.x) * width - x, height: inside(to.y) * height - y };
+    },
     /** The point of the photo in the middle of what is seen. */
     middle: () => ({ x: centre.x * peRender.size.width, y: centre.y * peRender.size.height }),
     /** Moves the photo so that a point of it can be seen. */

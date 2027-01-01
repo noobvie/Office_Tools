@@ -19,7 +19,10 @@
      this site cannot accept.
    - erase: LaMa, https://github.com/advimman/lama (Apache-2.0), in the form for browsers with 8-bit weights by
      g-ronimo (Apache-2.0). MI-GAN is smaller, but its weights are for non-commercial use only; the MIT licence in
-     its repository covers just the code. */
+     its repository covers just the code.
+   - tap: EdgeTAM, https://github.com/facebookresearch/EdgeTAM (Apache-2.0, weights too), in the form by
+     onnx-community. Its first part has to be the one with 32-bit weights: with 16 bits it gives no numbers for most
+     photos, and with 8 bits it marks something else. */
 'use strict';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
@@ -36,18 +39,43 @@ const RUNTIME = [
     sha256: 'ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec',
   },
 ];
+// The networks of each model. data: weights in a file of their own; name: what the first file calls it.
+// onProcessor: too small to gain from a graphics card.
 const MODELS = {
-  subject: {
+  subject: [{
     url: HUB + 'xrds/isnet-general-onnx-int8/resolve/71eff2372ec9c8edbc6ca637ded591423d23b65a/onnx/model_quantized.onnx',
     bytes: 44229662,
     sha256: '3b21a6706dc8d6e4ba9f5b31ebc6940f6c785b58862e27bb25daa9dd4424b87f',
-  },
-  erase: {
+  }],
+  erase: [{
     url: HUB + 'g-ronimo/lama/resolve/7be723c92809c3b52f1bc11c1c403081b5243656/lama_512_int8.onnx',
     bytes: 62074990,
     sha256: 'cab19978adc306622fe37ef60d4a52103b99c98141d499c2a2366a7ed1255dbe',
-  },
+  }],
+  tap: [{                                   // looks at a picture
+    url: HUB + 'onnx-community/EdgeTAM-ONNX/resolve/9c77c7bff7fd0f3079585fa17af7f730ddc531ed/onnx/vision_encoder.onnx',
+    bytes: 192225,
+    sha256: 'ed068218eba96760fe02d04ce899c449660ac813a088d80ed7f42c8bb01e7cec',
+    data: {
+      name: 'vision_encoder.onnx_data',
+      url: HUB + 'onnx-community/EdgeTAM-ONNX/resolve/9c77c7bff7fd0f3079585fa17af7f730ddc531ed/onnx/vision_encoder.onnx_data',
+      bytes: 19532576,
+      sha256: '21e75dba7077dfcb53e8c9a6e99977156f2240ff3f1f9cddc43d66aa1ecb528e',
+    },
+  }, {                                      // finds what is at a place of it
+    url: HUB + 'onnx-community/EdgeTAM-ONNX/resolve/9c77c7bff7fd0f3079585fa17af7f730ddc531ed/onnx/prompt_encoder_mask_decoder_fp16.onnx',
+    bytes: 229799,
+    sha256: 'f6c0e539017b05ff12cd5be869f2a125d946dee10f6e79b64a7466dfceafafb9',
+    data: {
+      name: 'prompt_encoder_mask_decoder_fp16.onnx_data',
+      url: HUB + 'onnx-community/EdgeTAM-ONNX/resolve/9c77c7bff7fd0f3079585fa17af7f730ddc531ed/onnx/prompt_encoder_mask_decoder_fp16.onnx_data',
+      bytes: 10454016,
+      sha256: 'bda4d98aef24b7589313f9771c8d2d6380716a256bf5c926326eaf5054097d5b',
+    },
+    onProcessor: true,
+  }],
 };
+const filesOf = networks => networks.flatMap(n => (n.data ? [n, n.data] : [n]));
 const CACHE = 'ot-photo-cutout';            // the name from when there was one model: they are kept under it already
 
 /* ---- files ---- */
@@ -59,7 +87,7 @@ async function isIntact(bytes, { sha256 }) {
 
 async function openCache() {
   try {
-    const cache = await caches.open(CACHE), wanted = [...RUNTIME, ...Object.values(MODELS)].map(f => f.url);
+    const cache = await caches.open(CACHE), wanted = [...RUNTIME, ...filesOf(Object.values(MODELS).flat())].map(f => f.url);
     for (const { url } of await cache.keys()) if (!wanted.includes(url)) await cache.delete(url);     // earlier versions
     return cache;
   } catch {
@@ -110,16 +138,16 @@ async function hasGraphicsCard() {
 }
 
 /** One of MODELS, loaded with the first run(). One run at a time. */
-function openNetwork(model) {
-  let ort = null, session = null;
+function openNetwork(networks) {
+  let ort = null, sessions = null;
   let useCard = null;                       // the graphics card; null = not known yet
 
   async function start() {
-    const cache = await openCache(), files = [...RUNTIME, model];
+    const cache = await openCache(), files = [...RUNTIME, ...filesOf(networks)];
     const total = files.reduce((sum, f) => sum + f.bytes, 0);
     let done = 0;
     const count = n => { done += n; postMessage({ stage: 'download', done, total }); };
-    const [runtime, wasm, weights] = await Promise.all(files.map(file => load(file, cache, count)));
+    const [runtime, wasm, ...loaded] = await Promise.all(files.map(file => load(file, cache, count)));
     postMessage({ stage: 'start' });
     if (!ort) {
       const url = URL.createObjectURL(new Blob([runtime], { type: 'text/javascript' }));
@@ -131,33 +159,45 @@ function openNetwork(model) {
       ort.env.logLevel = 'error';
       Object.assign(ort.env.wasm, { numThreads: 1, wasmBinary: wasm });
     }
-    session = await ort.InferenceSession.create(weights, {
-      executionProviders: [useCard ? 'webgpu' : 'wasm'], logSeverityLevel: 3,
-    });
+    const opened = [];
+    for (const { data, onProcessor } of networks) {
+      const graph = loaded.shift();
+      opened.push(await ort.InferenceSession.create(graph, {
+        executionProviders: [useCard && !onProcessor ? 'webgpu' : 'wasm'], logSeverityLevel: 3,
+        ...(data && { externalData: [{ path: data.name, data: loaded.shift() }] }),
+      }));
+    }
+    sessions = opened;
   }
 
-  async function infer(inputs, output) {
+  async function infer(inputs, outputs, which) {
     postMessage({ stage: 'run', isSlow: !useCard });
-    const feeds = Object.fromEntries(Object.entries(inputs).map(([name, [data, shape]]) => [name, new ort.Tensor('float32', data, shape)]));
-    const values = await (await session.run(feeds, [output]))[output].getData();
-    if (!values.every(Number.isFinite)) throw new Error('The AI model gave no usable result.');
+    const feeds = Object.fromEntries(Object.entries(inputs).map(([name, [data, shape]]) => [name, new ort.Tensor(data instanceof BigInt64Array ? 'int64' : 'float32', data, shape)]));
+    const found = await sessions[which].run(feeds, outputs), values = {};
+    for (const name of outputs) {
+      values[name] = await found[name].getData();
+      if (!values[name].every(Number.isFinite)) throw new Error('The AI model gave no usable result.');
+    }
     return values;
   }
 
   return {
-    /** @param inputs { name: [Float32Array, shape] }  @returns {Promise<Float32Array>} the output with this name */
-    async run(inputs, output) {
+    /** @param inputs  { name: [Float32Array or BigInt64Array, shape] }
+        @param {string[]} outputs  their names
+        @param {number} [which]  of the model's networks
+        @returns {Promise<object>} { name: Float32Array } */
+    async run(inputs, outputs, which = 0) {
       if (useCard === null) useCard = await hasGraphicsCard();
       try {
-        if (!session) await start();
-        return await infer(inputs, output);
+        if (!sessions) await start();
+        return await infer(inputs, outputs, which);
       } catch (e) {
         if (!useCard || !ort) throw e;      // without ort, a download failed
         // A driver problem, or too little graphics memory. The processor gives the same result, only later.
         useCard = false;
-        session = null;
+        sessions = null;
         await start();
-        return infer(inputs, output);
+        return infer(inputs, outputs, which);
       }
     },
   };
