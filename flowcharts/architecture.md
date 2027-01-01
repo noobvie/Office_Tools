@@ -38,7 +38,8 @@ Browser
           ├── GET  /api/domain/rdap    → rdap.org
           ├── GET  /api/domain/dns     → Cloudflare DoH
           ├── GET  /api/domain/availability → rdap.org / DoH
-          └── POST /api/domain/ai-suggest  → Gemini API
+          ├── POST /api/domain/ai-suggest  → Gemini API
+          └── POST /api/photo/prompt       → Gemini API (typed words only)
 ```
 
 ---

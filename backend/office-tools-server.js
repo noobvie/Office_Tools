@@ -16,6 +16,7 @@
  *   GET /api/net/ping, /api/net/traceroute, /api/net/ptr
  *   GET /api/domain/whois, /api/domain/rdap, /api/domain/dns, /api/domain/availability
  *   POST /api/domain/ai-suggest
+ *   POST /api/photo/prompt       — Words to commands for the photo editor (routes/photo-prompt.js)
  *
  * Requires: .env (copy from .env.example)
  */
@@ -848,6 +849,9 @@ Example: ["example.com","coolapp.io","mybrand.co"]`;
     res.status(500).json({ error: 'AI suggestions are unavailable right now. Please try again later.' });
   }
 });
+
+// The photo editor's prompt box uses the same model (routes/photo-prompt.js).
+app.use(require('./routes/photo-prompt').makePhotoPromptRoutes({ key: _GEMINI_KEY, model: _GEMINI_MODEL }));
 
 // ── Network Toolkit — ping, traceroute, reverse DNS ──────────
 const { spawn } = require('child_process');

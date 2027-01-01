@@ -1,5 +1,5 @@
 /* The Quick edits panel: one click for what a photo is needed for, and suggestions for what could be better.
-   Global peGoals. Each of them is one step that can be undone. What they decide by is in pe-measure.js. */
+   Global peGoals. Each of them is one step that can be undone. The goals are made in pe-actions.js. */
 const peGoals = (() => {
   'use strict';
 
@@ -19,76 +19,14 @@ const peGoals = (() => {
 
   /* ── goals ── */
 
-  const WHITE = { kind: 'color', color: '#ffffff' };
-  const RULES = 'Compare it with the rules of the office that asks for it.';
-
-  // frame: see peMeasure.frameFor(). back: what comes behind the subject; without it, the background stays.
-  const GOALS = [
-    { icon: '🛍️', name: 'Product photo', about: 'On white, with a soft shadow', width: 1600, height: 1600,
-      frame: { kind: 'object', share: 0.84 }, back: WHITE, shadow: 30, hint: 'Other colors and the shadow are under Background.' },
-    { icon: '👤', name: 'Profile picture', about: 'Square, soft background', width: 800, height: 800,
-      frame: { kind: 'head', share: 0.5, above: 0.15 }, back: { kind: 'blur', strength: 35 }, shadow: 0, hint: 'Other backgrounds are under Background.' },
-    { icon: '🪪', name: 'US passport', about: '2 × 2 inch, white', width: 600, height: 600,
-      frame: { kind: 'head', share: 0.6, above: 0.13 }, back: WHITE, shadow: 0, isOfficial: true },
-    { icon: '🛂', name: 'EU passport', about: '35 × 45 mm, white', width: 413, height: 531,
-      frame: { kind: 'head', share: 0.74, above: 0.09 }, back: WHITE, shadow: 0, isOfficial: true },
-    { icon: '📸', name: 'Instagram post', about: '4:5, around the subject', width: 1080, height: 1350, frame: { kind: 'scene', share: 0.8 } },
-    { icon: '📱', name: 'Story', about: '9:16, around the subject', width: 1080, height: 1920, frame: { kind: 'scene', share: 0.8 } },
-  ];
-
-  const finder = peSubject.finder({
-    box: $('goalProgress'), bar: $('goalProgressBar'), text: $('goalProgressText'), cancel: $('goalCancel'),
-  });
-
-  /** The subject of the photo on screen -> { mask, problem }. Rejects when the user cancelled. */
-  async function lookFor(photo, button) {
-    if (photo.cut) return { mask: photo.cut.mask, problem: '' };
-    const signal = finder.start();
-    OTPhotoUi.passFocus(button, $('goalCancel'));
-    try {
-      return { mask: await finder.find(peRender.smallCopy(), peRender.size, signal), problem: '' };
-    } catch (e) {
-      if (signal.aborted) throw new Error('Cancelled. The photo was not changed.');
-      return { mask: null, problem: e.message };
-    } finally {
-      finder.finish();
-      OTPhotoUi.passFocus($('goalCancel'), button);
-    }
-  }
-
-  async function reach(goal, photo, button) {
-    const { name, width, height, shadow, hint, isOfficial } = goal, { size } = peRender, wanted = { ...goal.frame, ratio: width / height };
+  async function reach(name, photo, button) {
     report('');
-    const { mask, problem } = await lookFor(photo, button), subject = mask && peMeasure.subjectOf(mask, size);
-    if (!subject && goal.back) throw new Error(problem || 'No clear subject was found.');
-
-    let { back } = goal;
-    // A photo that was taken in front of a white wall is better than any cut-out, and offices prefer it.
-    const isPlain = isOfficial && !photo.cut && peMeasure.hasPlainBackground(peRender.sample(512), mask, peMeasure.frameFor(subject, size, wanted, false), size);
-    if (isPlain) back = null;
-    const frame = peMeasure.frameFor(subject, size, wanted, !!back && back.kind !== 'blur');
-
-    const { cut } = photo;
-    await peUndo.around(photo, name, async () => {
-      if (back) photo.cut = { mask, back, shadow };
-      try {
-        await peReframe.toFrame(frame, { width, height });
-      } catch (e) {
-        photo.cut = cut;
-        throw e;
-      }
-    }, `${name}: ${width} × ${height} px.`);
-    report([`✅ ${name}: ${width} × ${height} px.`,
-      problem && `${problem} So this is the middle of the photo.`,
-      isPlain && 'The background is plain already, so it was kept.',
-      isOfficial && back && `${RULES} Many, such as the United States, do not accept photos that were changed on a computer. A photo in front of a white wall is safe.`,
-      isPlain && RULES,
-      width / frame.w > 1.5 && 'This part of the photo had fewer pixels than that, so it can look soft.',
-      hint].filter(Boolean).join(' '), 'ok');
+    const { said, tips } = await peActions.perform({ do: 'goal', name }, photo, { place: 'goal', button }, { offers: true });
+    report([`✅ ${said}.`, ...tips].join(' '), 'ok');
     toldFor = keyOf(photo);
   }
 
-  for (const goal of GOALS) {
+  for (const [id, goal] of Object.entries(peActions.GOALS)) {
     const button = make('button', 'goal-btn', ''), icon = make('span', 'goal-icon', goal.icon), words = make('span', '', '');
     button.type = 'button';
     icon.setAttribute('aria-hidden', true);
@@ -96,9 +34,9 @@ const peGoals = (() => {
     button.append(icon, words);
     button.addEventListener('click', async () => {
       try {
-        await peState.onPhoto(photo => reach(goal, photo, button));
+        await peState.onPhoto(photo => reach(id, photo, button));
       } catch (e) {
-        report(e.message, /^Cancelled/.test(e.message) ? '' : 'err');
+        report(e.message, e.isCancelled ? '' : 'err');
       }
     });
     $('goalGrid').append(button);

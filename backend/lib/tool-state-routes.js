@@ -62,7 +62,9 @@ const ROUTES = {
   // Called by the mail server, not a page: a paused inbox refuses mail (the MTA retries).
   'POST /api/email/inbox/ingest':            ['temp-inbox'],
 
-  // Media. The page calls these through nginx's /yt-api/ prefix, which maps to /api/yt/.
+  // Media
+  'POST /api/photo/prompt':                  ['photo-editor'],
+  // The page calls these through nginx's /yt-api/ prefix, which maps to /api/yt/.
   'GET /api/yt/':                            ['yt-downloader'],
   'GET /api/yt/status':                      ['yt-downloader'],
   'POST /api/yt/code':                       ['yt-downloader'],

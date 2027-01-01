@@ -173,14 +173,25 @@ const peUndo = (() => {
     }
   }
 
-  function offer(photo, message) {
+  /** Shows a message with an Undo that takes back the last steps of the photo on screen. */
+  function offer(photo, message, steps = 1) {
     const state = current(photo);
     const run = () => {
       offered = null;
-      peState.exclusive(async () => { if (current(photo) === state) await move(photo, -1); }).catch(e => peState.say(e.message, 'err'));
+      peState.exclusive(async () => {
+        if (current(photo) !== state) return;
+        for (let i = 0; i < steps; i++) await move(photo, -1);
+      }).catch(e => peState.say(e.message, 'err'));
     };
     offered = { photo, state, run };
     peState.notice.offer(message, run);
+  }
+
+  /** One step back, as part of another job. -> what was undone, or '' */
+  async function stepBack(photo) {
+    const label = peHistory.undoLabel(photo.history);
+    await move(photo, -1);
+    return label;
   }
 
   async function step(by) {
@@ -231,5 +242,5 @@ const peUndo = (() => {
     show();
   });
 
-  return { begin, record, takenBack, around, startStroke, endStroke };
+  return { begin, record, takenBack, around, offer, back: stepBack, startStroke, endStroke };
 })();

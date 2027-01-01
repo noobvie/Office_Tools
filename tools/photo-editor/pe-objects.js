@@ -77,6 +77,16 @@ const peObjects = (() => {
     placeText({ x, y: Math.round(y + peRender.toPixels(number('textSize')) / 3), centred: true });
   }
 
+  /** A text as the controls of the panel describe it, centred at the 'top', in the 'middle' or at the 'bottom' of
+      the photo, and smaller when it would not fit. Not on the photo yet. */
+  function textFor(text, place) {
+    const { width, height } = peRender.size, o = { type: 'text', text, x: Math.round(width / 2), y: 0, centred: true, ...chosen('text') };
+    const { w } = peOverlays.frameOf({ angle: 0, ...o });
+    if (w > 0.9 * width) o.size = Math.max(1, Math.floor(o.size * 0.9 * width / w));
+    o.y = Math.round({ top: height * 0.05 + o.size * 0.85, middle: height / 2 + o.size / 3, bottom: height * 0.95 - o.size * 0.25 }[place]);
+    return o;
+  }
+
   /** The selected text is finished; what is typed now is another one. */
   function startAnother() {
     peSelect.select(null);
@@ -214,6 +224,7 @@ const peObjects = (() => {
   showMode();
 
   return {
+    textFor,
     /** The panel that clicks and movements on the photo belong to now. It edits what is selected, or that is left. */
     use(name) {
       panel = name;

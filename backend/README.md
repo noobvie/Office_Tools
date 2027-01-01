@@ -52,8 +52,9 @@ HOST=127.0.0.1 PORT=3999 TOOLS_DB=/tmp/t.db UPLOADS_DIR=/tmp/up npm start
 | `TOOLS_DB` | `/opt/office-tools/data/tools.db` | SQLite DB path |
 | `UPLOADS_DIR` | `/opt/office-tools/data/uploads` | File share upload directory (`chat/` inside it is emptied at every start) |
 | `TOOLS_DIR` | *(optional)* | Directory whose sub-dirs are the valid tool ids for `/api/tools/view`; else `/var/www/office-tools/tools`, else `../tools` |
-| `GEMINI_API_KEY` | *(optional)* | Enables AI domain name suggestions |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model id for AI suggestions (`[a-z0-9.-]`; an invalid value falls back to the default) |
+| `GEMINI_API_KEY` | *(optional)* | Enables AI domain name suggestions, and wishes in free words in the Photo Editor's prompt box (only the typed words go to Google) |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model id for both (`[a-z0-9.-]`; an invalid value falls back to the default) |
+| `PHOTO_PROMPT_DAILY_MAX` | `500` | Prompt box: Gemini calls per UTC day, all visitors together |
 | `SPEED_MAX_PER_IP` | `8` | Internet Speed Test: open download/upload streams per visitor (clamped 1–32); over it → 429 |
 | `SPEED_MAX_STREAMS` | `32` | Speed test streams open box-wide (clamped 1–256); over it → 503 `busy` |
 | `SPEED_IP_MB_PER_HOUR` | `5000` | Speed test data per visitor per hour, in MiB, charged up front (clamped 100–100000); over it → 429 |
@@ -166,6 +167,7 @@ API_SERVER_URL: 'https://yourdomain.com/tools-api',
 | GET | `/api/domain/dns` | DNS-over-HTTPS proxy |
 | GET | `/api/domain/availability` | Domain availability check |
 | POST | `/api/domain/ai-suggest` | AI domain name suggestions |
+| POST | `/api/photo/prompt` | Photo Editor: `{ text }` (up to 300 characters) → `{ commands }` of `lib/photo-commands.js` (10/min + daily budget); 503 `configured: false` without a key |
 | GET | `/api/health` | Health check |
 | GET | `/api/yt/status` (alias `/api/yt/`) | YouTube downloads: engine, `available`, `codesRequired`, queue length, limits |
 | POST | `/api/yt/code`, `/api/yt/jobs`, `/api/yt/job/cancel` | Check a download code; queue a job (or a cache hit, ready at once); cancel a queued job |
